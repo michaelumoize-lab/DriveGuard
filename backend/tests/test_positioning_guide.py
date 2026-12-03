@@ -134,6 +134,33 @@ class TestCameraPositioningGuide(unittest.TestCase):
         self.assertTrue(guide.is_optimal)
         self.assertEqual(guide.angle_status, "OPTIMAL")
 
+    def test_centered_laptop_webcam_with_upward_pitch_accepted(self) -> None:
+        lms = self._create_mock_landmarks(top_y=0.32, chin_y=0.62)
+        lm_res = self._make_lm_result(lms)
+        pose_res = HeadPoseResult(
+            pitch_deg=16.0,  # Typical low laptop webcam tilt (<= +22°)
+            yaw_deg=0.5,     # Centered PC webcam
+            roll_deg=1.0,
+            zone=PoseZone.CENTER,
+            is_looking_away=False,
+            is_valid=True,
+            rel_pitch_deg=0.0,
+            rel_yaw_deg=0.0,
+            rel_roll_deg=0.0,
+        )
+        qual_res = FrameQualityResult(
+            status=QualityStatus.EXCELLENT,
+            mean_luminance=120.0,
+            blur_variance=250.0,
+            blur=BlurCondition.SHARP,
+            lighting=LightingCondition.OPTIMAL,
+            is_viable_for_inference=True,
+            reasons=(),
+        )
+        guide = evaluate_camera_position(lm_res, pose_res, qual_res)
+        self.assertTrue(guide.is_optimal)
+        self.assertEqual(guide.angle_status, "OPTIMAL")
+
     def test_tilted_phone_mount_flagged(self) -> None:
         lms = self._create_mock_landmarks()
         lm_res = self._make_lm_result(lms)

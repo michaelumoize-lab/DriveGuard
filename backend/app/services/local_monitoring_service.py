@@ -490,17 +490,23 @@ class LocalMonitoringService:
             else:
                 t_zone = PoseZone(target_zone) if isinstance(target_zone, str) else target_zone
 
+        # Full calibration (target_zone is None) establishes a fresh baseline for whichever camera/mount
+        # is currently active (centered PC webcam or oblique car mount), so do not anchor it to a stale
+        # profile's mounting angle or EAR thresholds. Preserve existing_profile only for single-zone or
+        # blink-cadence partial recalibration.
+        existing_ref = (
+            self.feature_extractor.profile
+            if (t_zone is not None and self.feature_extractor.is_profile_feasible)
+            else None
+        )
+
         self.calibration_session = GuidedCalibrationSession(
             driver_id=self.config.driver_id,
             four_zone_mode=is_4z,
             three_zone_mode=is_3z,
             step_duration_sec=step_duration_sec or self.config.calibration_step_duration_sec,
             target_zone=t_zone,
-            existing_profile=(
-                self.feature_extractor.profile
-                if self.feature_extractor.is_profile_feasible
-                else None
-            ),
+            existing_profile=existing_ref,
             is_mirrored=mir,
             include_blink_baseline=include_blink_baseline,
             blink_baseline_duration_sec=blink_baseline_duration_sec,
@@ -661,8 +667,17 @@ class LocalMonitoringService:
         calib_rejection_reason: Optional[str] = None
         if self.calibration_session is not None and self.calibration_session.is_running:
             calib_progress = self.calibration_session.get_progress(timestamp_ms)
+            # Only use the active profile's eye-closure state when recalibrating against that
+            # existing profile (partial/single-zone recalibration). During a full recalibration
+            # (existing_profile is None), the camera/mount/distance may have changed so stale
+            # thresholds must not falsely block open-eye sample collection.
             is_closed_for_calib = (
-                features.ear.is_closed if self.feature_extractor.is_profile_feasible else None
+                features.ear.is_closed
+                if (
+                    self.calibration_session.existing_profile is not None
+                    and self.feature_extractor.is_profile_feasible
+                )
+                else None
             )
             geom_rel = compute_calibration_geometric_reliability(landmark, features, quality)
             completed_profile = self.calibration_session.ingest_frame(

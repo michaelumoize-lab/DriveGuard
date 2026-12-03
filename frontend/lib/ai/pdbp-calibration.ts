@@ -145,45 +145,52 @@ function generateProfileUuid(): string {
   return `brp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+// Mount-agnostic initial CENTER alignment envelope (mirrors Python GuidedCalibrationSession):
+// Supports centered PC/laptop webcams (0° yaw, upward tilt up to +22° pitch) AND oblique
+// vehicle mounts (A-pillar, dash, air-vent) up to ±32° yaw without locking to a prior mount.
+export const DEFAULT_INITIAL_CENTER_MAX_YAW_DEG = 32.0;
+export const DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG = -18.0;
+export const DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG = 22.0;
+
 export const CALIBRATION_STAGES: CalibrationTarget[] = [
   {
     zone: PoseZone.CENTER,
     label: "Center Reference",
-    description: "Look straight ahead through the windshield in your normal driving posture.",
+    description: "Look straight ahead comfortably in your normal posture.",
     targetYawDeg: 0.0,
     targetPitchDeg: 0.0,
-    yawToleranceDeg: 12.0,
-    pitchToleranceDeg: 10.0,
+    yawToleranceDeg: DEFAULT_INITIAL_CENTER_MAX_YAW_DEG,
+    pitchToleranceDeg: DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG,
     durationMs: 4000,
   },
   {
     zone: PoseZone.LEFT_MIRROR,
     label: "Left Wing Mirror",
-    description: "Glance at your driver-side left mirror.",
-    targetYawDeg: 24.0,
-    targetPitchDeg: -2.0,
+    description: "Glance toward your left side mirror.",
+    targetYawDeg: 20.0,
+    targetPitchDeg: 0.0,
     yawToleranceDeg: 14.0,
-    pitchToleranceDeg: 12.0,
+    pitchToleranceDeg: 20.0,
     durationMs: 3000,
   },
   {
     zone: PoseZone.RIGHT_MIRROR,
     label: "Right / Rearview Mirror",
     description: "Glance toward your right mirror or center rearview mirror.",
-    targetYawDeg: -24.0,
-    targetPitchDeg: -2.0,
+    targetYawDeg: -20.0,
+    targetPitchDeg: 0.0,
     yawToleranceDeg: 14.0,
-    pitchToleranceDeg: 12.0,
+    pitchToleranceDeg: 20.0,
     durationMs: 3000,
   },
   {
     zone: PoseZone.DASHBOARD,
     label: "Dashboard / Cluster",
-    description: "Glance down at your speedometer and instrument cluster.",
+    description: "Glance slightly down toward your dashboard / instrument cluster.",
     targetYawDeg: 0.0,
-    targetPitchDeg: -14.0,
-    yawToleranceDeg: 12.0,
-    pitchToleranceDeg: 10.0,
+    targetPitchDeg: -12.0,
+    yawToleranceDeg: 16.0,
+    pitchToleranceDeg: 14.0,
     durationMs: 3000,
   },
 ];
@@ -199,6 +206,7 @@ export interface GuidedCalibrationOptions {
 export class GuidedCalibrationEngine {
   private _driverId: string;
   private _stages: CalibrationTarget[];
+  private _targetZone: PoseZone | null;
   private _existingProfile: DriverBehaviourProfileData | null;
   private _minSamplesOverride: number | null;
   private _stageIndex: number = 0;
@@ -207,6 +215,8 @@ export class GuidedCalibrationEngine {
   private _zonePitchSamples: Map<PoseZone, number[]> = new Map();
   private _zoneYawSamples: Map<PoseZone, number[]> = new Map();
   private _centerRotMats: number[][][] = [];
+  private _learnedNeutralYaw: number = 0.0;
+  private _learnedNeutralPitch: number = 0.0;
   private _prevYawDeg: number | null = null;
   private _prevPitchDeg: number | null = null;
   private _isMirrored: boolean = false;
@@ -222,11 +232,13 @@ export class GuidedCalibrationEngine {
       this._driverId = driverIdOrOptions;
       this._isMirrored = isMirrored;
       this._stages = [...CALIBRATION_STAGES];
+      this._targetZone = null;
       this._existingProfile = null;
       this._minSamplesOverride = null;
     } else {
       this._driverId = driverIdOrOptions.driverId ?? "driver_default";
       this._isMirrored = driverIdOrOptions.isMirrored ?? false;
+      this._targetZone = driverIdOrOptions.targetZone ?? null;
       this._existingProfile = driverIdOrOptions.existingProfile ?? null;
       this._minSamplesOverride = driverIdOrOptions.minSamplesPerZone ?? null;
       if (driverIdOrOptions.targetZone) {
@@ -263,11 +275,142 @@ export class GuidedCalibrationEngine {
       this._zoneYawSamples.set(stage.zone, []);
     }
     this._centerRotMats = [];
+    // For single peripheral-zone recalibration, reference the existing calibrated CENTER pose.
+    // For full 4-zone calibration (or CENTER recalibration), start fresh at 0° until CENTER locks in.
+    if (
+      this._targetZone !== null &&
+      this._targetZone !== PoseZone.CENTER &&
+      this._existingProfile
+    ) {
+      this._learnedNeutralYaw = Number.isFinite(this._existingProfile.neutralYawDeg)
+        ? this._existingProfile.neutralYawDeg
+        : 0.0;
+      this._learnedNeutralPitch = Number.isFinite(this._existingProfile.neutralPitchDeg)
+        ? this._existingProfile.neutralPitchDeg
+        : 0.0;
+    } else {
+      this._learnedNeutralYaw = 0.0;
+      this._learnedNeutralPitch = 0.0;
+    }
     this._prevYawDeg = null;
     this._prevPitchDeg = null;
     this._isCompleted = false;
     this._rejectionReason = undefined;
     this._generatedProfile = undefined;
+  }
+
+  private _lockLearnedNeutralFromCenterSamples(): void {
+    const centerYaws = bilateralTrim(this._zoneYawSamples.get(PoseZone.CENTER) || [], 0.10);
+    const centerPitches = bilateralTrim(this._zonePitchSamples.get(PoseZone.CENTER) || [], 0.10);
+    if (centerYaws.length > 0 && centerPitches.length > 0) {
+      this._learnedNeutralYaw = computeMedian(centerYaws);
+      this._learnedNeutralPitch = computeMedian(centerPitches);
+    }
+  }
+
+  private _evaluateZoneAlignment(
+    stage: CalibrationTarget,
+    pitchDeg: number,
+    yawDeg: number
+  ): { aligned: boolean; feedback: string } {
+    if (!Number.isFinite(pitchDeg) || !Number.isFinite(yawDeg)) {
+      return { aligned: false, feedback: stage.description };
+    }
+
+    if (stage.zone === PoseZone.CENTER) {
+      if (Math.abs(yawDeg) > DEFAULT_INITIAL_CENTER_MAX_YAW_DEG) {
+        return {
+          aligned: false,
+          feedback: `Look straight ahead: turn face forward (yaw ${yawDeg >= 0 ? "+" : ""}${Math.round(yawDeg)}° > ±${Math.round(DEFAULT_INITIAL_CENTER_MAX_YAW_DEG)}°).`,
+        };
+      }
+      if (pitchDeg > DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG) {
+        return {
+          aligned: false,
+          feedback: `Look straight ahead: tilt chin down slightly (pitch +${Math.round(pitchDeg)}° > +${Math.round(DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG)}°).`,
+        };
+      }
+      if (pitchDeg < DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG) {
+        return {
+          aligned: false,
+          feedback: `Look straight ahead: lift chin up slightly (pitch ${Math.round(pitchDeg)}° < ${Math.round(DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG)}°).`,
+        };
+      }
+      return { aligned: true, feedback: "Holding steady (Center Reference)" };
+    }
+
+    // Peripheral zones are evaluated relative to the learned CENTER posture so both
+    // centered PC/laptop webcams (often pitched up +10°..+18°) and oblique car mounts work reliably.
+    const relYaw = yawDeg - this._learnedNeutralYaw;
+    const relPitch = pitchDeg - this._learnedNeutralPitch;
+
+    if (stage.zone === PoseZone.LEFT_MIRROR) {
+      if (relYaw < 7.0) {
+        return {
+          aligned: false,
+          feedback: `Turn head slightly left toward ${stage.label} (need +7°, current ${relYaw >= 0 ? "+" : ""}${Math.round(relYaw)}°).`,
+        };
+      }
+      if (relYaw > 55.0) {
+        return {
+          aligned: false,
+          feedback: `Turn back slightly toward ${stage.label} so both eyes remain visible.`,
+        };
+      }
+      if (Math.abs(relPitch) > 25.0) {
+        return {
+          aligned: false,
+          feedback: `Keep head level while glancing at ${stage.label}.`,
+        };
+      }
+      return { aligned: true, feedback: `Holding steady (${stage.label})` };
+    }
+
+    if (stage.zone === PoseZone.RIGHT_MIRROR) {
+      if (relYaw > -7.0) {
+        return {
+          aligned: false,
+          feedback: `Turn head slightly right toward ${stage.label} (need -7°, current ${relYaw >= 0 ? "+" : ""}${Math.round(relYaw)}°).`,
+        };
+      }
+      if (relYaw < -70.0) {
+        return {
+          aligned: false,
+          feedback: `Turn back slightly toward ${stage.label} so your face stays in view.`,
+        };
+      }
+      if (Math.abs(relPitch) > 25.0) {
+        return {
+          aligned: false,
+          feedback: `Keep head level while glancing at ${stage.label}.`,
+        };
+      }
+      return { aligned: true, feedback: `Holding steady (${stage.label})` };
+    }
+
+    if (stage.zone === PoseZone.DASHBOARD) {
+      if (Math.abs(relYaw) >= 16.0) {
+        return {
+          aligned: false,
+          feedback: `Center your head before looking down (yaw ${relYaw >= 0 ? "+" : ""}${Math.round(relYaw)}°).`,
+        };
+      }
+      if (relPitch > -6.0) {
+        return {
+          aligned: false,
+          feedback: `Glance slightly down toward ${stage.label} (need -6°, current ${relPitch >= 0 ? "+" : ""}${Math.round(relPitch)}°).`,
+        };
+      }
+      if (relPitch < -38.0) {
+        return {
+          aligned: false,
+          feedback: `Lift your chin slightly so your eyes stay visible on ${stage.label}.`,
+        };
+      }
+      return { aligned: true, feedback: `Holding steady (${stage.label})` };
+    }
+
+    return { aligned: true, feedback: stage.description };
   }
 
   private _minSamplesForStage(stage: CalibrationTarget): number {
@@ -287,6 +430,9 @@ export class GuidedCalibrationEngine {
     }
 
     const currentStage = this._stages[Math.min(this._stageIndex, this._stages.length - 1)];
+    if (currentStage.zone === PoseZone.CENTER) {
+      this._lockLearnedNeutralFromCenterSamples();
+    }
     this._stageIndex++;
     this._stageStartTs = null;
     this._prevYawDeg = null;
@@ -357,32 +503,22 @@ export class GuidedCalibrationEngine {
     const samples = this._zoneEarSamples.get(stage.zone) || [];
     const minSamplesNeeded = this._minSamplesForStage(stage);
 
-    const yawDelta = Math.abs(yawDeg - stage.targetYawDeg);
-    const pitchDelta = Math.abs(pitchDeg - stage.targetPitchDeg);
+    const alignment = this._evaluateZoneAlignment(stage, pitchDeg, yawDeg);
     const inZone =
       hasFace &&
       isEyeValid &&
       Number.isFinite(rawWeightedEar) &&
       rawWeightedEar > 0.0 &&
       rawWeightedEar <= 1.0 &&
-      yawDelta <= stage.yawToleranceDeg &&
-      pitchDelta <= stage.pitchToleranceDeg;
+      alignment.aligned;
 
-    let guidanceText = stage.description;
+    let guidanceText = alignment.feedback;
     let rejectedTransient = false;
 
     if (!hasFace) {
       guidanceText = "Face not detected. Position yourself inside the camera frame.";
-    } else if (!inZone) {
-      if (yawDeg < stage.targetYawDeg - stage.yawToleranceDeg) {
-        guidanceText = `Turn more to your left towards ${stage.label}.`;
-      } else if (yawDeg > stage.targetYawDeg + stage.yawToleranceDeg) {
-        guidanceText = `Turn more to your right towards ${stage.label}.`;
-      } else if (pitchDeg < stage.targetPitchDeg - stage.pitchToleranceDeg) {
-        guidanceText = `Raise your head slightly towards ${stage.label}.`;
-      } else {
-        guidanceText = `Tilt your head down slightly towards ${stage.label}.`;
-      }
+    } else if (!isEyeValid || !Number.isFinite(rawWeightedEar) || rawWeightedEar <= 0.0 || rawWeightedEar > 1.0) {
+      guidanceText = "Keep both eyes clearly visible in good lighting.";
     }
 
     if (inZone) {
@@ -431,6 +567,9 @@ export class GuidedCalibrationEngine {
     );
 
     if (zoneProgressPct >= 100) {
+      if (stage.zone === PoseZone.CENTER) {
+        this._lockLearnedNeutralFromCenterSamples();
+      }
       this._stageIndex++;
       this._stageStartTs = null;
       this._prevYawDeg = null;

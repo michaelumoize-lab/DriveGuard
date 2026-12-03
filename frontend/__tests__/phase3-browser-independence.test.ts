@@ -344,6 +344,71 @@ async function main() {
     assert.notEqual(skipped.currentZone, PoseZone.CENTER, "skipStep must advance past CENTER");
   });
 
+  await runTest("GuidedCalibrationEngine: supports low-tilted PC/laptop webcam AND oblique car mounts via relative zones", () => {
+    // 1. Centered laptop webcam with +15° upward camera pitch (previously rejected by absolute ±10° pitch box)
+    const laptopCal = new GuidedCalibrationEngine({
+      driverId: "driver_laptop",
+      minSamplesPerZone: 12,
+    });
+    const laptopSpecs: Record<string, { yaw: number; pitch: number; ear: number }> = {
+      CENTER: { yaw: 1, pitch: 15, ear: 0.29 },
+      LEFT_MIRROR: { yaw: 22, pitch: 14, ear: 0.27 },   // relYaw=+21°, relPitch=-1° (abs pitch +14° > old +10° limit)
+      RIGHT_MIRROR: { yaw: -21, pitch: 13, ear: 0.27 }, // relYaw=-22°, relPitch=-2°
+      DASHBOARD: { yaw: 2, pitch: 5, ear: 0.25 },       // relYaw=+1°, relPitch=-10° (abs pitch +5° > old -4° limit)
+    };
+    let t = 1000;
+    let lp = laptopCal.update(t, 0.29, 15, 1, true, true, null);
+    for (let i = 0; i < 200 && !lp.isCompleted; i++) {
+      t += 120;
+      const spec = laptopSpecs[lp.currentZone] ?? laptopSpecs.CENTER;
+      lp = laptopCal.update(t, spec.ear, spec.pitch, spec.yaw, true, true, null);
+    }
+    assert.equal(lp.isCompleted, true, "Low-tilted laptop webcam 4-zone calibration must complete");
+    assert.equal(lp.rejectedReason, undefined, `Unexpected laptop rejection: ${lp.rejectedReason}`);
+    assert.ok(lp.profile && Math.abs(lp.profile.neutralPitchDeg - 15) <= 1.0);
+    assert.equal(lp.profile!.calibrationMode, "FOUR_ZONE");
+
+    // 2. Oblique car mount (+25° yaw, +4° pitch) — previously rejected by absolute ±12° CENTER yaw
+    const obliqueCal = new GuidedCalibrationEngine({
+      driverId: "driver_oblique",
+      minSamplesPerZone: 12,
+    });
+    const obliqueSpecs: Record<string, { yaw: number; pitch: number; ear: number }> = {
+      CENTER: { yaw: 25, pitch: 4, ear: 0.28 },
+      LEFT_MIRROR: { yaw: 45, pitch: 3, ear: 0.26 },  // relYaw=+20°
+      RIGHT_MIRROR: { yaw: 0, pitch: 4, ear: 0.26 },  // relYaw=-25°
+      DASHBOARD: { yaw: 24, pitch: -6, ear: 0.24 },   // relYaw=-1°, relPitch=-10°
+    };
+    t = 1000;
+    let op = obliqueCal.update(t, 0.28, 4, 25, true, true, null);
+    for (let i = 0; i < 200 && !op.isCompleted; i++) {
+      t += 120;
+      const spec = obliqueSpecs[op.currentZone] ?? obliqueSpecs.CENTER;
+      op = obliqueCal.update(t, spec.ear, spec.pitch, spec.yaw, true, true, null);
+    }
+    assert.equal(op.isCompleted, true, "Oblique mount 4-zone calibration must complete");
+    assert.equal(op.rejectedReason, undefined, `Unexpected oblique rejection: ${op.rejectedReason}`);
+    assert.ok(op.profile && Math.abs(op.profile.neutralYawDeg - 25) <= 1.0);
+    assert.equal(op.profile!.calibrationMode, "FOUR_ZONE");
+
+    // 3. Full recalibration switching from oblique profile (+25°) back to centered PC webcam (0°)
+    const switchCal = new GuidedCalibrationEngine({
+      driverId: "driver_oblique",
+      minSamplesPerZone: 12,
+      existingProfile: op.profile,
+    });
+    t = 5000;
+    let sp = switchCal.update(t, 0.29, 15, 1, true, true, null);
+    for (let i = 0; i < 200 && !sp.isCompleted; i++) {
+      t += 120;
+      const spec = laptopSpecs[sp.currentZone] ?? laptopSpecs.CENTER;
+      sp = switchCal.update(t, spec.ear, spec.pitch, spec.yaw, true, true, null);
+    }
+    assert.equal(sp.isCompleted, true, "Switching from oblique profile back to centered webcam must succeed");
+    assert.equal(sp.rejectedReason, undefined);
+    assert.ok(sp.profile && Math.abs(sp.profile.neutralYawDeg - 1) <= 1.0);
+  });
+
   // 2. Monotonic MediaPipe video timestamp guard
   await runTest("MediaPipe timestamp guard: enforces strictly increasing integer ms", () => {
     const t1 = enforceMonotonicVideoTimestamp(1000.4, -1);

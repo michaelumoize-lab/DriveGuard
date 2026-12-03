@@ -955,14 +955,15 @@ CENTER_ONLY_CALIBRATION_PLAN: Tuple[CalibrationStepConfig, ...] = (
 )
 
 
-# Initial CENTER Alignment Policy for Oblique Camera Mounting:
-# Allows camera placement off-center (e.g., A-pillar, center console, dashboard)
-# within +/- 32.0 degrees yaw and -18.0 to +14.0 degrees pitch relative to camera frame.
+# Initial CENTER Alignment Policy (Mount-Agnostic: Centered Webcams & Oblique Car Mounts):
+# Allows both centered PC/laptop webcams (yaw ~ 0°, upward screen tilt up to +22° pitch)
+# and off-center vehicle mounts (A-pillar, center console, dashboard) within +/- 32.0 degrees
+# yaw and -18.0 to +22.0 degrees pitch relative to the camera frame.
 # Beyond 35 degrees yaw, perspective foreshortening and facial landmark degradation
 # degrade SO(3) PnP stability.
 DEFAULT_INITIAL_CENTER_MAX_YAW_DEG: float = 32.0
 DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG: float = -18.0
-DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG: float = 14.0
+DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG: float = 22.0
 
 DEFAULT_RECALIBRATION_CENTER_MAX_YAW_DEG: float = 13.0
 DEFAULT_RECALIBRATION_CENTER_MAX_PITCH_DEG: float = 11.0
@@ -1170,10 +1171,16 @@ class GuidedCalibrationSession:
         )
 
         if target_zone == PoseZone.CENTER:
-            if self._step_idx == 0 and not has_calibrated_reference:
-                # Dedicated initial CENTER alignment policy for fresh calibration:
-                # Allows camera placement off-center (e.g., A-pillar, center console)
-                # up to self.initial_center_max_yaw_deg and within [min_pitch, max_pitch].
+            is_full_calibration_center = (
+                self._step_idx == 0
+                and self.target_zone is None
+                and not self.blink_only_mode
+            )
+            if is_full_calibration_center or (self._step_idx == 0 and not has_calibrated_reference):
+                # Mount-agnostic initial CENTER alignment policy for fresh or full recalibration:
+                # Supports centered PC/laptop webcams (0° yaw, upward tilt up to +22° pitch) AND
+                # off-center vehicle mounts (A-pillar, center console) up to ±32° yaw without
+                # locking the driver into a previous camera's mounting angle.
                 if abs(yaw_deg) > self.initial_center_max_yaw_deg:
                     return False, f"Look straight ahead: turn face forward (yaw {yaw_deg:+.0f}° > ±{self.initial_center_max_yaw_deg:.0f}°)"
                 if pitch_deg > self.initial_center_max_pitch_deg:
