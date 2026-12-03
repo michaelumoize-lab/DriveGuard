@@ -476,10 +476,10 @@ def test_no_duplicate_drowsiness_pipeline_imported_by_fastapi_runtime() -> None:
         repo_root / "backend" / "app" / "api" / "routes" / "sessions.py",
         repo_root / "backend" / "app" / "api" / "routes" / "calibration.py",
         repo_root / "backend" / "app" / "api" / "routes" / "profiles.py",
-        repo_root / "backend" / "app" / "api" / "routes" / "livekit_token.py",
+        repo_root / "backend" / "app" / "api" / "routes" / "local_monitor.py",
         repo_root / "backend" / "app" / "services" / "session_manager.py",
         repo_root / "backend" / "app" / "services" / "local_monitoring_service.py",
-        repo_root / "backend" / "app" / "services" / "livekit_worker.py",
+        repo_root / "backend" / "app" / "services" / "local_camera_controller.py",
         repo_root / "backend" / "app" / "services" / "frame_adapters.py",
     ]
     forbidden_legacy_modules = {

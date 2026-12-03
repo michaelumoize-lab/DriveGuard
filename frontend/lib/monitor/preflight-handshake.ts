@@ -5,7 +5,7 @@
  * - In Browser AI mode ("browser"), only the local Camera Sensor and MediaPipe
  *   3D FaceLandmarker mesh are hard blockers. Backend / Neon DB connectivity is
  *   advisory: if offline or unreachable, the monitor starts cleanly in
- *   OFFLINE_QUEUED persistence mode with zero Python or LiveKit dependency.
+ *   OFFLINE_QUEUED persistence mode with zero Python backend dependency.
  * - In Remote AI mode ("remote"), backend telemetry connectivity is required.
  */
 
@@ -39,7 +39,7 @@ export interface PreFlightResult {
 }
 
 export interface PreFlightCheckParams {
-  runtimeMode?: "browser" | "remote";
+  runtimeMode?: "browser" | "python-local";
   videoElement: HTMLVideoElement | null;
   opticalQuality?: OpticalFrameQuality | null;
   isMediaPipeReady: boolean;
@@ -119,16 +119,16 @@ export async function runPreFlightHandshake(
     if (isMediaPipeReady) {
       items.push({
         id: "mediapipe",
-        label: "Remote AI Telemetry Link",
+        label: "Local Python AI Link",
         status: "ready",
-        message: "LiveKit WebRTC / Python AI worker telemetry link connected.",
+        message: "Local Python AI loopback engine (127.0.0.1:8000) connected.",
       });
     } else {
       items.push({
         id: "mediapipe",
-        label: "Remote AI Telemetry Link",
+        label: "Local Python AI Link",
         status: "failed",
-        message: "Remote Python AI worker is disconnected or not ready.",
+        message: "Local Python AI engine is disconnected or not ready.",
       });
     }
   }

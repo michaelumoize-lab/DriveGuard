@@ -24,7 +24,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from backend.app.api.routes.calibration import router as calibration_router
-from backend.app.api.routes.livekit_token import router as livekit_router
 from backend.app.api.routes.local_monitor import (
     local_ws_router,
     router as local_monitor_router,
@@ -101,7 +100,7 @@ async def global_exception_handler(request: Request, exc: Exception) -> JSONResp
 
 
 # Root & Health Check Endpoints
-@app.api_route("/", methods=["GET", "HEAD"], tags=["Status"])
+@app.get("/", tags=["Status"])
 def root_info() -> Dict[str, str]:
     """Service status and OpenAPI documentation pointer."""
     return {
@@ -115,7 +114,12 @@ def root_info() -> Dict[str, str]:
     }
 
 
-@app.api_route("/health/liveness", methods=["GET", "HEAD"], tags=["Status"])
+@app.head("/", include_in_schema=False)
+def root_info_head() -> Dict[str, str]:
+    return root_info()
+
+
+@app.get("/health/liveness", tags=["Status"])
 def liveness_check() -> Dict[str, Any]:
     """Liveness probe verifying that the FastAPI process is responsive."""
     return {
@@ -125,7 +129,12 @@ def liveness_check() -> Dict[str, Any]:
     }
 
 
-@app.api_route("/health/readiness", methods=["GET", "HEAD"], tags=["Status"])
+@app.head("/health/liveness", include_in_schema=False)
+def liveness_check_head() -> Dict[str, Any]:
+    return liveness_check()
+
+
+@app.get("/health/readiness", tags=["Status"])
 def readiness_check() -> JSONResponse:
     """Readiness probe verifying model assets and subsystem operational state."""
     uptime_sec = round(time.time() - START_TIME, 1)
@@ -169,9 +178,6 @@ def readiness_check() -> JSONResponse:
                 "unavailable_reason": desktop_audio_reason,
                 "web_client_audio": "BROWSER_WEB_AUDIO_API",
             },
-            "livekit": {
-                "configured": bool(settings.LIVEKIT_URL and settings.LIVEKIT_API_KEY and settings.LIVEKIT_API_SECRET),
-            },
             "local_camera_api": {
                 "enabled": bool(settings.LOCAL_CAMERA_API_ENABLED),
             },
@@ -180,7 +186,12 @@ def readiness_check() -> JSONResponse:
     return JSONResponse(status_code=status_code, content=payload)
 
 
-@app.api_route("/health", methods=["GET", "HEAD"], tags=["Status"])
+@app.head("/health/readiness", include_in_schema=False)
+def readiness_check_head() -> JSONResponse:
+    return readiness_check()
+
+
+@app.get("/health", tags=["Status"])
 def health_check() -> Dict[str, object]:
     """Diagnostic health check endpoint providing combined status."""
     uptime_sec = round(time.time() - START_TIME, 1)
@@ -201,12 +212,16 @@ def health_check() -> Dict[str, object]:
     }
 
 
+@app.head("/health", include_in_schema=False)
+def health_check_head() -> Dict[str, object]:
+    return health_check()
+
+
 # Mount REST API Routes under /api/v1
 api_v1_router = APIRouter(prefix=settings.API_V1_STR)
 api_v1_router.include_router(sessions_router)
 api_v1_router.include_router(profiles_router)
 api_v1_router.include_router(calibration_router)
-api_v1_router.include_router(livekit_router)
 api_v1_router.include_router(local_monitor_router)
 
 app.include_router(api_v1_router)

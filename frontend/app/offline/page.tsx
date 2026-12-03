@@ -39,8 +39,8 @@ export default function OfflinePage() {
             No Network Connection
           </CardTitle>
           <CardDescription className="text-xs sm:text-sm leading-relaxed">
-            Authenticated dashboard routes, cloud session sync, and Remote LiveKit AI require an
-            active internet connection and are not cached offline for account privacy.
+            Authenticated dashboard routes and cloud session sync require an active internet
+            connection and are not cached offline for account privacy.
           </CardDescription>
         </CardHeader>
 

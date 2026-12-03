@@ -21,7 +21,6 @@ import {
   Square,
   SwitchCamera,
   Wifi,
-  Cloud,
 } from "lucide-react";
 import type {
   CameraDevice,
@@ -45,8 +44,7 @@ interface CalibrationViewportProps {
   resolution: CameraResolution | null;
   opticalQuality: OpticalFrameQuality | null;
   calibrationEngine: "browser" | "python";
-  backendType: "cloud" | "local";
-  onSelectEngine: (engine: "browser" | "python", pythonTarget?: "cloud" | "local") => void;
+  onSelectEngine: (engine: "browser" | "python") => void;
   connectionStatus: "disconnected" | "connecting" | "connected" | "reconnecting" | "error";
   backendProcessingStatus: BackendProcessingStatus;
   workerError: string | null;
@@ -82,7 +80,6 @@ export function CalibrationViewport({
   resolution,
   opticalQuality,
   calibrationEngine,
-  backendType,
   onSelectEngine,
   connectionStatus,
   backendProcessingStatus,
@@ -142,7 +139,7 @@ export function CalibrationViewport({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Calibration AI Engine Selector: Browser AI (Default) vs Python Local vs LiveKit Cloud */}
+          {/* Calibration AI Engine Selector: Browser AI (Default) vs Python Local */}
           <div
             role="group"
             aria-label="Calibration AI engine"
@@ -164,10 +161,10 @@ export function CalibrationViewport({
             </button>
             <button
               type="button"
-              aria-pressed={calibrationEngine === "python" && backendType === "local"}
-              onClick={() => onSelectEngine("python", "local")}
+              aria-pressed={calibrationEngine === "python"}
+              onClick={() => onSelectEngine("python")}
               className={`inline-flex items-center gap-1 px-2.5 min-h-10 sm:min-h-7 py-1 rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                calibrationEngine === "python" && backendType === "local"
+                calibrationEngine === "python"
                   ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               }`}
@@ -175,20 +172,6 @@ export function CalibrationViewport({
             >
               <Server className="size-3" aria-hidden="true" />
               <span>Python Local</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={calibrationEngine === "python" && backendType === "cloud"}
-              onClick={() => onSelectEngine("python", "cloud")}
-              className={`inline-flex items-center gap-1 px-2.5 min-h-10 sm:min-h-7 py-1 rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                calibrationEngine === "python" && backendType === "cloud"
-                  ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-              title="Use Remote LiveKit Cloud Python AI Worker"
-            >
-              <Cloud className="size-3" aria-hidden="true" />
-              <span>LiveKit Cloud</span>
             </button>
           </div>
 

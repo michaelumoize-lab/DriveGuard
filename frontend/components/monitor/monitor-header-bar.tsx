@@ -26,13 +26,13 @@ import type { BackendProcessingStatus } from "@/types/telemetry";
 export interface MonitorHeaderBarProps {
   consoleMode: "cockpit" | "diagnostics";
   onConsoleModeChange: (mode: "cockpit" | "diagnostics") => void;
-  runtimeMode: "browser" | "python-local" | "remote";
+  runtimeMode: "browser" | "python-local";
   cameraActive: boolean;
   cameraResolutionLabel?: string;
   faceDetected: boolean;
   isCalibrated: boolean;
   centerEarBaseline?: number;
-  livekitStatus: "disconnected" | "connecting" | "connected" | "reconnecting" | "error";
+  connectionStatus: "disconnected" | "connecting" | "connected" | "reconnecting" | "error";
   backendProcessingStatus?: BackendProcessingStatus;
   isStale: boolean;
   rttMs?: number;
@@ -53,7 +53,7 @@ export const MonitorHeaderBar = React.memo(function MonitorHeaderBar({
   faceDetected,
   isCalibrated,
   centerEarBaseline,
-  livekitStatus,
+  connectionStatus,
   backendProcessingStatus,
   isStale,
   rttMs,
@@ -72,7 +72,7 @@ export const MonitorHeaderBar = React.memo(function MonitorHeaderBar({
   const audioReady = !audioMuted && audioStatus === "ready";
   const checks = [cameraActive, faceDetected, isCalibrated, engineReady, audioReady];
   const readyCount = checks.filter(Boolean).length;
-  const hasAttention = !isCalibrated || (cameraActive && !faceDetected) || isStale || livekitStatus === "error" || audioMuted;
+  const hasAttention = !isCalibrated || (cameraActive && !faceDetected) || isStale || connectionStatus === "error" || audioMuted;
 
   return (
     <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-border/70">
@@ -95,11 +95,7 @@ export const MonitorHeaderBar = React.memo(function MonitorHeaderBar({
                 }`}
               />
               <span>
-                {runtimeMode === "browser"
-                  ? "On-device AI"
-                  : runtimeMode === "python-local"
-                    ? "Local Python AI"
-                    : "Remote server AI"}
+                {runtimeMode === "browser" ? "On-device AI" : "Local Python AI"}
               </span>
               {runtimeMode === "browser" && browserSyncStatus === "offline-buffer" && (
                 <span className="text-amber-500">· Offline buffer</span>
@@ -197,7 +193,7 @@ export const MonitorHeaderBar = React.memo(function MonitorHeaderBar({
               faceDetected={faceDetected}
               isCalibrated={isCalibrated}
               centerEarBaseline={centerEarBaseline}
-              livekitStatus={livekitStatus}
+              connectionStatus={connectionStatus}
               backendProcessingStatus={backendProcessingStatus}
               isStale={isStale}
               rttMs={rttMs}

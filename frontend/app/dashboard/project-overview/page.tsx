@@ -220,10 +220,10 @@ export default async function ProjectOverviewPage() {
 
           <div className="p-4 rounded-xl border border-border/80 bg-card/60 space-y-2">
             <div className="flex items-center gap-2 font-semibold text-sm text-foreground">
-              <Activity className="size-4 text-primary" /> Real-Time WebRTC Transport
+              <Activity className="size-4 text-primary" /> Local &amp; On-Device Transport
             </div>
             <p className="text-xs text-muted-foreground">
-              LiveKit Cloud SFU video streaming with dual-channel DataChannel v2 telemetry (lossy per-frame UDP + reliable ACKed safety events).
+              Zero-cloud on-device MediaPipe WASM inference plus loopback WebSocket + MJPEG transport for the Local Python OpenCV engine (127.0.0.1:8000).
             </p>
           </div>
 

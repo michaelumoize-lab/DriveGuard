@@ -14,7 +14,7 @@ Responsibilities retained strictly for session & transport orchestration:
      command queue (`submit_command`, `_drain_pending_commands_locked`).
   3. Frame input adaptation via `frame_adapters` (JPEG/PNG bytes, RGB24 arrays, BGR24 arrays).
   4. Projection of authoritative `LocalMonitoringFrameResult` outputs into FastAPI /
-     WebSocket / LiveKit Pydantic wire contracts (`FrameTelemetryDTO`, `CalibrationPhaseDTO`).
+     WebSocket Pydantic wire contracts (`FrameTelemetryDTO`, `CalibrationPhaseDTO`).
   5. Bounded latency / FPS diagnostics and safe native resource cleanup (`close()`).
 
 Zero duplicated drowsiness detection, EAR, MAR, blink, PERCLOS, head-pose, or

@@ -39,10 +39,9 @@ interface CalibrationGuidancePanelProps {
   opticalQuality: OpticalFrameQuality | null;
   calibrationEngine?: "browser" | "python";
   profileSyncStatus?: string;
-  isLivekitConnected: boolean;
+  isEngineConnected: boolean;
   connectionStatus: "disconnected" | "connecting" | "connected" | "reconnecting" | "error";
   backendProcessingStatus: BackendProcessingStatus;
-  backendType: "cloud" | "local";
   workerError: string | null;
   saveError: string | null;
   hasPendingProfileRetry: boolean;
@@ -58,7 +57,7 @@ interface CalibrationGuidancePanelProps {
   onCancelCalibration: () => void;
   onSkipZone: () => void;
   onRetrySave: () => void;
-  onSwitchToCloud: () => void;
+  onSwitchToBrowser: () => void;
 }
 
 function ZoneDirectionIcon({ zone }: { zone?: string | null }) {
@@ -81,10 +80,9 @@ export function CalibrationGuidancePanel({
   opticalQuality,
   calibrationEngine = "browser",
   profileSyncStatus,
-  isLivekitConnected,
+  isEngineConnected,
   connectionStatus,
   backendProcessingStatus,
-  backendType,
   workerError,
   saveError,
   hasPendingProfileRetry,
@@ -100,7 +98,7 @@ export function CalibrationGuidancePanel({
   onCancelCalibration,
   onSkipZone,
   onRetrySave,
-  onSwitchToCloud,
+  onSwitchToBrowser,
 }: CalibrationGuidancePanelProps) {
   const isCameraActive = cameraState === "active";
   const isCameraLoading =
@@ -159,7 +157,7 @@ export function CalibrationGuidancePanel({
       </CardHeader>
 
       <CardContent className="pt-4 space-y-4 text-xs flex-1">
-        {/* Connection / Worker Error Banner (Remote Python mode only) */}
+        {/* Connection / Worker Error Banner (Local Python mode only) */}
         {calibrationEngine === "python" && (workerError || connectionStatus === "error") && (
           <div
             role="alert"
@@ -168,30 +166,23 @@ export function CalibrationGuidancePanel({
             <div className="flex items-start gap-2">
               <AlertTriangle className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="space-y-1">
-                <p className="font-semibold">
-                  {backendType === "local"
-                    ? "Local AI Engine is not reachable"
-                    : "AI Worker connection error"}
-                </p>
+                <p className="font-semibold">Local Python AI Engine is not reachable</p>
                 <p className="text-foreground/80 leading-relaxed">
-                  {backendType === "local"
-                    ? "Make sure the local Python backend is running on http://127.0.0.1:8000 (and allow Local Network Access if your browser prompts), or switch to LiveKit Cloud."
-                    : workerError || "Could not connect to the remote calibration worker."}
+                  {workerError ||
+                    "Make sure the local Python backend is running on http://127.0.0.1:8000 (and allow Local Network Access if your browser prompts), or switch to On-Device Browser AI."}
                 </p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              {backendType === "local" && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={onSwitchToCloud}
-                  className="min-h-11 sm:h-8 sm:min-h-0 text-xs border-destructive/40 hover:bg-destructive/10"
-                >
-                  Switch to LiveKit Cloud
-                </Button>
-              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={onSwitchToBrowser}
+                className="min-h-11 sm:h-8 sm:min-h-0 text-xs border-destructive/40 hover:bg-destructive/10"
+              >
+                Switch to Browser AI
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -399,7 +390,7 @@ export function CalibrationGuidancePanel({
                       ? "Face locked · Ready"
                       : isFaceVisible === false
                         ? "Center your face"
-                        : isLivekitConnected
+                        : isEngineConnected
                           ? "Awaiting first frame…"
                           : calibrationEngine === "browser"
                             ? "Browser AI ready"

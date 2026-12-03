@@ -59,7 +59,7 @@ async function proxyToFastApi(
     }
 
     // DG-04 / Phase 4B: Synchronously await PostgreSQL PYTHON profile sync (bounded 2.5s timeout)
-    // BEFORE forwarding `livekit/token` or `sessions` so cold-started Python workers immediately
+    // BEFORE forwarding `sessions` so cold-started Python workers immediately
     // receive calibrated PYTHON baselines and NEVER receive BROWSER profiles.
     await syncAuthoritativePythonProfileBeforeForward({
       subPath,

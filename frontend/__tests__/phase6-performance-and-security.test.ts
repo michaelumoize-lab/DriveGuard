@@ -110,7 +110,7 @@ test("4. BFF /api/v1/[...path] forwards /api/v1/health* to FastAPI root /health*
   assert.equal(resolveFastApiUpstreamPath("health/liveness"), "/health/liveness");
   assert.equal(resolveFastApiUpstreamPath("health/readiness"), "/health/readiness");
   assert.equal(resolveFastApiUpstreamPath("sessions/start"), "/api/v1/sessions/start");
-  assert.equal(resolveFastApiUpstreamPath("livekit/token"), "/api/v1/livekit/token");
+  assert.equal(resolveFastApiUpstreamPath("profiles/me"), "/api/v1/profiles/me");
 });
 
 test("5. SENSITIVITY_PRESETS monotonicity, bounds, and BrowserDetectionEngine feature invariance", () => {

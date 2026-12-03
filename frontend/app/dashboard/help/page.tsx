@@ -253,22 +253,19 @@ export default function HelpPage() {
       content: (
         <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
           <p>
-            DriveGuard supports independent <strong>Browser AI (WASM)</strong>, <strong>Local Python AI (OpenCV/MediaPipe)</strong>, and <strong>Remote Cloud Python</strong> modes:
+            DriveGuard supports two independent, offline-ready AI engines: <strong>Browser AI (WASM)</strong> and <strong>Local Python AI (OpenCV/MediaPipe)</strong>:
           </p>
           <ul className="list-disc pl-5 space-y-1.5 text-xs">
             <li>
               <strong>Browser AI (Default, Zero-Backend Required):</strong> Runs MediaPipe Tasks WASM directly in your browser—works even completely offline without starting Python.
             </li>
             <li>
-              <strong>Local Python Engine (Recommended for Native OpenCV Evaluation):</strong> Start the FastAPI engine locally from the repository root with local camera access enabled:
+              <strong>Local Python Engine (Recommended for Native OpenCV &amp; Phone Camera Evaluation):</strong> Start the FastAPI engine locally from the repository root with local camera access enabled:
               <pre className="mt-1 p-2 rounded bg-muted font-mono text-xs overflow-x-auto">LOCAL_CAMERA_API_ENABLED=true python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000</pre>
               <span className="block mt-1 text-[11px]">
                 On Windows PowerShell: <code className="font-mono">$env:LOCAL_CAMERA_API_ENABLED=&quot;true&quot;; python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000</code>
               </span>
-              Then select <strong>Python AI (Local)</strong> in the Live Monitor engine selector.
-            </li>
-            <li>
-              <strong>Cloud Engine (Render + LiveKit Cloud SFU):</strong> Render free-tier instances spin down after 15 minutes of inactivity. When connecting remotely for the first time, allow 30–60 seconds for the cloud worker to wake up, or stay on Browser AI for instant local monitoring.
+              Then select <strong>Local Python AI</strong> in the Live Monitor engine selector.
             </li>
           </ul>
         </div>
@@ -284,7 +281,7 @@ export default function HelpPage() {
         <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
           <div className="space-y-2 text-xs">
             <div>
-              <strong className="text-foreground">In-Memory Ephemeral Video Processing:</strong> WebRTC video frames streamed via LiveKit are processed strictly in volatile RAM by the Python AI worker (`maxsize=1` frame buffer) to extract 478 facial landmarks and eye crops. Raw video recordings and camera images are never written to disk or stored in PostgreSQL.
+              <strong className="text-foreground">In-Memory Ephemeral Video Processing:</strong> Video frames are processed strictly in volatile RAM on your device (either in Browser WASM or locally on 127.0.0.1:8000 via OpenCV) to extract 478 facial landmarks. Raw video recordings and camera images are never uploaded to third-party servers or stored in PostgreSQL.
             </div>
             <div>
               <strong className="text-foreground">Stored Telemetry & User Control:</strong> Only numeric 4-zone calibration baselines (`DriverProfile`), aggregate session statistics (`DrivingSession`), and state-transition safety alert metadata (`DrowsinessAlert`) are stored in Neon PostgreSQL under your authenticated account.

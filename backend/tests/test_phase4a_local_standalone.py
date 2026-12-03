@@ -159,11 +159,8 @@ def test_mandatory_test_b_standalone_python_local_monitoring_e2e(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Simulate standalone offline deployment: LiveKit unconfigured, local API enabled
+    # Simulate standalone offline deployment: local API enabled
     monkeypatch.setattr(settings, "LOCAL_CAMERA_API_ENABLED", True)
-    monkeypatch.setattr(settings, "LIVEKIT_URL", "")
-    monkeypatch.setattr(settings, "LIVEKIT_API_KEY", "")
-    monkeypatch.setattr(settings, "LIVEKIT_API_SECRET", "")
 
     db = LocalDB(db_path=tmp_path / "driveguard_local.db")
     store = ProfileStore(storage_dir=tmp_path / "profiles")

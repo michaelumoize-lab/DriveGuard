@@ -35,7 +35,6 @@ The same detection pipeline is implemented in both **TypeScript (on-device Brows
 - **Dual-Engine Offline-Ready Runtime:**
   - **Browser AI (Default):** Runs 100% on-device via MediaPipe WASM in the browser with IndexedDB offline persistence and automatic Neon PostgreSQL sync.
   - **Local Python AI:** Runs natively on `127.0.0.1:8000` with direct OpenCV webcam/IP-phone capture, local SQLite storage, and a loopback-guarded FastAPI WebSocket/MJPEG bridge—plus standalone desktop launchers (`launchers/`).
-  - **Remote LiveKit AI (Optional):** Supports WebRTC streaming to a remote Python worker when needed.
 - **Low-Latency Safety Alerts:** Priority-managed Web Audio API synthesizer with instant silent teardown on stop/pause and configurable driver sensitivity presets (`RELAXED`, `STANDARD`, `HIGH`).
 - **Analytics, Replay & Synthetic Testbench:** Authenticated driver dashboard (Better Auth + Neon PostgreSQL) with driving session history, alert timelines, and an isolated synthetic signal testbench.
 
@@ -78,7 +77,6 @@ flowchart LR
 | **Browser AI** *(default)* | Client browser (MediaPipe WASM) | Browser `getUserMedia` | Yes | Zero-install web use & Vercel deployment |
 | **Local Python AI** | Local FastAPI (`127.0.0.1:8000`) | Direct OpenCV / Phone IP stream | Yes | Local development & desktop benchmarking |
 | **Desktop Launchers** | Standalone Python window | Direct OpenCV / Phone IP stream | Yes | Direct desktop webcam or phone-cam testing |
-| **Remote LiveKit AI** | Remote Python WebRTC worker | WebRTC track via LiveKit SFU | No | Optional cloud-offloaded evaluation |
 
 ---
 

@@ -656,14 +656,14 @@ async function main() {
         );
       }
 
-      const remoteRes = await runPreFlightHandshake({
-        runtimeMode: "remote",
+      const pythonRes = await runPreFlightHandshake({
+        runtimeMode: "python-local",
         videoElement: mockVideo,
         isMediaPipeReady: true,
         isCascadeReady: true,
         isAudioUnlocked: true,
       });
-      assert.equal(remoteRes.canStart, false, "Remote mode must fail preflight when backend is unreachable");
+      assert.equal(pythonRes.canStart, false, "Local Python mode must fail preflight when backend is unreachable");
     } finally {
       globalThis.fetch = origFetch;
     }

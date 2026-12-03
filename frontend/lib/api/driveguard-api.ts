@@ -2,22 +2,17 @@
  * Centralized FastAPI & Next.js BFF API Client for DriveGuard.
  *
  * Handles:
- * - Cloud mode (authenticated Next.js proxy `/api/v1/*`) and Local mode
- *   (`http://127.0.0.1:8000/api/v1/*` with signed Bearer token from `/api/auth/backend-token`).
+ * - Cloud/BFF proxy (`/api/v1/*`) and Local Python (`http://127.0.0.1:8000/api/v1/*` with signed Bearer token).
  * - Structured error parsing (`DriveGuardApiError`).
- * - Session lifecycle (`createSession`, `getSession`, `terminateSession`).
- * - LiveKit token minting & authenticated worker teardown (`requestLiveKitToken`, `stopLiveKitWorker`).
- * - Driver profile synchronization (`syncDriverProfile`).
+ * - Session lifecycle (`createMonitoringSession`, `terminateMonitoringSession`).
+ * - Driver profile synchronization (`syncDriverProfileToFastApi`).
  */
 
 import type {
   ApiErrorPayload,
   CalibratedProfilePayload,
-  ExperimentMode,
-  LiveKitTokenResponse,
   SessionCreateRequest,
   SessionCreateResponse,
-  StopWorkerResponse,
 } from "@/types/telemetry";
 
 export type BackendTargetMode = "cloud" | "local";
@@ -153,60 +148,4 @@ export async function syncDriverProfileToFastApi(
     throw new DriveGuardApiError(endpoint, res.status, detail);
   }
   return (await res.json()) as CalibratedProfilePayload;
-}
-
-export interface RequestLiveKitTokenParams {
-  roomName: string;
-  driverId: string;
-  participantName?: string;
-  experimentMode?: ExperimentMode;
-  autoStartWorker?: boolean;
-}
-
-export async function requestLiveKitToken(
-  params: RequestLiveKitTokenParams,
-  config: ApiClientConfig
-): Promise<LiveKitTokenResponse> {
-  const fetchFn = config.fetchImpl ?? fetch;
-  const qs = new URLSearchParams({
-    room_name: params.roomName,
-    driver_id: params.driverId,
-    auto_start_worker: String(params.autoStartWorker ?? true),
-  });
-  if (params.participantName) qs.set("participant_name", params.participantName);
-  if (params.experimentMode) qs.set("experiment_mode", params.experimentMode);
-
-  const endpoint = `${resolveApiPrefix(config.mode, config.localBaseUrl)}/api/v1/livekit/token?${qs.toString()}`;
-  const headers = await buildAuthHeaders(config);
-  const res = await fetchFn(endpoint, {
-    method: "GET",
-    headers,
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    const detail = await extractErrorDetail(res, "Failed to retrieve LiveKit WebRTC token");
-    throw new DriveGuardApiError(endpoint, res.status, detail);
-  }
-  return (await res.json()) as LiveKitTokenResponse;
-}
-
-export async function stopLiveKitWorker(
-  roomName: string,
-  config: ApiClientConfig,
-  options: { keepalive?: boolean } = {}
-): Promise<StopWorkerResponse> {
-  const fetchFn = config.fetchImpl ?? fetch;
-  const qs = new URLSearchParams({ room_name: roomName });
-  const endpoint = `${resolveApiPrefix(config.mode, config.localBaseUrl)}/api/v1/livekit/stop-worker?${qs.toString()}`;
-  const headers = await buildAuthHeaders(config);
-  const res = await fetchFn(endpoint, {
-    method: "POST",
-    headers,
-    keepalive: options.keepalive,
-  });
-  if (!res.ok) {
-    const detail = await extractErrorDetail(res, "Failed to stop LiveKit AI worker");
-    throw new DriveGuardApiError(endpoint, res.status, detail);
-  }
-  return (await res.json()) as StopWorkerResponse;
 }

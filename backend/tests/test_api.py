@@ -70,7 +70,7 @@ class TestDriveGuardAPI(unittest.TestCase):
         self.assertIn("components", data)
         self.assertIn("face_landmarker_task", data["components"])
         self.assertIn("eye_verifier", data["components"])
-        self.assertIn("livekit", data["components"])
+        self.assertIn("local_camera_api", data["components"])
 
     def test_session_lifecycle_rest_api(self) -> None:
         """Create, query, and terminate a driver monitoring session."""

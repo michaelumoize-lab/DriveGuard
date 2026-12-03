@@ -22,7 +22,7 @@ interface LockedDriverProfileRow {
 }
 
 function parseEngineType(raw: unknown): { valid: boolean; value: EngineType } {
-  // Pre-Phase-3 GuidedCalibrationWizard omits engineType and targets Python/LiveKit calibration
+  // Legacy payloads omitting engineType default to PYTHON calibration
   if (raw === undefined || raw === null || raw === "") {
     return { valid: true, value: "PYTHON" };
   }

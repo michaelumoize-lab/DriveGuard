@@ -6,7 +6,6 @@ import {
   Camera,
   Cpu,
   Monitor,
-  Radio,
   ShieldCheck,
   SlidersHorizontal,
   Smartphone,
@@ -52,11 +51,9 @@ export interface InspectorWorkspaceProps {
   onTabChange: (tab: InspectorTab) => void;
   telemetry: FrameTelemetry | null;
   cameraState: CameraState;
-  runtimeMode: "browser" | "python-local" | "remote";
-  onSwitchRuntimeMode: (mode: "browser" | "python-local" | "remote") => void;
+  runtimeMode: "browser" | "python-local";
+  onSwitchRuntimeMode: (mode: "browser" | "python-local") => void;
   isSwitchingEngine?: boolean;
-  backendType: "cloud" | "local";
-  onSwitchBackend: (backend: "cloud" | "local") => void;
   latencyDiagnostics: LatencyDiagnostics | null;
   isStale: boolean;
   isAudioUnlocked: boolean;
@@ -88,8 +85,6 @@ export function InspectorWorkspace({
   runtimeMode,
   onSwitchRuntimeMode,
   isSwitchingEngine = false,
-  backendType,
-  onSwitchBackend,
   latencyDiagnostics,
   isStale,
   isAudioUnlocked,
@@ -113,12 +108,11 @@ export function InspectorWorkspace({
   onExportBrowserTelemetry,
 }: InspectorWorkspaceProps) {
   const [pendingSwitch, setPendingSwitch] = useState<
-    | { type: "runtime"; target: "browser" | "python-local" | "remote" }
-    | { type: "backend"; target: "cloud" | "local" }
+    | { type: "runtime"; target: "browser" | "python-local" }
     | null
   >(null);
 
-  const requestRuntimeSwitch = (target: "browser" | "python-local" | "remote") => {
+  const requestRuntimeSwitch = (target: "browser" | "python-local") => {
     if (isSwitchingEngine || target === runtimeMode) return;
     if (hasActiveSession || cameraState === "active") {
       setPendingSwitch({ type: "runtime", target });
@@ -127,22 +121,9 @@ export function InspectorWorkspace({
     }
   };
 
-  const requestBackendSwitch = (target: "cloud" | "local") => {
-    if (target === backendType) return;
-    if (hasActiveSession || cameraState === "active") {
-      setPendingSwitch({ type: "backend", target });
-    } else {
-      onSwitchBackend(target);
-    }
-  };
-
   const confirmPendingSwitch = () => {
     if (!pendingSwitch) return;
-    if (pendingSwitch.type === "runtime") {
-      onSwitchRuntimeMode(pendingSwitch.target);
-    } else {
-      onSwitchBackend(pendingSwitch.target);
-    }
+    onSwitchRuntimeMode(pendingSwitch.target);
     setPendingSwitch(null);
   };
 
@@ -205,9 +186,8 @@ export function InspectorWorkspace({
             telemetry={telemetry}
             cameraState={cameraState}
             runtimeMode={runtimeMode}
-            backendType={backendType}
             latencyDiagnostics={latencyDiagnostics}
-            isStale={runtimeMode === "remote" ? isStale : false}
+            isStale={isStale}
             isAudioUnlocked={isAudioUnlocked}
             isMuted={isMuted}
             volume={volume}
@@ -225,7 +205,7 @@ export function InspectorWorkspace({
           <ExplainableRiskPanel
             telemetry={telemetry}
             latencyDiagnostics={latencyDiagnostics}
-            isStale={runtimeMode === "remote" ? isStale : false}
+            isStale={isStale}
           />
         </TabsContent>
 
@@ -456,58 +436,11 @@ export function InspectorWorkspace({
                   <div className="min-w-0">
                     <div className="text-xs font-semibold">Local Python AI (Direct Camera)</div>
                     <div className="text-[11px] opacity-80 truncate">
-                      127.0.0.1:8000 OpenCV + SQLite · Zero LiveKit or cloud
-                    </div>
-                  </div>
-                </Button>
-
-                <Button
-                  type="button"
-                  disabled={isSwitchingEngine}
-                  variant={runtimeMode === "remote" ? "default" : "outline"}
-                  onClick={() => requestRuntimeSwitch("remote")}
-                  className="h-auto py-2.5 px-3 rounded-xl justify-start text-left gap-2.5"
-                >
-                  <Radio className="size-4 shrink-0" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold">Remote LiveKit AI (Cloud)</div>
-                    <div className="text-[11px] opacity-80 truncate">
-                      LiveKit WebRTC + Remote Python FastAPI
+                      127.0.0.1:8000 OpenCV + SQLite · Runs fully offline
                     </div>
                   </div>
                 </Button>
               </div>
-
-              {runtimeMode === "remote" && (
-                <div className="pt-2 border-t border-border/60 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Remote server target</span>
-                    <span className="font-mono font-semibold text-foreground" suppressHydrationWarning>
-                      {backendType === "cloud" ? "LiveKit Cloud (Render)" : "127.0.0.1:8000"}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={backendType === "cloud" ? "default" : "outline"}
-                      onClick={() => requestBackendSwitch("cloud")}
-                      className="text-xs min-h-11 sm:h-9 sm:min-h-0 rounded-xl"
-                    >
-                      LiveKit Cloud
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={backendType === "local" ? "default" : "outline"}
-                      onClick={() => requestBackendSwitch("local")}
-                      className="text-xs min-h-11 sm:h-9 sm:min-h-0 rounded-xl"
-                    >
-                      Localhost (8000)
-                    </Button>
-                  </div>
-                </div>
-              )}
             </CardContent>
           </Card>
 
@@ -609,9 +542,7 @@ export function InspectorWorkspace({
           <AlertDialogHeader>
             <AlertDialogTitle>Switch AI engine mid-session?</AlertDialogTitle>
             <AlertDialogDescription>
-              {pendingSwitch?.type === "backend"
-                ? "Switching server targets will end and save your current monitoring session before reconnecting."
-                : "Switching AI runtimes will briefly pause telemetry analysis while the new engine initializes."}
+              Switching AI runtimes will briefly pause telemetry analysis while the new engine initializes.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

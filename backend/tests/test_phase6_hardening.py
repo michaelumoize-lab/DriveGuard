@@ -93,7 +93,7 @@ def _make_calibrated_profile() -> DriverBehaviourProfile:
     )
 
 
-def test_livekit_rgb_passthrough_zero_rgb2bgr_roundtrips() -> None:
+def test_array_rgb_passthrough_zero_rgb2bgr_roundtrips() -> None:
     """
     Prove that processing an RGB frame via ArrayFrameAdapter.adapt_rgb ->
     LocalMonitoringService.process_adapted_frame -> DriveGuardFaceLandmarker.detect

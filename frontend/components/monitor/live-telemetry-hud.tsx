@@ -34,8 +34,7 @@ import {
 interface LiveTelemetryHUDProps {
   telemetry: FrameTelemetry | null;
   cameraState?: CameraState;
-  runtimeMode?: "browser" | "python-local" | "remote";
-  backendType?: "cloud" | "local";
+  runtimeMode?: "browser" | "python-local";
   latencyDiagnostics?: LatencyDiagnostics | null;
   isStale?: boolean;
   className?: string;
@@ -57,7 +56,6 @@ export function LiveTelemetryHUD({
   telemetry,
   cameraState = "not-initialized",
   runtimeMode,
-  backendType = "local",
   latencyDiagnostics = null,
   isStale = false,
   className = "",
@@ -149,11 +147,7 @@ export function LiveTelemetryHUD({
                 Connected to{" "}
                 {runtimeMode === "browser"
                   ? "Browser AI (MediaPipe WASM)"
-                  : runtimeMode === "python-local"
-                    ? "Local Python AI (127.0.0.1:8000)"
-                    : backendType === "local"
-                      ? "Local AI Engine (127.0.0.1:8000)"
-                      : "DriveGuard LiveKit Engine"}
+                  : "Local Python AI (127.0.0.1:8000)"}
                 . Awaiting first telemetry frame.
               </p>
             </div>

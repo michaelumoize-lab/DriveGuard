@@ -1,7 +1,7 @@
 /**
  * DriveGuard — Awaited, Strictly PYTHON-Scoped BFF Profile Sync Helper (Phase 4B).
  *
- * Eliminates the cold-start race where `GET /api/v1/livekit/token` or `POST /api/v1/sessions`
+ * Eliminates the cold-start race where `POST /api/v1/sessions`
  * spawned a Python AI worker before PostgreSQL's calibrated `PYTHON` profile finished syncing
  * to FastAPI (`POST /api/v1/profiles`).
  *
@@ -60,7 +60,7 @@ export interface SyncPythonProfileParams {
   timeoutMs?: number;
 }
 
-const SYNC_TRIGGER_SUBPATHS = new Set(["livekit/token", "sessions"]);
+const SYNC_TRIGGER_SUBPATHS = new Set(["sessions"]);
 
 export async function syncAuthoritativePythonProfileBeforeForward(
   params: SyncPythonProfileParams

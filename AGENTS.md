@@ -26,7 +26,6 @@
 | **Cloud Persistence** | Neon Serverless PostgreSQL (PG 18) + Prisma ORM `7.9.x` (`@prisma/adapter-neon`) |
 | **Offline Persistence** | Browser IndexedDB (`BrowserProfileStore`, `OfflineEventQueue`) + Python local SQLite & JSON `ProfileStore` |
 | **Python AI Backend** | Python `3.11` (`.venv311`), FastAPI, Uvicorn (`websockets`), MediaPipe Tasks Vision, OpenCV, NumPy/SciPy |
-| **Optional Remote Transport** | LiveKit WebRTC SFU (optional cloud/remote evaluation mode; NOT required for Browser AI or Local Python AI) |
 
 ---
 
@@ -37,7 +36,6 @@
   - **Local Python AI (Offline-Ready):** FastAPI loopback-guarded API (`127.0.0.1:8000`, `LOCAL_CAMERA_API_ENABLED=true`) with direct OpenCV/IP-phone camera capture, WebSocket telemetry + `/api/v1/local/status` fallback, MJPEG preview, and local SQLite persistence (`backend/app/services/local_monitoring_service.py`).
   - **Standalone Desktop Launchers:** `launchers/01_run_phone_camera.bat` and `launchers/02_run_laptop_webcam.bat` with automatic session recording (`data/recordings/`).
   - **Validation Tooling:** Cross-language Python ↔ TypeScript golden parity harness (`scripts/validation/cross_language_parity_harness.py` + `frontend/scripts/verify-parity-harness.ts`, 2,956 assertions), backend recording analyzer (`scripts/analyze_recording.py`), frontend recording analyzer (`frontend/scripts/analyze-browser-recording.ts`), and isolated Synthetic Signal Testbench (`/dashboard/synthetic-testbench`).
-- **Optional / Secondary:** Remote LiveKit WebRTC AI mode.
 - **Simulated / Planned (NOT Live Hardware):** `/dashboard/hardware` is explicitly a **Simulated Hardware Console**; physical ESP32/haptic/OLED/buzzer integration (`docs/05_embedded_hardware_subsystem.md`) is planned future work—never label it as live hardware.
 - **Legacy / Research-Only:** `backend/app/ai/legacy/` and `mobilenetv3_eye.onnx` shadow/benchmark scripts are research-only and not used by the authoritative live monitoring runtime.
 
