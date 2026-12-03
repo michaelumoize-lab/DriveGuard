@@ -21,7 +21,6 @@ from starlette.websockets import WebSocketDisconnect
 from backend.app.core.config import settings
 from backend.app.main import app
 from backend.app.services.session_manager import session_manager
-from backend.app.services.livekit_worker import livekit_worker_manager, LiveKitAIWorkerSession
 
 
 def make_token(
@@ -78,8 +77,6 @@ class TestSecurityAccessControl(unittest.TestCase):
             ("POST", "/api/v1/calibration/start"),
             ("GET", "/api/v1/calibration/sess_123/status"),
             ("POST", "/api/v1/calibration/cancel/sess_123"),
-            ("GET", "/api/v1/livekit/token?room_name=test_room"),
-            ("POST", "/api/v1/livekit/stop-worker?room_name=test_room"),
         ]
         for method, path in endpoints:
             with self.subTest(method=method, path=path):
@@ -182,36 +179,6 @@ class TestSecurityAccessControl(unittest.TestCase):
 
         # Clean up Bob's session with Bob's token
         self.client.delete(f"/api/v1/sessions/{bob_sess_id}", headers=bob_headers)
-
-    def test_cross_user_worker_stop_forbidden(self) -> None:
-        """User Alice cannot stop a LiveKit worker owned by User Bob."""
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-
-        alice_headers = {"Authorization": f"Bearer {self.alice_token}"}
-
-        # Register a mock active worker session owned by Bob
-        bob_room = "room_bob_private"
-        mock_worker = LiveKitAIWorkerSession(
-            room_name=bob_room,
-            driver_id=self.bob_id,
-            owner_id=self.bob_id,
-        )
-        livekit_worker_manager._workers[bob_room] = mock_worker
-
-        try:
-            # Alice attempts to stop Bob's worker
-            resp = self.client.post(
-                f"/api/v1/livekit/stop-worker?room_name={bob_room}",
-                headers=alice_headers,
-            )
-            self.assertEqual(resp.status_code, 403)
-            self.assertIn("owned by", resp.json().get("detail", "").lower())
-        finally:
-            livekit_worker_manager._workers.pop(bob_room, None)
 
     def test_websocket_unauthenticated_rejected(self) -> None:
         """WebSocket connection without token or with invalid token must be rejected with 1008."""

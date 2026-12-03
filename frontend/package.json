@@ -8,13 +8,13 @@
     "start": "next start",
     "lint": "eslint",
     "analyze:frontend": "tsx scripts/analyze-browser-recording.ts",
-    "test": "tsx __tests__/audio-engine.test.ts && tsx __tests__/camera-webcam.test.ts && tsx __tests__/security-and-telemetry.test.ts && tsx __tests__/livekit-and-contract-sync.test.ts && tsx __tests__/browser-ai-parity.test.ts && tsx scripts/verify-parity-harness.ts && tsx scripts/run-all-tests.ts",
+    "test": "tsx __tests__/audio-engine.test.ts && tsx __tests__/camera-webcam.test.ts && tsx __tests__/security-and-telemetry.test.ts && tsx __tests__/browser-ai-parity.test.ts && tsx __tests__/phase0-contracts.test.ts && tsx __tests__/phase1-browser-safety.test.ts && tsx __tests__/phase3-browser-independence.test.ts && tsx __tests__/phase4c-dual-engine-handoff.test.ts && tsx __tests__/phase5-ui-truthfulness.test.ts && tsx __tests__/phase6-performance-and-security.test.ts && tsx __tests__/live-testing-fixes.test.ts && tsx scripts/verify-parity-harness.ts",
+    "test:e2e": "tsx scripts/run-all-tests.ts",
     "test:audio": "tsx __tests__/audio-engine.test.ts",
     "test:browser-ai": "tsx __tests__/browser-ai-parity.test.ts",
     "postinstall": "prisma generate",
     "test:camera": "tsx __tests__/camera-webcam.test.ts",
-    "test:security": "tsx __tests__/security-and-telemetry.test.ts",
-    "test:sync": "tsx __tests__/livekit-and-contract-sync.test.ts"
+    "test:security": "tsx __tests__/security-and-telemetry.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
@@ -41,7 +41,6 @@
     "embla-carousel-react": "^8.6.0",
     "imagekit": "^6.0.0",
     "input-otp": "^1.4.2",
-    "livekit-client": "^2.23.0",
     "lucide-react": "^1.30.0",
     "motion": "^14.14.0",
     "next": "16.3.0",

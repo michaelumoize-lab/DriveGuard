@@ -1,5 +1,5 @@
 /**
- * TypeScript data schemas for DriveGuard real-time LiveKit/WebSocket telemetry,
+ * TypeScript data schemas for DriveGuard real-time Browser AI & Local Python WebSocket telemetry,
  * calibration phases, driver profiles, and explainable alert reason codes.
  *
  * Mirrors the authoritative FastAPI schemas in:
@@ -331,19 +331,6 @@ export interface SessionCreateResponse {
   experiment_mode: string;
   is_calibrated: boolean;
   calibration_mode: string;
-}
-
-export interface LiveKitTokenResponse {
-  token: string;
-  url: string;
-  room_name: string;
-  participant_identity: string;
-}
-
-export interface StopWorkerResponse {
-  status: string;
-  room_name: string;
-  worker_stopped: boolean;
 }
 
 export interface ApiErrorPayload {

@@ -849,8 +849,12 @@ class TestObliqueCenterCalibration(unittest.TestCase):
         aligned, msg = session.is_pose_aligned_with_target(PoseZone.CENTER, pitch_deg=-25.0, yaw_deg=18.0)
         self.assertFalse(aligned)
 
-        # Excessive upward pitch (+20° > +14°)
-        aligned, msg = session.is_pose_aligned_with_target(PoseZone.CENTER, pitch_deg=20.0, yaw_deg=18.0)
+        # Low laptop webcam upward pitch (+18° <= +22°) is accepted
+        aligned_laptop, _ = session.is_pose_aligned_with_target(PoseZone.CENTER, pitch_deg=18.0, yaw_deg=0.0)
+        self.assertTrue(aligned_laptop)
+
+        # Excessive upward pitch (+26° > +22°)
+        aligned, msg = session.is_pose_aligned_with_target(PoseZone.CENTER, pitch_deg=26.0, yaw_deg=18.0)
         self.assertFalse(aligned)
 
     def test_rapid_head_motion_rejected(self) -> None:
@@ -981,6 +985,57 @@ class TestObliqueCenterCalibration(unittest.TestCase):
         # Looking outside ±13° relative (+36° -> rel = +16°) -> rejected
         aligned_far, _ = session.is_pose_aligned_with_target(PoseZone.CENTER, pitch_deg=-3.0, yaw_deg=36.0)
         self.assertFalse(aligned_far)
+
+    def test_full_recalibration_from_oblique_to_centered_webcam_succeeds(self) -> None:
+        """Full 4-zone recalibration must NOT lock CENTER to a prior oblique mount's yaw."""
+        oblique_existing = DriverBehaviourProfile.create_default_uncalibrated("webcam_switch_driver")
+        oblique_existing.calibration_mode = "FOUR_ZONE"
+        oblique_existing.neutral_yaw_deg = 26.0
+        oblique_existing.neutral_pitch_deg = 4.0
+        oblique_existing.neutral_rot_mat = _make_rotation_matrix(yaw_deg=26.0, pitch_deg=4.0)
+
+        # Full calibration (target_zone=None) even if existing_profile is passed
+        session = GuidedCalibrationSession(
+            driver_id="webcam_switch_driver",
+            four_zone_mode=True,
+            step_duration_sec=0.5,
+            target_zone=None,
+            existing_profile=oblique_existing,
+        )
+        session.start(timestamp_ms=1000.0)
+
+        # Centered PC webcam (yaw=0°, pitch=+15°) must be accepted immediately for CENTER
+        aligned_webcam, _ = session.is_pose_aligned_with_target(PoseZone.CENTER, pitch_deg=15.0, yaw_deg=0.0)
+        self.assertTrue(aligned_webcam)
+
+        rot_center = _make_rotation_matrix(yaw_deg=0.0, pitch_deg=15.0)
+        ts = 1000.0
+        # Complete Step 0 (CENTER) at centered webcam pose (0° yaw, +15° pitch)
+        for _ in range(25):
+            ts += 40.0
+            session.ingest_frame(
+                timestamp_ms=ts,
+                face_detected=True,
+                geometric_reliability=0.92,
+                ear_value=0.29,
+                pitch_deg=15.0,
+                yaw_deg=0.0,
+                is_eye_currently_closed=False,
+                rot_mat=rot_center,
+                ear_geometric_valid=True,
+            )
+
+        self.assertEqual(session._step_idx, 1)
+        self.assertAlmostEqual(session._learned_neutral_yaw, 0.0, delta=1.0)
+        self.assertAlmostEqual(session._learned_neutral_pitch, 15.0, delta=1.0)
+
+        # Peripheral zones now align relative to the NEW centered webcam neutral (0°, +15°)
+        aligned_left, _ = session.is_pose_aligned_with_target(PoseZone.LEFT_MIRROR, pitch_deg=15.0, yaw_deg=20.0)
+        self.assertTrue(aligned_left)
+        aligned_right, _ = session.is_pose_aligned_with_target(PoseZone.RIGHT_MIRROR, pitch_deg=15.0, yaw_deg=-20.0)
+        self.assertTrue(aligned_right)
+        aligned_dash, _ = session.is_pose_aligned_with_target(PoseZone.DASHBOARD, pitch_deg=5.0, yaw_deg=0.0)
+        self.assertTrue(aligned_dash)
 
     def test_peripheral_zones_aligned_relative_to_learned_neutral(self) -> None:
         """Peripheral zones align relative to the learned oblique neutral yaw/pitch."""

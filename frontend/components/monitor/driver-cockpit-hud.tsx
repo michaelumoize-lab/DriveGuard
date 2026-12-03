@@ -33,7 +33,7 @@ interface DriverCockpitHUDProps {
   cameraState?: CameraState;
   isStale?: boolean;
   isCalibrated?: boolean;
-  runtimeMode?: "browser" | "python-local" | "remote";
+  runtimeMode?: "browser" | "python-local";
   sessionDurationSec?: number;
   className?: string;
   isAudioUnlocked?: boolean;
@@ -520,7 +520,7 @@ export function DriverCockpitHUD({
           <span>{formatDuration(sessionDurationSec)}</span>
           <span aria-hidden="true">·</span>
           <span className="font-sans">
-            {runtimeMode === "browser" ? "On-device AI" : runtimeMode === "python-local" ? "Local Python AI" : "Remote AI"}
+            {runtimeMode === "browser" ? "On-device AI" : "Local Python AI"}
           </span>
         </div>
 

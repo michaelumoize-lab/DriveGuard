@@ -66,46 +66,19 @@ from backend.app.features.perclos import (
     PerclosCalculator,
     PerclosResult,
 )
+from backend.app.features.profile_validation import (
+    ActivationStatus,
+    RuntimeSnapshot,
+    compute_zone_thresholds,
+    evaluate_profile_feasibility,
+    validate_profile_structure,
+)
 from backend.app.vision.face_landmarker import (
     FaceLandmarkResult,
     FaceLandmarkStatus,
 )
 
 logger = logging.getLogger("driveguard.features.extractor")
-
-
-def compute_zone_thresholds(
-    ear_median: float,
-    ear_mad_scaled: float,
-) -> Tuple[float, float, float, bool]:
-    """
-    Compute dynamic closure threshold, reopening threshold, and feasibility for an EAR baseline.
-
-    Closure formula (authoritative PDBP):
-      raw = min(ear_median * 0.76, ear_median - 2.3 * ear_mad_scaled)
-      c = clip(raw, 0.12, 0.22)
-
-    Reopening formula (bounded):
-      r = min(0.30, max(c + 0.025, min(ear_median * 0.82, ear_median - 0.015)))
-
-    Feasibility requirements:
-      span = ear_median - c >= 0.040
-      c < r
-      r - c >= 0.025
-      ear_median - r >= 0.015
-    """
-    raw_c = min(ear_median * 0.76, ear_median - 2.3 * ear_mad_scaled)
-    c = float(np.clip(raw_c, 0.12, 0.22))
-    span = ear_median - c
-    r = min(0.30, max(c + 0.025, min(ear_median * 0.82, ear_median - 0.015)))
-
-    is_feasible = bool(
-        (span >= 0.040 - 1e-9)
-        and (c < r)
-        and (r - c >= 0.025 - 1e-9)
-        and (ear_median - r >= 0.015 - 1e-9)
-    )
-    return c, r, span, is_feasible
 
 
 @dataclass(frozen=True)
@@ -134,62 +107,6 @@ class DriverFeatures:
             f"Pose: {self.head_pose.zone.value} | "
             f"MAR: {self.mar.mar:.2f}"
         )
-
-
-class ActivationStatus(str, Enum):
-    """Status of profile activation and transition state."""
-    ACTIVE = "ACTIVE"
-    PENDING = "PENDING"
-    FAILED = "FAILED"
-    NONE = "NONE"
-
-
-@dataclass
-class RuntimeSnapshot:
-    """Captured runtime state across DriverFeatureExtractor and BlinkKinematicsDetector."""
-    # Extractor state (15)
-    profile: Optional[Any]
-    active_snapshot: Optional[Any]
-    is_profile_feasible: bool
-    zone_thresholds: Dict[PoseZone, Tuple[float, float]]
-    current_active_thresholds: Optional[Tuple[float, float]]
-    latched_thresholds: Optional[Tuple[float, float]]
-    pending_thresholds: Optional[Tuple[float, float]]
-    pending_profile_switch: bool
-    pending_profile_disable: bool
-    next_profile: Optional[Any]
-    next_snapshot: Optional[Any]
-    next_zone_thresholds: Dict[PoseZone, Tuple[float, float]]
-    neutral_pitch_deg: float
-    neutral_yaw_deg: float
-    neutral_rot_mat: Optional[np.ndarray]
-    neutral_is_mirrored: Optional[bool] = None
-
-    # Detector state (24)
-    closure_threshold: float = 0.20
-    reopen_threshold: float = 0.23
-    state: BlinkState = BlinkState.OPEN
-    prev_ts: Optional[float] = None
-    prev_ear: Optional[float] = None
-    blink_start_ts: Optional[float] = None
-    closing_entry_ts: Optional[float] = None
-    closure_start_ts: Optional[float] = None
-    reopening_entry_ts: Optional[float] = None
-    closing_onset_ear: float = 0.30
-    closing_min_ear: float = 0.30
-    closing_last_progress_ts: Optional[float] = None
-    closing_reanchored: bool = False
-    min_ear: float = 1.0
-    min_ear_ts: Optional[float] = None
-    open_ear_before: float = 0.30
-    last_open_ear: Optional[float] = None
-    was_left_closed: bool = False
-    was_right_closed: bool = False
-    is_left_censored: bool = False
-    total_blinks: int = 0
-    prolonged_blinks: int = 0
-    recent_duration_ms: Optional[float] = None
-    recent_rcr: Optional[float] = None
 
 
 class DriverFeatureExtractor:
@@ -660,89 +577,7 @@ class DriverFeatureExtractor:
         Validate structure, types, and values of a DriverBehaviourProfile or ImmutableProfileSnapshot.
         Rejects booleans/floats for sample counts, non-finite values, and invalid zones.
         """
-        from backend.app.ai.pdbp_calibration import (
-            DriverBehaviourProfile,
-            ImmutableProfileSnapshot,
-            ImmutableZoneBaseline,
-            ZoneBaseline,
-        )
-
-        if not isinstance(profile, (DriverBehaviourProfile, ImmutableProfileSnapshot)):
-            return False, f"Expected DriverBehaviourProfile or ImmutableProfileSnapshot, got {type(profile).__name__}"
-
-        if not (isinstance(profile.calibration_mode, str) and profile.calibration_mode.strip()):
-            return False, "Profile has invalid or empty calibration_mode"
-
-        if profile.calibration_mode.strip().upper() == "UNCALIBRATED_DEFAULT":
-            return False, "Uncalibrated default profile cannot activate personalized ocular monitoring"
-
-        if getattr(profile, "is_calibrated", None) is False:
-            return False, "Profile is marked is_calibrated=False and cannot activate ocular monitoring"
-
-        if not math.isfinite(profile.center_ear_median) or profile.center_ear_median <= 0.0:
-            return False, f"Invalid center_ear_median: {profile.center_ear_median}"
-
-        if not math.isfinite(profile.center_ear_mad_scaled) or profile.center_ear_mad_scaled <= 0.0:
-            return False, f"Invalid center_ear_mad_scaled: {profile.center_ear_mad_scaled}"
-
-        if not (math.isfinite(profile.neutral_pitch_deg) and math.isfinite(profile.neutral_yaw_deg)):
-            return False, "Neutral head pose angles must be finite numbers"
-
-        rot_mat = profile.neutral_rot_mat
-        if rot_mat is not None:
-            if not isinstance(rot_mat, np.ndarray):
-                return False, f"Profile neutral_rot_mat must be a numpy.ndarray, got {type(rot_mat).__name__}"
-            if rot_mat.dtype == bool or not np.issubdtype(rot_mat.dtype, np.number):
-                return False, "Profile neutral_rot_mat contains non-numeric values"
-            if not is_valid_rotation_matrix(rot_mat):
-                return False, "Profile neutral_rot_mat is not a valid 3x3 SO(3) rotation matrix"
-
-        if not isinstance(profile.zone_baselines, (dict, Mapping)) or not profile.zone_baselines:
-            return False, "Profile zone_baselines must be a non-empty mapping"
-
-        # Check for CENTER zone baseline
-        center_key = None
-        for zk in profile.zone_baselines:
-            name = zk.value if isinstance(zk, PoseZone) else str(zk)
-            if name == "CENTER":
-                center_key = zk
-                break
-
-        if center_key is None:
-            return False, "Profile lacks a mandatory CENTER zone baseline"
-
-        # Validate each zone baseline
-        for zk, zb in profile.zone_baselines.items():
-            zk_name = zk.value if isinstance(zk, PoseZone) else str(zk)
-            if not isinstance(zb, (ZoneBaseline, ImmutableZoneBaseline)):
-                return False, f"Zone '{zk_name}' baseline is not a ZoneBaseline or ImmutableZoneBaseline instance"
-
-            # Strict integer check for sample_count (reject bool, float, str)
-            if isinstance(zb.sample_count, bool) or not isinstance(zb.sample_count, int):
-                return False, f"Zone '{zk_name}' sample_count must be an integer, got {type(zb.sample_count).__name__}"
-
-            if zb.sample_count < 0:
-                return False, f"Zone '{zk_name}' sample_count cannot be negative ({zb.sample_count})"
-
-            if not math.isfinite(zb.ear_median) or zb.ear_median <= 0.0:
-                return False, f"Zone '{zk_name}' has non-finite or non-positive ear_median: {zb.ear_median}"
-
-            if not math.isfinite(zb.ear_mad_scaled) or zb.ear_mad_scaled <= 0.0:
-                return False, f"Zone '{zk_name}' has non-finite or non-positive ear_mad_scaled: {zb.ear_mad_scaled}"
-
-            if not (math.isfinite(zb.pitch_median_deg) and math.isfinite(zb.yaw_median_deg)):
-                return False, f"Zone '{zk_name}' has non-finite neutral angles"
-
-            # Verify dynamic_closure_threshold property consistency
-            raw_c = min(zb.ear_median * 0.76, zb.ear_median - 2.3 * zb.ear_mad_scaled)
-            expected_c = float(np.clip(raw_c, 0.12, 0.22))
-            if abs(zb.dynamic_closure_threshold - expected_c) > 1e-4:
-                return False, (
-                    f"Zone '{zk_name}' dynamic_closure_threshold ({zb.dynamic_closure_threshold}) "
-                    f"inconsistent with formula ({expected_c:.4f})"
-                )
-
-        return True, "Profile structurally valid"
+        return validate_profile_structure(profile)
 
     def validate_profile_feasibility(self, profile: Any) -> Tuple[bool, str]:
         """
@@ -762,61 +597,7 @@ class DriverFeatureExtractor:
         Evaluate mathematical feasibility of CENTER and peripheral zones.
         Implements zone selection and fallback hierarchy.
         """
-        center_zb = None
-        for zk, zb in profile.zone_baselines.items():
-            name = zk.value if isinstance(zk, PoseZone) else str(zk)
-            if name == "CENTER":
-                center_zb = zb
-                break
-
-        if center_zb is None:
-            return False, "Missing CENTER baseline", {}
-
-        if center_zb.sample_count <= 0:
-            return (
-                False,
-                f"Infeasible CENTER zone: requires empirical samples (sample_count={center_zb.sample_count} <= 0)",
-                {},
-            )
-
-        c_center, r_center, span_center, center_feasible = compute_zone_thresholds(
-            center_zb.ear_median, center_zb.ear_mad_scaled
-        )
-
-        if not center_feasible:
-            return (
-                False,
-                f"Infeasible CENTER zone: median={center_zb.ear_median:.4f}, cutoff={c_center:.4f}, span={span_center:.4f} < 0.040",
-                {},
-            )
-
-        thresholds: Dict[PoseZone, Tuple[float, float]] = {
-            PoseZone.CENTER: (c_center, r_center),
-            PoseZone.UNKNOWN: (c_center, r_center),
-        }
-
-        # Evaluate peripheral zones
-        peripheral_zones = (PoseZone.LEFT_MIRROR, PoseZone.RIGHT_MIRROR, PoseZone.DASHBOARD)
-        for pz in peripheral_zones:
-            pzb = None
-            for zk, zb in profile.zone_baselines.items():
-                name = zk.value if isinstance(zk, PoseZone) else str(zk)
-                if name == pz.value:
-                    pzb = zb
-                    break
-
-            if pzb is None or pzb.sample_count == 0:
-                # Backfilled zone -> use empirical CENTER thresholds
-                thresholds[pz] = (c_center, r_center)
-            else:
-                c_p, r_p, span_p, p_feasible = compute_zone_thresholds(pzb.ear_median, pzb.ear_mad_scaled)
-                if p_feasible:
-                    thresholds[pz] = (c_p, r_p)
-                else:
-                    # Infeasible empirical peripheral zone -> fallback to empirical CENTER
-                    thresholds[pz] = (c_center, r_center)
-
-        return True, "Feasible", thresholds
+        return evaluate_profile_feasibility(profile)
 
     def _is_in_active_blink(self) -> bool:
         """Check if blink detector is currently in an in-flight blink waveform."""

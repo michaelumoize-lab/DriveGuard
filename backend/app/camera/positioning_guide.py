@@ -144,10 +144,10 @@ def evaluate_camera_position(
     # Distance Evaluation
     if face_h_ratio < 0.18:
         dist_status = "TOO_FAR"
-        dist_feedback = "Move phone closer (face occupies < 18% of frame)."
+        dist_feedback = "Move camera closer (face occupies < 18% of frame)."
     elif face_h_ratio > 0.50:
         dist_status = "TOO_CLOSE"
-        dist_feedback = "Move phone slightly further back (face occupies > 50% of frame)."
+        dist_feedback = "Move slightly further back (face occupies > 50% of frame)."
     else:
         dist_status = "PERFECT"
         dist_feedback = "Distance is ideal."
@@ -169,28 +169,29 @@ def evaluate_camera_position(
         cent_status = "CENTERED"
         cent_feedback = "Face is well-framed within camera view."
 
-    # 2. Angle Evaluation for Oblique Mounts (Driver looking forward at the road)
+    # 2. Angle Evaluation (supports centered webcams AND oblique vehicle mounts up to ±32° yaw)
     yaw = head_pose.yaw_deg if head_pose else 0.0
     pitch = head_pose.pitch_deg if head_pose else 0.0
     roll = head_pose.roll_deg if head_pose else 0.0
 
     angle_issues = []
-    # Up to ±32.0° yaw and [-18°, +14°] pitch matches initial Center calibration
+    # Up to ±32.0° yaw and [-18°, +22°] pitch matches initial Center calibration
     if abs(roll) > 14.0:
         angle_status = "TILTED"
-        angle_issues.append("Level phone mount horizontally (phone is rotated sideways).")
+        angle_issues.append("Level camera horizontally (camera is rotated sideways).")
     elif abs(yaw) > DEFAULT_INITIAL_CENTER_MAX_YAW_DEG:
         angle_status = "TOO_OBLIQUE"
-        angle_issues.append(f"Road angle is {yaw:+.0f}° (exceeds {DEFAULT_INITIAL_CENTER_MAX_YAW_DEG:.0f}° limit). Rotate phone more toward driver.")
+        angle_issues.append(f"Camera angle is {yaw:+.0f}° (exceeds {DEFAULT_INITIAL_CENTER_MAX_YAW_DEG:.0f}° limit). Turn camera more toward driver.")
     elif pitch > DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG:
         angle_status = "TOO_STEEP"
-        angle_issues.append(f"Camera angled too far upward or chin tilted up ({pitch:+.0f}° > +{DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG:.0f}°). Level head or angle phone forward.")
+        angle_issues.append(f"Camera angled too far upward or chin tilted up ({pitch:+.0f}° > +{DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG:.0f}°). Level head or tilt camera slightly down.")
     elif pitch < DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG:
         angle_status = "TOO_STEEP"
-        angle_issues.append(f"Camera angled too far downward or head tilted down ({pitch:+.0f}° < {DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG:.0f}°). Angle phone up toward eye level.")
+        angle_issues.append(f"Camera angled too far downward or head tilted down ({pitch:+.0f}° < {DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG:.0f}°). Tilt camera slightly up toward eye level.")
     else:
         angle_status = "OPTIMAL"
-        angle_issues.append(f"Roadway gaze angle is optimal ({yaw:+.0f}° yaw, {pitch:+.0f}° pitch).")
+        mount_desc = "Centered camera" if abs(yaw) <= 8.0 else "Oblique mount"
+        angle_issues.append(f"{mount_desc} angle is optimal ({yaw:+.0f}° yaw, {pitch:+.0f}° pitch).")
 
     angle_feedback = " ".join(angle_issues)
 
@@ -200,13 +201,13 @@ def evaluate_camera_position(
     if quality is not None:
         if quality.mean_luminance < 35.0:
             opt_status = "TOO_DARK"
-            opt_feedback = "Lighting is too dark. Increase in-cabin illumination."
+            opt_feedback = "Lighting is too dark. Increase illumination."
         elif quality.mean_luminance > 230.0:
             opt_status = "TOO_BRIGHT"
-            opt_feedback = "Direct sunlight glare detected. Adjust sun visor."
+            opt_feedback = "Direct glare detected. Reduce bright backlight."
         elif quality.blur_variance < 40.0:
             opt_status = "BLURRY"
-            opt_feedback = "Camera focus is blurry or vibrating. Tighten phone mount."
+            opt_feedback = "Camera focus is blurry or vibrating. Stabilize camera."
 
     # 4. Overall Optimal Status
     is_optimal = (
@@ -227,7 +228,7 @@ def evaluate_camera_position(
         else:
             primary = opt_feedback
     else:
-        primary = f"Looking forward down road ({yaw:+.0f}° oblique). Position optimal! Press 'c' to calibrate."
+        primary = f"Position optimal ({yaw:+.0f}° yaw, {pitch:+.0f}° pitch)! Press 'c' to calibrate."
 
     return CameraPositioningResult(
         is_optimal=is_optimal,
@@ -335,10 +336,10 @@ def draw_positioning_guide(
         header_text = "CAMERA POSITION OPTIMAL: READY FOR CALIBRATION (Press 'c')"
         h_color = (34, 197, 94)
     elif not guide_res.has_face:
-        header_text = "CAMERA MOUNTING GUIDE: LOOK FORWARD DOWN THE ROADWAY"
+        header_text = "CAMERA POSITIONING GUIDE: SIT NATURALLY FACING FORWARD"
         h_color = (239, 68, 68)
     else:
-        header_text = "CAMERA MOUNTING GUIDE: (Look straight ahead down roadway, NOT at camera)"
+        header_text = "CAMERA POSITIONING GUIDE: Look straight ahead comfortably (centered or angled mount)"
         h_color = (234, 179, 8)
 
     cv2.putText(canvas, header_text, (28, y_l1), font, 0.43, h_color, 1, cv2.LINE_AA)

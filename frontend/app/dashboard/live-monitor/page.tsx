@@ -8,7 +8,7 @@ import { UnifiedLiveMonitor, InitialUserPreferencesData } from "@/components/mon
 export const metadata = {
   title: "Live Driver Telemetry Monitor | DriveGuard",
   description:
-    "Real-time geometric-authoritative driver drowsiness monitoring powered by independent Browser WASM and Local/Remote Python MediaPipe + 4-Zone PDBP engines.",
+    "Real-time geometric-authoritative driver drowsiness monitoring powered by independent Browser WASM and Local Python MediaPipe + 4-Zone PDBP engines.",
 };
 
 export const dynamic = "force-dynamic";
@@ -46,9 +46,7 @@ export default async function LiveMonitorPage({ searchParams }: LiveMonitorPageP
       : undefined;
 
   const initialRuntimeMode =
-    runtimeParam === "browser" ||
-    runtimeParam === "python-local" ||
-    runtimeParam === "remote"
+    runtimeParam === "browser" || runtimeParam === "python-local"
       ? runtimeParam
       : undefined;
 
@@ -59,9 +57,7 @@ export default async function LiveMonitorPage({ searchParams }: LiveMonitorPageP
   const userId = session?.user?.id;
 
   const targetEngineType =
-    initialRuntimeMode === "remote" || initialRuntimeMode === "python-local"
-      ? "PYTHON"
-      : "BROWSER";
+    initialRuntimeMode === "python-local" ? "PYTHON" : "BROWSER";
 
   const [userProfile, driverProfiles] = await Promise.all([
     userId ? getOrCreateUserProfile(userId) : null,

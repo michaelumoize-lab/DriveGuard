@@ -6,7 +6,7 @@ consumed by `LocalMonitoringService`:
   - `CameraFrameAdapter`: Local OpenCV / Phone IP camera `FramePacket` streams.
   - `EncodedBytesFrameAdapter`: Encoded JPEG/PNG/WebP bytes from FastAPI WebSocket
     binary frames or HTTP frame uploads.
-  - `ArrayFrameAdapter`: Pre-decoded RGB24 (e.g., LiveKit WebRTC `rtc.VideoFrame`)
+  - `ArrayFrameAdapter`: Pre-decoded RGB24 or BGR24 NumPy arrays
     or BGR24 NumPy arrays from future video sources or offline replay harnesses.
 """
 
@@ -31,7 +31,7 @@ class AdaptedFrame:
     Canonical frame envelope accepted by `LocalMonitoringService`.
 
     Supports native `"BGR"` (OpenCV / decoded JPEG) and zero-copy `"RGB"`
-    (LiveKit WebRTC RGB24) passthrough via `.frame` and `.color_format`,
+    (pre-decoded RGB24) passthrough via `.frame` and `.color_format`,
     eliminating redundant `RGB -> BGR -> RGB` color conversions while keeping
     `.frame_bgr` backward-compatible via lazy conversion when requested.
     """
@@ -173,7 +173,7 @@ class EncodedBytesFrameAdapter:
 
 
 class ArrayFrameAdapter:
-    """Adapts in-memory RGB24 (e.g., WebRTC/LiveKit) or BGR24 NumPy arrays."""
+    """Adapts in-memory RGB24 or BGR24 NumPy arrays."""
 
     @staticmethod
     def adapt_bgr(

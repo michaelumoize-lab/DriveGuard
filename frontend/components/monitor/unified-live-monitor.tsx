@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback, useMemo, useId } from "react";
-import Link from "next/link";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { useCamera } from "@/hooks/use-camera";
-import { useLivekitTelemetryStream } from "@/hooks/use-livekit-telemetry-stream";
 import { useBrowserDetection } from "@/hooks/use-browser-detection";
 import { usePythonLocalEngine } from "@/hooks/use-python-local-engine";
+import { useDriveGuardAudio } from "@/hooks/use-driveguard-audio";
+import { useMonitorSessionLifecycle } from "@/hooks/use-monitor-session-lifecycle";
 import {
   executeTwoPhaseCameraHandoff,
   stopAndVerifyBrowserMediaStream,
@@ -21,15 +21,7 @@ import {
   PoseZone,
 } from "@/lib/ai";
 import { CapturedFrame } from "@/types/camera";
-import {
-  AlertState,
-  SafetyEvent,
-  SessionEndPayload,
-  resolveEffectiveDisplayState,
-} from "@/types/telemetry";
-import { buildDriverProfileDtoPayload } from "@/lib/api/profile-mapper";
-import { syncDriverProfileToFastApi } from "@/lib/api/driveguard-api";
-import { LOCAL_FASTAPI_URL } from "@/lib/fastapi-url";
+import { AlertState, SafetyEvent } from "@/types/telemetry";
 import { CameraView } from "@/components/camera/camera-view";
 import { CameraControls } from "@/components/camera/camera-controls";
 import { CameraStatus } from "@/components/camera/camera-status";
@@ -38,61 +30,33 @@ import { CameraSnapshotPreview } from "@/components/camera/camera-snapshot-previ
 import { DriverCockpitHUD } from "./driver-cockpit-hud";
 import { MonitorHeaderBar } from "./monitor-header-bar";
 import { InspectorWorkspace, InspectorTab } from "./inspector-workspace";
-import { TelemetryHistoryPoint } from "./live-telemetry-chart";
-import { useDriveGuardAudio } from "@/hooks/use-driveguard-audio";
+import { MonitorInlineCalibrationBar } from "./monitor-inline-calibration-bar";
+import { MonitorOverlayStateBadge } from "./monitor-overlay-badge";
 import { runPreFlightHandshake } from "@/lib/monitor/preflight-handshake";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import {
   AlertTriangle,
-  Compass,
-  EyeOff,
   Flame,
   Minimize2,
   RefreshCw,
-  ShieldCheck,
   Volume2,
   VolumeX,
 } from "lucide-react";
+import type {
+  InitialDriverProfileData,
+  InitialUserPreferencesData,
+  RuntimeMode,
+  UnifiedLiveMonitorProps,
+} from "./monitor-types";
 
-export interface InitialDriverProfileData {
-  engineType?: "BROWSER" | "PYTHON" | string;
-  isCalibrated: boolean;
-  calibrationMode: string;
-  centerEarMedian: number;
-  centerEarMadScaled: number;
-  blinkDurationMedianMs: number;
-  blinkDurationMadMs: number;
-  blinkRcrMedian: number;
-  blinkRcrMad: number;
-  neutralPitchDeg: number;
-  neutralYawDeg: number;
-  neutralRotMat?: number[][] | null;
-  calibrationIsMirrored?: boolean | null;
-  calibrationReliability: number;
-  profileVersion?: number;
-  profileHash?: string | null;
-  zoneBaselines: Record<string, unknown> | null;
-}
-
-export interface InitialUserPreferencesData {
-  audioAlertsEnabled: boolean;
-  sensitivityLevel: string;
-  mirrorSuppression: boolean;
-  wearsGlasses: boolean;
-}
-
-export interface UnifiedLiveMonitorProps {
-  driverId?: string;
-  initialDriverProfile?: InitialDriverProfileData | null;
-  initialPythonProfile?: InitialDriverProfileData | null;
-  initialPreferences?: InitialUserPreferencesData;
-  initialConsoleMode?: "cockpit" | "diagnostics";
-  initialInspectorTab?: InspectorTab;
-  initialRuntimeMode?: "browser" | "python-local" | "remote";
-  initialOrientation?: "portrait" | "landscape";
-}
+export type {
+  InitialDriverProfileData,
+  InitialUserPreferencesData,
+  RuntimeMode,
+  UnifiedLiveMonitorProps,
+};
 
 export function UnifiedLiveMonitor({
   driverId = "driver_default",
@@ -108,17 +72,15 @@ export function UnifiedLiveMonitor({
   const { setOpen: setSidebarOpen } = useSidebar();
   const hasAutoCollapsedRef = useRef(false);
 
-  // Auto-collapse the left navigation sidebar once on mount when entering Live Monitoring
-  // so the cockpit has maximum horizontal breathing room, while still allowing the user
-  // to expand it freely via the sidebar toggle.
+  // Auto-collapse left navigation sidebar once on mount for maximum cockpit breathing room
   useEffect(() => {
     if (hasAutoCollapsedRef.current) return;
     hasAutoCollapsedRef.current = true;
     setSidebarOpen(false);
   }, [setSidebarOpen]);
 
-  // Layout & UI States (Default to calm Driver Mode for first-time understandability)
-  const [runtimeMode, setRuntimeMode] = useState<"browser" | "python-local" | "remote">(
+  // Layout & UI States (Default to On-Device Browser AI + calm Driver Cockpit)
+  const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>(
     initialRuntimeMode ?? "browser"
   );
   const [isSwitchingEngine, setIsSwitchingEngine] = useState(false);
@@ -135,11 +97,15 @@ export function UnifiedLiveMonitor({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isMobileDevice, setIsMobileDevice] = useState(false);
   const [showInlineCalibration, setShowInlineCalibration] = useState(false);
+
+  const initialPythonResolved =
+    initialPythonProfile ??
+    (initialDriverProfile?.engineType === "PYTHON" ? initialDriverProfile : null);
   const [pythonIsCalibrated, setPythonIsCalibrated] = useState<boolean>(
-    Boolean((initialPythonProfile ?? (initialDriverProfile?.engineType === "PYTHON" ? initialDriverProfile : null))?.isCalibrated)
+    Boolean(initialPythonResolved?.isCalibrated)
   );
   const [pythonCenterEarBaseline, setPythonCenterEarBaseline] = useState<number>(
-    (initialPythonProfile ?? (initialDriverProfile?.engineType === "PYTHON" ? initialDriverProfile : null))?.centerEarMedian ?? 0.285
+    initialPythonResolved?.centerEarMedian ?? 0.285
   );
 
   // Restore saved preferences asynchronously after hydration when URL params didn't specify them
@@ -150,7 +116,7 @@ export function UnifiedLiveMonitor({
       try {
         if (!initialRuntimeMode) {
           const savedMode = localStorage.getItem("driveguard_runtime_mode");
-          if (savedMode === "browser" || savedMode === "python-local" || savedMode === "remote") {
+          if (savedMode === "browser" || savedMode === "python-local") {
             setRuntimeMode(savedMode);
           }
         }
@@ -169,7 +135,7 @@ export function UnifiedLiveMonitor({
     };
   }, [initialRuntimeMode, initialConsoleMode]);
 
-  // Sync workspace state to URL search params so views are deep-linkable and survive refreshes
+  // Sync workspace state to URL search params
   useEffect(() => {
     if (typeof window === "undefined") return;
     const url = new URL(window.location.href);
@@ -193,9 +159,7 @@ export function UnifiedLiveMonitor({
     }
   }, []);
 
-  // Rolling 60s chart history & screen-reader live announcement
-  const [chartHistory, setChartHistory] = useState<TelemetryHistoryPoint[]>([]);
-  const lastChartSampleMsRef = useRef<number>(0);
+  // Screen-reader live announcement
   const [srAnnouncement, setSrAnnouncement] = useState<string>("");
   const lastAnnouncedStateRef = useRef<AlertState>("NORMAL");
 
@@ -220,87 +184,24 @@ export function UnifiedLiveMonitor({
   const [isSnapshotOpen, setIsSnapshotOpen] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
 
-  // Stable session identifier (deterministic React ID across renders)
-  const reactId = useId();
-  const stableSessionId = useMemo(
-    () => `live_${reactId.replace(/[^a-zA-Z0-9_-]/g, "")}`,
-    [reactId]
-  );
+  // Session lifecycle, accumulators, and 60s chart ring buffer
+  const {
+    activeSessionCodeRef,
+    hasActiveSession,
+    setHasActiveSession,
+    sessionStartWallMsRef,
+    sessionStatsRef,
+    chartHistory,
+    resetSessionStats,
+    clearChartHistory,
+    recordTelemetryFrame,
+    buildSessionEndPayload,
+  } = useMonitorSessionLifecycle();
 
-  // Comprehensive Session & Database Persistence Refs
-  const activeSessionCodeRef = useRef<string | null>(null);
   const isMonitoringAudioAllowedRef = useRef<boolean>(false);
-  const [hasActiveSession, setHasActiveSession] = useState(false);
-  const sessionStartWallMsRef = useRef<number>(0);
-  const lastAlertTimeRef = useRef<number>(0);
   const handledEventIdsRef = useRef<Set<string>>(new Set());
-  const calibrationToastShownRef = useRef<boolean>(false);
-  const sessionStatsRef = useRef({
-    totalFrames: 0,
-    normalFramesCount: 0,
-    fpsSum: 0,
-    latencySum: 0,
-    perclosSum: 0,
-    maxPerclos: 0,
-    totalBlinks: 0,
-    blinkRateSum: 0,
-    warningCount: 0,
-    criticalCount: 0,
-    mirrorSuppressions: 0,
-    lastBlinkDurationSeen: null as number | null,
-  });
 
-  const resetSessionStats = useCallback(() => {
-    sessionStartWallMsRef.current = Date.now();
-    sessionStatsRef.current = {
-      totalFrames: 0,
-      normalFramesCount: 0,
-      fpsSum: 0,
-      latencySum: 0,
-      perclosSum: 0,
-      maxPerclos: 0,
-      totalBlinks: 0,
-      blinkRateSum: 0,
-      warningCount: 0,
-      criticalCount: 0,
-      mirrorSuppressions: 0,
-      lastBlinkDurationSeen: null,
-    };
-  }, []);
-
-  const buildSessionEndPayload = useCallback(
-    (sessionCode: string, fallbackDurationSec: number): SessionEndPayload => {
-      const stats = sessionStatsRef.current;
-      const elapsedSec =
-        sessionStartWallMsRef.current > 0
-          ? Math.max(1, Math.round((Date.now() - sessionStartWallMsRef.current) / 1000))
-          : Math.max(1, fallbackDurationSec);
-      const frames = Math.max(1, stats.totalFrames);
-
-      return {
-        sessionCode,
-        durationSeconds: Math.max(fallbackDurationSec, elapsedSec),
-        averageFps: Number((stats.fpsSum / frames).toFixed(1)),
-        averageLatencyMs: Number((stats.latencySum / frames).toFixed(1)),
-        averagePerclosPct: Number((stats.perclosSum / frames).toFixed(2)),
-        maxPerclosPct: Number(stats.maxPerclos.toFixed(2)),
-        totalBlinks: stats.totalBlinks,
-        averageBlinkRate: Number((stats.blinkRateSum / frames).toFixed(1)),
-        normalFramesCount: stats.normalFramesCount,
-        warningAlertsCount: stats.warningCount,
-        criticalAlertsCount: stats.criticalCount,
-        mirrorSuppressions: stats.mirrorSuppressions,
-        // Legacy aliases for backward compatibility
-        durationSec: Math.max(fallbackDurationSec, elapsedSec),
-        totalFrames: stats.totalFrames,
-        maxPerclos: Number(stats.maxPerclos.toFixed(2)),
-        criticalAlerts: stats.criticalCount,
-      };
-    },
-    []
-  );
-
-  // 1. Core WebRTC Camera Hook
+  // 1. Browser Camera Hook (strictly for Browser AI — never invoked in python-local mode)
   const {
     videoRef,
     cameraState,
@@ -313,7 +214,6 @@ export function UnifiedLiveMonitor({
     setIsMirrored,
     streamDurationSec,
     opticalQuality,
-    hardwareDiagnostics,
     startCamera,
     stopCamera,
     pauseCamera,
@@ -330,7 +230,7 @@ export function UnifiedLiveMonitor({
     mirrored: true,
   });
 
-  // Reliable Safety Event Callback (Deterministic State Transitions & Fast-Path Audio Alerting)
+  // Reliable Safety Event Callback (Local Python AI transitions & fast-path Web Audio)
   const handleSafetyEvent = useCallback(
     (event: SafetyEvent) => {
       if (handledEventIdsRef.current.has(event.event_id)) {
@@ -347,16 +247,16 @@ export function UnifiedLiveMonitor({
           ? Math.round(event.timestamp * 1000)
           : Date.now();
 
-      // Fast-path Web Audio alert dispatch (strictly gated on active monitoring)
       if (isMonitoringAudioAllowedRef.current) {
         audioEngine?.setRiskState(event.new_state, event.event_id, eventTsMs);
       }
 
-      // Update screen-reader assertive live region on significant state change
       if (event.new_state !== lastAnnouncedStateRef.current) {
         lastAnnouncedStateRef.current = event.new_state;
         if (event.new_state === "CRITICAL") {
-          setSrAnnouncement("Critical drowsiness alert! Prolonged eye closure or high fatigue detected. Pull over safely.");
+          setSrAnnouncement(
+            "Critical drowsiness alert! Prolonged eye closure or high fatigue detected. Pull over safely."
+          );
         } else if (event.new_state === "WARNING") {
           setSrAnnouncement("Drowsiness warning: elevated eyelid closure detected.");
         } else if (event.new_state === "MONITORING_UNAVAILABLE") {
@@ -366,9 +266,7 @@ export function UnifiedLiveMonitor({
         }
       }
 
-      // Persist both WARNING and CRITICAL safety transitions to Neon PostgreSQL
       if (event.new_state === "CRITICAL" || event.new_state === "WARNING") {
-        lastAlertTimeRef.current = Date.now();
         if (event.new_state === "CRITICAL") {
           sessionStatsRef.current.criticalCount++;
         } else {
@@ -407,106 +305,17 @@ export function UnifiedLiveMonitor({
             poseZone: String(event.metrics?.pose_zone ?? "CENTER"),
             reasons: Array.isArray(event.metrics?.reasons)
               ? event.metrics.reasons
-              : [ `${event.new_state}_TRANSITION` ],
-            cascadeDecision: "HYBRID_CASCADE",
+              : [`${event.new_state}_TRANSITION`],
+            cascadeDecision: "GEOMETRIC_AUTHORITATIVE",
             timestampMs: eventTsMs,
           }),
         }).catch(() => {});
       }
     },
-    [audioEngine]
+    [audioEngine, activeSessionCodeRef, sessionStatsRef]
   );
 
-  // 2. Adaptive AI Telemetry LiveKit WebRTC Streaming Hook
-  const {
-    isConnected: isWsConnected,
-    connectionStatus: wsStatus,
-    backendProcessingStatus,
-    workerError,
-    isStale,
-    telemetry,
-    calibration,
-    latencyDiagnostics,
-    roundtripLatencyMs,
-    experimentMode,
-    backendType,
-    switchBackend,
-    startStreamingLoop,
-    stopStreamingLoop,
-    switchExperiment,
-    startCalibration,
-    recalibrateZone,
-    cancelCalibration,
-    skipCalibrationStep,
-    reconnect: reconnectWs,
-  } = useLivekitTelemetryStream({
-    sessionId: stableSessionId,
-    driverId,
-    onSafetyEvent: handleSafetyEvent,
-    onCalibration: (cal) => {
-      if (!cal.is_completed) {
-        calibrationToastShownRef.current = false;
-        return;
-      }
-      if (calibrationToastShownRef.current) {
-        return;
-      }
-      calibrationToastShownRef.current = true;
-
-      if (cal.is_completed && !cal.rejection_reason && cal.profile) {
-        const p = cal.profile;
-        setPythonIsCalibrated(true);
-        if (typeof p.center_ear_median === "number") {
-          setPythonCenterEarBaseline(p.center_ear_median);
-        }
-        fetch("/api/calibration/save", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            engineType: "PYTHON",
-            calibrationMode: p.calibration_mode || "FOUR_ZONE",
-            centerEarMedian: p.center_ear_median,
-            centerEarMadScaled:
-              p.center_ear_mad_scaled ?? p.zone_baselines?.CENTER?.ear_mad_scaled ?? 0.018,
-            blinkDurationMedianMs: p.blink_duration_median_ms,
-            blinkDurationMadMs: p.blink_duration_mad_ms,
-            blinkRcrMedian: p.blink_rcr_median,
-            blinkRcrMad: p.blink_rcr_mad,
-            blinkFreqMedianPerMin: p.blink_freq_median_per_min ?? 16.0,
-            blinkFreqMadPerMin: p.blink_freq_mad_per_min ?? 4.5,
-            baselinePerclosPct: p.baseline_perclos_pct ?? 3.5,
-            blinkAmplitudeMedian: p.blink_amplitude_median ?? 0.14,
-            temporalBlinksSampled: p.temporal_blinks_sampled ?? 0,
-            temporalWindowSec: p.temporal_window_sec ?? 120.0,
-            sensitivityLevel: p.sensitivity_level ?? "STANDARD",
-            neutralPitchDeg: p.neutral_pitch_deg,
-            neutralYawDeg: p.neutral_yaw_deg,
-            neutralRotMat: p.neutral_rot_mat ?? null,
-            calibrationIsMirrored: p.calibration_is_mirrored ?? null,
-            calibrationReliability: p.calibration_reliability,
-            zoneBaselines: p.zone_baselines ?? {},
-          }),
-        })
-          .then((res) => {
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            toast.success("4-Zone Personal Calibration saved to PostgreSQL & AI Worker!", {
-              id: "calibration-completed-toast",
-            });
-          })
-          .catch((err) => {
-            toast.error(`Failed to persist calibrated profile: ${err?.message || "Save error"}`);
-          });
-      } else if (cal.is_completed && cal.rejection_reason) {
-        toast.error(`Calibration rejected: ${cal.rejection_reason}`, {
-          id: "calibration-rejected-toast",
-        });
-      }
-    },
-  });
-
-  // Handle safety alerts triggered by Browser Detection Engine (AlertStateManager transitions only).
-  // Persistence is owned exclusively by BrowserDetectionEngine's OfflineEventQueue (single idempotent channel),
-  // so this callback handles immediate Web Audio + screen-reader announcements without duplicate POSTs.
+  // Browser AI Safety Alert Callback (AlertStateManager transitions only; persistence owned by OfflineEventQueue)
   const handleBrowserSafetyAlert = useCallback(
     (decision: DecisionResult, t: DetectionTelemetry, transition?: AlertTransition) => {
       const isCritical = decision.state === DrowsinessState.CRITICAL_WARNING;
@@ -534,19 +343,16 @@ export function UnifiedLiveMonitor({
         }
       }
 
-      lastAlertTimeRef.current = Date.now();
       if (isCritical) {
         sessionStatsRef.current.criticalCount++;
       } else {
         sessionStatsRef.current.warningCount++;
       }
     },
-    [audioEngine]
+    [audioEngine, sessionStatsRef]
   );
 
-  // Browser-Side AI Detection Hook (Local MediaPipe Face Landmarker & TypeScript detection)
-  // Note: isMirrored is explicitly false because raw browser webcam video pixels are NOT flipped
-  // (CSS scale-x-[-1] preview mirroring must never invert head-pose yaw coordinates).
+  // 2A. Browser-Side AI Detection Hook (On-Device MediaPipe WASM — offline-ready)
   const initialBrowserProfile =
     initialDriverProfile && initialDriverProfile.engineType !== "PYTHON"
       ? initialDriverProfile
@@ -596,7 +402,7 @@ export function UnifiedLiveMonitor({
     },
   });
 
-  // 2C. Local Python AI Hook (Direct Loopback OpenCV Camera + SQLite — zero getUserMedia/LiveKit)
+  // 2B. Local Python AI Hook (Direct Loopback OpenCV Camera + SQLite — zero getUserMedia)
   const pythonLocal = usePythonLocalEngine({
     driverId,
     enabled: runtimeMode === "python-local",
@@ -627,25 +433,19 @@ export function UnifiedLiveMonitor({
   const isCalibrated =
     runtimeMode === "browser"
       ? browserIsCalibrated
-      : runtimeMode === "python-local"
-        ? pythonLocal.isCalibrated || pythonIsCalibrated
-        : pythonIsCalibrated;
+      : pythonLocal.isCalibrated || pythonIsCalibrated;
   const centerEarBaseline =
     runtimeMode === "browser"
       ? (browserActiveProfile?.centerEarMedian ?? initialBrowserProfile?.centerEarMedian ?? 0.285)
-      : runtimeMode === "python-local"
-        ? (typeof pythonLocal.activeProfile?.center_ear_median === "number"
-            ? pythonLocal.activeProfile.center_ear_median
-            : pythonCenterEarBaseline)
+      : typeof pythonLocal.activeProfile?.center_ear_median === "number"
+        ? pythonLocal.activeProfile.center_ear_median
         : pythonCenterEarBaseline;
 
-  // Convert browser telemetry to FrameTelemetry for existing HUD components
   const convertedBrowserTelemetry = useMemo(() => {
     if (!browserTelemetry) return null;
     return convertBrowserTelemetryToFrameTelemetry(browserTelemetry);
   }, [browserTelemetry]);
 
-  // Unified camera, telemetry & processing state (always cleared once session is stopped/idle)
   const effectiveCameraState =
     runtimeMode === "python-local"
       ? pythonLocal.isStarting
@@ -662,132 +462,43 @@ export function UnifiedLiveMonitor({
   const effectiveTelemetry = isSessionLive
     ? runtimeMode === "browser"
       ? convertedBrowserTelemetry
-      : runtimeMode === "python-local"
-        ? pythonLocal.telemetry
-        : telemetry
+      : pythonLocal.telemetry
     : null;
-  const effectiveLatencyDiagnostics =
-    isSessionLive && runtimeMode === "remote" ? latencyDiagnostics : null;
   const effectiveProcessingStatus = !isSessionLive
     ? "idle"
     : runtimeMode === "browser"
-      ? (browserEngineStatus === "running" ? "processing" : browserEngineStatus === "initializing" ? "connecting" : "idle")
-      : runtimeMode === "python-local"
-        ? pythonLocal.backendProcessingStatus
-        : backendProcessingStatus;
+      ? browserEngineStatus === "running"
+        ? "processing"
+        : browserEngineStatus === "initializing"
+          ? "connecting"
+          : "idle"
+      : pythonLocal.backendProcessingStatus;
 
   // Sync browser session code
   useEffect(() => {
     if (runtimeMode === "browser" && browserSessionCode) {
       activeSessionCodeRef.current = browserSessionCode;
     }
-  }, [runtimeMode, browserSessionCode]);
+  }, [runtimeMode, browserSessionCode, activeSessionCodeRef]);
 
-  // Sync saved PostgreSQL DriverProfile to FastAPI via canonical DTO mapper (Remote AI mode)
-  const syncProfileToWorker = useCallback(async () => {
-    if (runtimeMode !== "remote") return;
-    const pythonSource =
-      initialPythonProfile ??
-      (initialDriverProfile?.engineType === "PYTHON" ? initialDriverProfile : null);
-    if (!pythonSource?.isCalibrated || !driverId) return;
-
-    const fastApiProfileDto = buildDriverProfileDtoPayload(
-      {
-        ...pythonSource,
-        isCalibrated: true,
-      },
-      driverId
-    );
-
-    try {
-      await syncDriverProfileToFastApi(fastApiProfileDto, {
-        mode: backendType,
-        localBaseUrl: LOCAL_FASTAPI_URL,
-      });
-    } catch {
-      // Non-fatal if worker is still spinning up; Next.js /api/v1 proxy also hydrates on token minting
-    }
-  }, [backendType, driverId, initialDriverProfile, initialPythonProfile, runtimeMode]);
-
-  // Reactive Stream Trigger: automatically start/stop browser/remote inference loop when browser camera activates.
-  // Strictly inactive in "python-local" mode (Python owns OpenCV camera directly — zero getUserMedia).
+  // Reactive Browser AI Stream Trigger (strictly inactive in python-local mode)
   useEffect(() => {
     if (runtimeMode === "python-local") {
       return;
     }
     if (cameraState === "active" && videoRef.current) {
-      if (runtimeMode === "browser") {
-        startBrowserMonitoring(videoRef.current);
-      } else {
-        syncProfileToWorker().finally(() => {
-          if (videoRef.current) {
-            startStreamingLoop(videoRef.current, isMirrored);
-          }
-        });
-      }
+      startBrowserMonitoring(videoRef.current);
     } else if (cameraState === "stopped" || cameraState === "paused") {
-      if (runtimeMode === "browser") {
-        stopBrowserMonitoring();
-      } else {
-        stopStreamingLoop();
-      }
+      stopBrowserMonitoring();
     }
-  }, [cameraState, runtimeMode, isMirrored, startBrowserMonitoring, stopBrowserMonitoring, startStreamingLoop, stopStreamingLoop, syncProfileToWorker, videoRef]);
+  }, [cameraState, runtimeMode, startBrowserMonitoring, stopBrowserMonitoring, videoRef]);
 
   // Handle telemetry updates: session accumulators, rolling 60s chart buffer, and audio sync
   useEffect(() => {
     if (!effectiveTelemetry) return;
 
-    const stats = sessionStatsRef.current;
-    stats.totalFrames++;
-    if (effectiveTelemetry.state === "NORMAL") {
-      stats.normalFramesCount++;
-    }
-    stats.fpsSum += effectiveTelemetry.fps || 0;
-    const inferLat =
-      effectiveTelemetry.timing?.infer_duration_ms ?? effectiveTelemetry.inference_latency_ms ?? 0;
-    stats.latencySum += inferLat;
+    recordTelemetryFrame(effectiveTelemetry);
 
-    const perclos = effectiveTelemetry.eye_metrics?.perclos_pct ?? 0;
-    stats.perclosSum += perclos;
-    if (perclos > stats.maxPerclos) {
-      stats.maxPerclos = perclos;
-    }
-
-    const blinkRate = effectiveTelemetry.eye_metrics?.blink_rate_per_min ?? 0;
-    stats.blinkRateSum += blinkRate;
-
-    const blinkDur = effectiveTelemetry.eye_metrics?.blink_duration_ms ?? null;
-    if (blinkDur !== null && blinkDur !== stats.lastBlinkDurationSeen) {
-      stats.lastBlinkDurationSeen = blinkDur;
-      stats.totalBlinks++;
-    }
-
-    if (effectiveTelemetry.comparison?.is_mirror_check_suppressed) {
-      stats.mirrorSuppressions++;
-    }
-
-    // Append to 60s rolling chart buffer at ~2 Hz (max 120 points = 60 seconds)
-    const nowMs = Date.now();
-    if (nowMs - lastChartSampleMsRef.current >= 500) {
-      lastChartSampleMsRef.current = nowMs;
-      const point: TelemetryHistoryPoint = {
-        timeLabel: new Date(nowMs).toLocaleTimeString([], {
-          minute: "2-digit",
-          second: "2-digit",
-        }),
-        ear: Number((effectiveTelemetry.eye_metrics?.ear_raw ?? 0).toFixed(3)),
-        threshold: Number((effectiveTelemetry.eye_metrics?.ear_closure_threshold ?? 0.21).toFixed(3)),
-        perclos: Number(perclos.toFixed(1)),
-        riskPct: Math.round((effectiveTelemetry.risk_score ?? 0) * 100),
-      };
-      setChartHistory((prev) => {
-        const next = [...prev, point];
-        return next.length > 120 ? next.slice(next.length - 120) : next;
-      });
-    }
-
-    // Synchronize audio subsystem with continuous telemetry state ONLY while actively monitoring
     if (
       effectiveTelemetry.state &&
       isMonitoringAudioAllowedRef.current &&
@@ -795,40 +506,9 @@ export function UnifiedLiveMonitor({
     ) {
       audioEngine?.setRiskState(effectiveTelemetry.state, undefined, effectiveTelemetry.timestamp_ms);
     }
+  }, [effectiveTelemetry, effectiveCameraState, audioEngine, recordTelemetryFrame]);
 
-    // Fallback sustained CRITICAL logging for Remote LiveKit mode only.
-    // Browser AI persistence is owned solely by AlertStateManager + OfflineEventQueue.
-    if (
-      runtimeMode === "remote" &&
-      effectiveTelemetry.state === "CRITICAL" &&
-      activeSessionCodeRef.current
-    ) {
-      if (nowMs - lastAlertTimeRef.current >= 8000) {
-        lastAlertTimeRef.current = nowMs;
-        stats.criticalCount++;
-        const earVal =
-          effectiveTelemetry.eye_metrics?.ear_normalized ?? (effectiveTelemetry.eye_metrics?.ear_raw ?? 0.15);
-        fetch("/api/alerts/log", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            eventId: `evt_remote_sustained_${activeSessionCodeRef.current}_${Math.floor(nowMs / 8000)}`,
-            sessionCode: activeSessionCodeRef.current,
-            severity: "CRITICAL",
-            riskScore: effectiveTelemetry.risk_score ?? 0.85,
-            earValue: earVal,
-            perclosPct: perclos,
-            poseZone: effectiveTelemetry.pose_zone ?? "CENTER",
-            reasons: effectiveTelemetry.reason_codes ?? ["CRITICAL_STATE"],
-            cascadeDecision: effectiveTelemetry.cascade?.arbitration_winner || "GEOMETRY",
-            timestampMs: nowMs,
-          }),
-        }).catch(() => {});
-      }
-    }
-  }, [effectiveTelemetry, audioEngine, runtimeMode]);
-
-  // Refs so the unmount/pagehide cleanup NEVER re-runs when streamDurationSec ticks every 1s
+  // Refs so unmount/pagehide cleanup NEVER re-runs when streamDurationSec ticks every 1s
   const runtimeModeRef = useRef(runtimeMode);
   const streamDurationSecRef = useRef(streamDurationSec);
   const buildSessionEndPayloadRef = useRef(buildSessionEndPayload);
@@ -885,29 +565,28 @@ export function UnifiedLiveMonitor({
     };
   }, []);
 
-  // Auto-detect mobile device on mount (respects explicit initialOrientation if provided)
+  // Auto-detect mobile device on mount
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const detectMobile = (applyOrientation: boolean) => {
-        const isSmallScreen = window.innerWidth <= 768;
-        const isMobileUA =
-          /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(
-            navigator.userAgent
-          );
-        const mobile = isSmallScreen || isMobileUA;
-        setIsMobileDevice(mobile);
+    if (typeof window === "undefined") return;
+    const detectMobile = (applyOrientation: boolean) => {
+      const isSmallScreen = window.innerWidth <= 768;
+      const isMobileUA =
+        /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(
+          navigator.userAgent
+        );
+      const mobile = isSmallScreen || isMobileUA;
+      setIsMobileDevice(mobile);
 
-        if (applyOrientation && !initialOrientation) {
-          setViewOrientation(mobile ? "portrait" : "landscape");
-          setFramingMode("cover");
-        }
-      };
+      if (applyOrientation && !initialOrientation) {
+        setViewOrientation(mobile ? "portrait" : "landscape");
+        setFramingMode("cover");
+      }
+    };
 
-      detectMobile(true);
-      const onResize = () => detectMobile(false);
-      window.addEventListener("resize", onResize);
-      return () => window.removeEventListener("resize", onResize);
-    }
+    detectMobile(true);
+    const onResize = () => detectMobile(false);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, [initialOrientation]);
 
   // Listen to browser fullscreen changes
@@ -915,7 +594,6 @@ export function UnifiedLiveMonitor({
     const handleFullscreenChange = () => {
       setIsFullscreen(Boolean(document.fullscreenElement));
     };
-
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, []);
@@ -968,15 +646,14 @@ export function UnifiedLiveMonitor({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [consoleMode, handleConsoleModeChange, toggleFullscreen, toggleMute]);
 
-  // Switch between Browser AI, Local Python AI, and Remote LiveKit AI with strict
-  // Two-Phase Exclusive Camera Handoff (release camera + verify ended/released + 200ms OS settle).
+  // Switch between Browser AI and Local Python AI with strict Two-Phase Exclusive Camera Handoff
   const handleSwitchRuntimeMode = useCallback(
-    async (targetMode: "browser" | "python-local" | "remote") => {
+    async (targetMode: RuntimeMode) => {
       if (isSwitchingEngine || targetMode === runtimeMode) return;
       setIsSwitchingEngine(true);
 
-      const toAdapterId = (m: "browser" | "python-local" | "remote") =>
-        m === "browser" ? "BROWSER" : m === "python-local" ? "PYTHON_LOCAL" : "PYTHON_REMOTE";
+      const toAdapterId = (m: RuntimeMode) =>
+        m === "browser" ? "BROWSER" : "PYTHON_LOCAL";
 
       try {
         isMonitoringAudioAllowedRef.current = false;
@@ -993,10 +670,8 @@ export function UnifiedLiveMonitor({
               if (runtimeMode === "browser") {
                 if (code) queueBrowserSessionEnd(streamDurationSec);
                 stopBrowserMonitoring();
-              } else if (runtimeMode === "python-local") {
-                await pythonLocal.stop();
               } else {
-                stopStreamingLoop();
+                await pythonLocal.stop();
               }
               return true;
             },
@@ -1026,7 +701,7 @@ export function UnifiedLiveMonitor({
         audioEngine?.resetSilent();
 
         resetSessionStats();
-        setChartHistory([]);
+        clearChartHistory();
         setRuntimeMode(targetMode);
         try {
           localStorage.setItem("driveguard_runtime_mode", targetMode);
@@ -1035,9 +710,7 @@ export function UnifiedLiveMonitor({
         toast.info(
           targetMode === "browser"
             ? "Switched to Browser AI (On-device MediaPipe WASM — works offline)."
-            : targetMode === "python-local"
-              ? "Switched to Local Python AI (Direct OpenCV camera via 127.0.0.1:8000 — zero LiveKit)."
-              : "Switched to Remote LiveKit AI (WebRTC + Python DrowsinessEngine)."
+            : "Switched to Local Python AI (Direct OpenCV camera via 127.0.0.1:8000)."
         );
       } finally {
         setIsSwitchingEngine(false);
@@ -1047,20 +720,20 @@ export function UnifiedLiveMonitor({
       isSwitchingEngine,
       runtimeMode,
       audioEngine,
+      activeSessionCodeRef,
+      setHasActiveSession,
       queueBrowserSessionEnd,
       streamDurationSec,
       stopBrowserMonitoring,
       pythonLocal,
-      stopStreamingLoop,
       videoRef,
       stopCamera,
       resetSessionStats,
+      clearChartHistory,
     ]
   );
 
-  const [isPreflightRunning, setIsPreflightRunning] = useState(false);
-
-  // Start live monitoring (Browser AI / Local Python AI / Remote LiveKit AI)
+  // Start live monitoring (Browser AI or Local Python AI)
   const handleStartMonitoring = useCallback(async () => {
     if (isSwitchingEngine) return;
     unlockAudio();
@@ -1069,16 +742,14 @@ export function UnifiedLiveMonitor({
     audioEngine?.resetSilent();
 
     resetSessionStats();
-    setChartHistory([]);
+    clearChartHistory();
 
     // Local Python AI acquires OpenCV/Phone camera directly on 127.0.0.1:8000 — NEVER invokes getUserMedia!
     if (runtimeMode === "python-local") {
-      setIsPreflightRunning(true);
       const started = await pythonLocal.start({
         isMirrored: true,
         enableAudio: false,
       });
-      setIsPreflightRunning(false);
       if (started) {
         isMonitoringAudioAllowedRef.current = true;
         setHasActiveSession(true);
@@ -1092,40 +763,38 @@ export function UnifiedLiveMonitor({
       return;
     }
 
-    setIsPreflightRunning(true);
-
-    // 1. Ensure browser camera stream is initiated (Browser AI & Remote LiveKit only)
+    // 1. Ensure browser camera stream is initiated (Browser AI)
     if (cameraState !== "active") {
       await startCamera();
     }
 
     // 2. Perform Pre-Flight Readiness Handshake
     const isAiReady =
-      runtimeMode === "browser"
-        ? browserEngineStatus === "running" || browserEngineStatus === "idle" || browserEngineStatus === "initializing"
-        : isWsConnected;
+      browserEngineStatus === "running" ||
+      browserEngineStatus === "idle" ||
+      browserEngineStatus === "initializing";
 
     const handshake = await runPreFlightHandshake({
-      runtimeMode,
+      runtimeMode: "browser",
       videoElement: videoRef.current,
       opticalQuality,
       isMediaPipeReady: isAiReady,
       isCascadeReady: true,
-      isAudioUnlocked: isAudioUnlocked,
+      isAudioUnlocked,
     });
-
-    setIsPreflightRunning(false);
 
     if (!handshake.canStart) {
       const reasons = handshake.failedSubsystems.join(", ");
-      toast.error(`Pre-Flight Safety Interlock: ${reasons} failed readiness check. Please resolve before starting.`);
+      toast.error(
+        `Pre-Flight Safety Interlock: ${reasons} failed readiness check. Please resolve before starting.`
+      );
       return;
     }
 
-    // 3. Authenticate & initialize driving session (with automatic offline fallback in Browser AI mode)
+    // 3. Initialize driving session (with automatic offline fallback in Browser AI mode)
     const deviceLabel = isMobileDevice ? "MOBILE_PORTRAIT" : "DESKTOP_HUD";
 
-    if (runtimeMode === "browser" && handshake.persistenceMode === "OFFLINE_QUEUED") {
+    if (handshake.persistenceMode === "OFFLINE_QUEUED") {
       const provisional = startOfflineSession();
       if (provisional) {
         isMonitoringAudioAllowedRef.current = true;
@@ -1143,8 +812,8 @@ export function UnifiedLiveMonitor({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          engineType: runtimeMode === "browser" ? "BROWSER" : "PYTHON",
-          mode: experimentMode,
+          engineType: "BROWSER",
+          mode: "HYBRID",
           device: deviceLabel,
         }),
       });
@@ -1158,50 +827,44 @@ export function UnifiedLiveMonitor({
         isMonitoringAudioAllowedRef.current = true;
         activeSessionCodeRef.current = data.sessionCode;
         setHasActiveSession(true);
-        if (runtimeMode === "browser") {
-          setBrowserSessionCode(data.sessionCode);
-        }
+        setBrowserSessionCode(data.sessionCode);
         toast.success(`Monitoring Session Initialized: #${data.sessionCode}`);
       }
-    } catch (err) {
-      if (runtimeMode === "browser") {
-        const provisional = startOfflineSession();
-        if (provisional) {
-          isMonitoringAudioAllowedRef.current = true;
-          activeSessionCodeRef.current = provisional.sessionCode;
-          setHasActiveSession(true);
-          toast.info(
-            `Offline mode active: local monitoring session #${provisional.sessionCode} started (queued for sync).`
-          );
-        }
-        return;
+    } catch {
+      const provisional = startOfflineSession();
+      if (provisional) {
+        isMonitoringAudioAllowedRef.current = true;
+        activeSessionCodeRef.current = provisional.sessionCode;
+        setHasActiveSession(true);
+        toast.info(
+          `Offline mode active: local monitoring session #${provisional.sessionCode} started (queued for sync).`
+        );
       }
-      console.error("Failed to start session recording:", err);
-      toast.error("Could not register session in backend database. Check connection.");
-      return;
     }
   }, [
-    startCamera,
+    isSwitchingEngine,
+    unlockAudio,
+    audioEngine,
+    resetSessionStats,
+    clearChartHistory,
+    runtimeMode,
+    pythonLocal,
+    setHasActiveSession,
     cameraState,
+    startCamera,
+    browserEngineStatus,
     videoRef,
     opticalQuality,
-    runtimeMode,
-    browserEngineStatus,
-    isWsConnected,
     isAudioUnlocked,
-    experimentMode,
     isMobileDevice,
-    unlockAudio,
-    resetSessionStats,
-    setBrowserSessionCode,
     startOfflineSession,
-    isSwitchingEngine,
-    pythonLocal,
+    activeSessionCodeRef,
+    setBrowserSessionCode,
   ]);
 
-  // Stop live monitoring, persist full session summary ONCE & completely clear the cockpit
+  // Stop live monitoring, persist full session summary ONCE & clear cockpit
   const handleStopMonitoring = useCallback(async () => {
-    // Disarm audio gate synchronously FIRST so no late frame/event can re-trigger alarms during teardown
+    // Disarm audio gate synchronously FIRST so no late frame/event can re-trigger alarms
     isMonitoringAudioAllowedRef.current = false;
     audioEngine?.resetSilent();
 
@@ -1215,8 +878,7 @@ export function UnifiedLiveMonitor({
       await pythonLocal.stop();
       setHasActiveSession(false);
       toast.success("Local Python AI stopped & hardware camera released.");
-    } else if (runtimeMode === "browser") {
-      // Single idempotent session finalization via OfflineEventQueue BEFORE stopping/resetting engine stats
+    } else {
       if (code) {
         const elapsedSec =
           sessionStartWallMsRef.current > 0
@@ -1228,76 +890,35 @@ export function UnifiedLiveMonitor({
       }
       stopBrowserMonitoring();
       stopCamera();
-    } else {
-      stopStreamingLoop();
-      if (code) {
-        const payload = {
-          ...buildSessionEndPayload(code, streamDurationSec),
-          finalizeToken: `fin_${code}_${Date.now()}`,
-        };
-        try {
-          const res = await fetch("/api/sessions/end", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
-          if (res.ok) {
-            toast.success(
-              `Session ${code} ended & saved (${payload.durationSeconds}s, Avg PERCLOS ${payload.averagePerclosPct.toFixed(1)}%)`
-            );
-          }
-        } catch (_) {}
-      }
-      stopCamera();
     }
 
-    // Re-silence after async teardown completes in case any in-flight callback arrived mid-stop
+    // Re-silence after async teardown completes
     isMonitoringAudioAllowedRef.current = false;
     audioEngine?.resetSilent();
 
     resetSessionStats();
-    setChartHistory([]);
-    lastChartSampleMsRef.current = 0;
+    clearChartHistory();
     setCapturedSnapshot(null);
     setIsSnapshotOpen(false);
     setShowInlineCalibration(false);
     setSrAnnouncement("");
     lastAnnouncedStateRef.current = "NORMAL";
-    lastAlertTimeRef.current = 0;
     handledEventIdsRef.current.clear();
-  }, [audioEngine, runtimeMode, pythonLocal, stopBrowserMonitoring, stopStreamingLoop, stopCamera, buildSessionEndPayload, streamDurationSec, resetSessionStats, queueBrowserSessionEnd]);
+  }, [
+    audioEngine,
+    activeSessionCodeRef,
+    setHasActiveSession,
+    runtimeMode,
+    pythonLocal,
+    sessionStartWallMsRef,
+    streamDurationSec,
+    queueBrowserSessionEnd,
+    stopBrowserMonitoring,
+    stopCamera,
+    resetSessionStats,
+    clearChartHistory,
+  ]);
 
-  // Switch between Cloud and Localhost engines: cleanly ends any active session, stops camera, and resets cockpit
-  const handleSwitchBackend = useCallback(
-    async (targetBackend: "cloud" | "local") => {
-      if (targetBackend === backendType) return;
-      const wasActive =
-        cameraState === "active" ||
-        cameraState === "paused" ||
-        Boolean(activeSessionCodeRef.current);
-
-      if (wasActive) {
-        await handleStopMonitoring();
-      } else {
-        stopStreamingLoop();
-        setChartHistory([]);
-      }
-
-      switchBackend(targetBackend);
-      toast.info(
-        wasActive
-          ? `Session ended & cockpit cleared. Switched AI Engine to ${
-              targetBackend === "cloud" ? "LiveKit Cloud" : "Localhost (127.0.0.1:8000)"
-            }.`
-          : `Switched AI Engine to ${
-              targetBackend === "cloud" ? "LiveKit Cloud" : "Localhost (127.0.0.1:8000)"
-            }.`
-      );
-    },
-    [backendType, cameraState, handleStopMonitoring, stopStreamingLoop, switchBackend]
-  );
-
-  // Snapshot capture handler
   const handleExportBrowserTelemetry = useCallback(() => {
     const jsonl = exportBrowserTelemetryJsonl();
     if (!jsonl.trim()) {
@@ -1337,7 +958,9 @@ export function UnifiedLiveMonitor({
       if (frame) {
         setCapturedSnapshot(frame);
         setIsSnapshotOpen(true);
-        toast.success(`Captured ${frame.width}×${frame.height} frame (${(frame.sizeBytes / 1024).toFixed(0)} KB)`);
+        toast.success(
+          `Captured ${frame.width}×${frame.height} frame (${(frame.sizeBytes / 1024).toFixed(0)} KB)`
+        );
       }
     } catch {
       toast.error("Error occurred while capturing frame.");
@@ -1385,185 +1008,57 @@ export function UnifiedLiveMonitor({
     setIsSnapshotOpen(false);
   }, []);
 
-  const isPortrait = viewOrientation === "portrait";
+  // Inline Calibration Action Handlers
+  const handleInlineStartAllZones = useCallback(() => {
+    const run = () => {
+      if (runtimeMode === "browser") {
+        startBrowserCalibration();
+      } else {
+        void pythonLocal.startCalibration(true, 4.0);
+      }
+    };
+    if (effectiveCameraState !== "active") {
+      handleStartMonitoring().then(run);
+    } else {
+      run();
+    }
+  }, [runtimeMode, effectiveCameraState, handleStartMonitoring, startBrowserCalibration, pythonLocal]);
 
-  // Helper for distinct video overlay badge per authoritative safety & operational state
-  // Always routes through resolveEffectiveDisplayState() so uncalibrated/degraded/face-lost
-  // frames NEVER display a green NORMAL badge.
-  const renderOverlayStateBadge = () => {
+  const handleInlineSkipZone = useCallback(() => {
     if (runtimeMode === "browser") {
-      if (browserEngineStatus === "idle" || browserEngineStatus === "stopped") {
-        return (
-          <Badge
-            variant="outline"
-            className="bg-black/75 backdrop-blur-md border-amber-400/50 text-amber-300 text-[10px] font-mono px-2.5 py-1"
-          >
-            STANDBY (BROWSER AI)
-          </Badge>
-        );
+      skipBrowserCalibrationStep();
+    } else {
+      void pythonLocal.skipCalibrationStep();
+    }
+  }, [runtimeMode, skipBrowserCalibrationStep, pythonLocal]);
+
+  const handleInlineCancelCalibration = useCallback(() => {
+    if (runtimeMode === "browser") {
+      cancelBrowserCalibration();
+    } else {
+      void pythonLocal.cancelCalibration();
+    }
+  }, [runtimeMode, cancelBrowserCalibration, pythonLocal]);
+
+  const handleInlineSingleZone = useCallback(
+    (z: "CENTER" | "LEFT_MIRROR" | "RIGHT_MIRROR" | "DASHBOARD") => {
+      const run = () => {
+        if (runtimeMode === "browser") {
+          recalibrateBrowserZone(z as PoseZone);
+        } else {
+          void pythonLocal.recalibrateZone(z, 4.0);
+        }
+      };
+      if (effectiveCameraState !== "active") {
+        handleStartMonitoring().then(run);
+      } else {
+        run();
       }
-      if (browserEngineStatus === "initializing") {
-        return (
-          <Badge
-            variant="outline"
-            className="bg-black/75 backdrop-blur-md border-primary/50 text-primary text-[10px] font-mono px-2.5 py-1"
-          >
-            <span className="size-1.5 rounded-full bg-primary animate-ping mr-1.5" />
-            LOADING MEDIAPIPE MODEL…
-          </Badge>
-        );
-      }
-      if (browserEngineStatus === "error") {
-        return (
-          <Badge
-            variant="outline"
-            className="text-xs uppercase font-bold shadow-lg px-2.5 py-1 bg-rose-950/90 text-rose-200 border-rose-400/80 gap-1.5"
-          >
-            <AlertTriangle className="size-3.5 text-rose-400" />
-            <span>ENGINE ERROR</span>
-          </Badge>
-        );
-      }
-    }
+    },
+    [runtimeMode, effectiveCameraState, handleStartMonitoring, recalibrateBrowserZone, pythonLocal]
+  );
 
-    const effectiveState = resolveEffectiveDisplayState(
-      runtimeMode === "remote" ? telemetry : effectiveTelemetry,
-      runtimeMode === "browser"
-        ? {
-            isConnected: browserEngineStatus === "running",
-            isStale: false,
-            backendStatus: effectiveProcessingStatus,
-          }
-        : runtimeMode === "python-local"
-          ? {
-              isConnected: pythonLocal.connectionStatus === "connected",
-              isStale: false,
-              backendStatus: effectiveProcessingStatus,
-            }
-          : {
-              isConnected: isWsConnected,
-              isStale,
-              backendStatus: backendProcessingStatus,
-            }
-    );
-
-    if (effectiveState === "ERROR") {
-      return (
-        <Badge
-          variant="outline"
-          className="text-xs uppercase font-bold shadow-lg px-2.5 py-1 bg-rose-950/90 text-rose-200 border-rose-400/80 gap-1.5"
-        >
-          <AlertTriangle className="size-3.5 text-rose-400" />
-          <span>ENGINE ERROR</span>
-        </Badge>
-      );
-    }
-
-    if (effectiveState === "CALIBRATION_REQUIRED") {
-      return (
-        <Badge
-          variant="outline"
-          className="text-xs uppercase font-bold shadow-lg px-2.5 py-1 bg-amber-950/90 text-amber-200 border-amber-400/80 gap-1.5"
-        >
-          <Compass className="size-3.5 text-amber-400" />
-          <span>CALIBRATION REQUIRED</span>
-        </Badge>
-      );
-    }
-
-    if (effectiveState === "CALIBRATING") {
-      return (
-        <Badge
-          variant="outline"
-          className="text-xs uppercase font-bold shadow-lg px-2.5 py-1 bg-sky-950/90 text-sky-200 border-sky-400/80 gap-1.5"
-        >
-          <Compass className="size-3.5 text-sky-400 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-          <span>CALIBRATING…</span>
-        </Badge>
-      );
-    }
-
-    if (effectiveState === "DEGRADED") {
-      return (
-        <Badge
-          variant="outline"
-          className="text-xs uppercase font-bold shadow-lg px-2.5 py-1 bg-slate-900/90 text-amber-300 border-amber-400/80 border-dashed gap-1.5"
-        >
-          <EyeOff className="size-3.5 text-amber-400" aria-hidden="true" />
-          <span>DEGRADED / NO FACE</span>
-        </Badge>
-      );
-    }
-
-    if (effectiveState === "STALE") {
-      return (
-        <Badge
-          variant="outline"
-          className="bg-purple-950/90 backdrop-blur-md border-purple-400/70 border-dashed text-purple-200 text-[10px] font-mono px-2.5 py-1"
-        >
-          TELEMETRY STALE
-        </Badge>
-      );
-    }
-
-    if (effectiveState === "AWAITING_TELEMETRY" || effectiveState === "IDLE") {
-      return (
-        <Badge
-          variant="outline"
-          className="bg-black/75 backdrop-blur-md border-amber-400/50 text-amber-300 text-[10px] font-mono px-2.5 py-1"
-        >
-          <span className="size-1.5 rounded-full bg-amber-400 animate-pulse motion-reduce:animate-none mr-1.5" aria-hidden="true" />
-          AWAITING BACKEND TELEMETRY
-        </Badge>
-      );
-    }
-
-    if (effectiveState === "CRITICAL") {
-      return (
-        <Badge className="text-xs uppercase font-extrabold shadow-lg px-2.5 py-1 bg-rose-600 text-white border border-rose-300 animate-pulse motion-reduce:animate-none gap-1.5">
-          <Flame className="size-3.5" aria-hidden="true" />
-          <span>CRITICAL FATIGUE</span>
-        </Badge>
-      );
-    }
-
-    if (effectiveState === "WARNING") {
-      return (
-        <Badge className="text-xs uppercase font-extrabold shadow-lg px-2.5 py-1 bg-amber-500 text-slate-950 gap-1.5">
-          <AlertTriangle className="size-3.5" />
-          <span>WARNING</span>
-        </Badge>
-      );
-    }
-
-    if (effectiveState === "ATTENTION") {
-      return (
-        <Badge className="text-xs uppercase font-extrabold shadow-lg px-2.5 py-1 bg-amber-500/80 text-slate-950 gap-1.5">
-          <AlertTriangle className="size-3.5" />
-          <span>ATTENTION</span>
-        </Badge>
-      );
-    }
-
-    if (effectiveState === "MONITORING_UNAVAILABLE") {
-      return (
-        <Badge
-          variant="outline"
-          className="text-xs uppercase font-bold shadow-lg px-2.5 py-1 bg-slate-900/90 text-amber-300 border-amber-400/80 border-dashed gap-1.5"
-        >
-          <EyeOff className="size-3.5 text-amber-400" />
-          <span>MONITORING UNAVAILABLE</span>
-        </Badge>
-      );
-    }
-
-    return (
-      <Badge className="text-xs uppercase font-extrabold shadow-lg px-2.5 py-1 bg-emerald-600 text-white gap-1.5">
-        <ShieldCheck className="size-3.5" />
-        <span>NORMAL</span>
-      </Badge>
-    );
-  };
+  const isPortrait = viewOrientation === "portrait";
 
   return (
     <div ref={containerRef} className="w-full space-y-3.5">
@@ -1585,16 +1080,12 @@ export function UnifiedLiveMonitor({
           faceDetected={Boolean(effectiveTelemetry?.face_detected)}
           isCalibrated={isCalibrated}
           centerEarBaseline={centerEarBaseline}
-          livekitStatus={
-            runtimeMode === "browser"
-              ? "connected"
-              : runtimeMode === "python-local"
-                ? pythonLocal.connectionStatus
-                : wsStatus
+          connectionStatus={
+            runtimeMode === "browser" ? "connected" : pythonLocal.connectionStatus
           }
           backendProcessingStatus={effectiveProcessingStatus}
-          isStale={runtimeMode === "remote" ? isStale : false}
-          rttMs={runtimeMode === "remote" ? roundtripLatencyMs : 0}
+          isStale={false}
+          rttMs={0}
           audioStatus={audioStatus}
           audioMuted={audioMuted}
           browserSyncStatus={browserSyncStatus}
@@ -1602,53 +1093,6 @@ export function UnifiedLiveMonitor({
           onToggleCalibration={handleToggleCalibration}
           onUnlockAudio={unlockAudio}
         />
-      )}
-
-      {/* Connection Recovery Assistant (Shown when Cloud Worker is cold-starting or connection errors in Remote AI mode) */}
-      {!isFullscreen && runtimeMode === "remote" && (wsStatus === "error" || isStale || workerError) && (
-        <div
-          role="region"
-          aria-label="Connection Recovery Assistant"
-          className="p-3.5 rounded-2xl border border-amber-500/40 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-        >
-          <div className="space-y-0.5">
-            <div className="font-bold text-foreground flex items-center gap-1.5">
-              <AlertTriangle className="size-4 text-amber-500 shrink-0" />
-              <span>
-                {wsStatus === "error" || workerError
-                  ? "AI Worker Connection Interrupted"
-                  : "Telemetry Stream Stalled (>3.5s)"}
-              </span>
-            </div>
-            <p className="text-muted-foreground">
-              {workerError
-                ? workerError
-                : backendType === "cloud"
-                  ? "Render cloud instances may take 30–45 seconds to wake from cold standby. You can retry the connection or switch to Localhost (port 8000)."
-                  : "Ensure the local FastAPI worker is running on http://127.0.0.1:8000, or switch to LiveKit Cloud."}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                if (videoRef.current) reconnectWs(videoRef.current);
-              }}
-              className="min-h-11 sm:h-8 sm:min-h-0 text-xs gap-1.5"
-            >
-              <RefreshCw className="size-3.5" aria-hidden="true" /> Retry Worker
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => handleSwitchBackend(backendType === "cloud" ? "local" : "cloud")}
-              className="min-h-11 sm:h-8 sm:min-h-0 text-xs"
-            >
-              Switch to {backendType === "cloud" ? "Localhost" : "Cloud"}
-            </Button>
-          </div>
-        </div>
       )}
 
       {/* Local Python AI Connection Warning Banner */}
@@ -1680,10 +1124,7 @@ export function UnifiedLiveMonitor({
 
       {/* Error Display Card if hardware camera error occurs */}
       {cameraError && (
-        <CameraErrorDisplay
-          error={cameraError}
-          onRetry={handleStartMonitoring}
-        />
+        <CameraErrorDisplay error={cameraError} onRetry={handleStartMonitoring} />
       )}
 
       {/* Main Grid: Video Viewport & Companion Live Telemetry */}
@@ -1707,159 +1148,17 @@ export function UnifiedLiveMonitor({
           }`}
         >
           {/* Compact Inline 4-Zone Calibration Bar */}
-          {!isFullscreen && showInlineCalibration && (() => {
-            const activeCal =
-              runtimeMode === "browser"
-                ? browserCalibrationPhase
-                  ? {
-                      is_completed: browserCalibrationPhase.isCompleted,
-                      phase_index: browserCalibrationPhase.stepIndex,
-                      total_phases: browserCalibrationPhase.totalSteps,
-                      current_zone: browserCalibrationPhase.currentZone,
-                      zone_progress_pct: browserCalibrationPhase.zoneProgressPct,
-                      instruction: browserCalibrationPhase.guidanceText,
-                      stable_samples_count: Math.round(browserCalibrationPhase.zoneProgressPct),
-                      target_samples_count: 100,
-                    }
-                  : null
-                : runtimeMode === "python-local"
-                  ? pythonLocal.calibration
-                  : calibration;
-
-            const triggerFullCalibration = () => {
-              const run = () => {
-                if (runtimeMode === "browser") {
-                  startBrowserCalibration();
-                } else if (runtimeMode === "python-local") {
-                  void pythonLocal.startCalibration(true, 4.0);
-                } else {
-                  startCalibration(true, 4.0);
-                }
-              };
-              if (effectiveCameraState !== "active") {
-                handleStartMonitoring().then(run);
-              } else {
-                run();
-              }
-            };
-
-            const triggerSkip = () => {
-              if (runtimeMode === "browser") {
-                skipBrowserCalibrationStep();
-              } else if (runtimeMode === "python-local") {
-                void pythonLocal.skipCalibrationStep();
-              } else {
-                skipCalibrationStep();
-              }
-            };
-
-            const triggerCancel = () => {
-              if (runtimeMode === "browser") {
-                cancelBrowserCalibration();
-              } else if (runtimeMode === "python-local") {
-                void pythonLocal.cancelCalibration();
-              } else {
-                cancelCalibration();
-              }
-            };
-
-            const triggerSingleZone = (z: "CENTER" | "LEFT_MIRROR" | "RIGHT_MIRROR" | "DASHBOARD") => {
-              const run = () => {
-                if (runtimeMode === "browser") {
-                  recalibrateBrowserZone(z as PoseZone);
-                } else if (runtimeMode === "python-local") {
-                  void pythonLocal.recalibrateZone(z, 4.0);
-                } else {
-                  recalibrateZone(z, 4.0);
-                }
-              };
-              if (effectiveCameraState !== "active") {
-                handleStartMonitoring().then(run);
-              } else {
-                run();
-              }
-            };
-
-            return (
-            <div className="p-3.5 rounded-2xl border border-primary/40 bg-primary/5 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Compass className="size-4 text-primary" aria-hidden="true" />
-                  <span className="text-xs font-semibold text-foreground">
-                    4-Zone Eye Calibration ({runtimeMode === "browser" ? "Browser AI" : runtimeMode === "python-local" ? "Python Local AI" : "Python Remote AI"})
-                  </span>
-                  {activeCal && !activeCal.is_completed && (
-                    <Badge className="text-[11px] font-mono tabular-nums bg-primary text-primary-foreground">
-                      Zone {activeCal.phase_index}/{activeCal.total_phases}: {activeCal.current_zone} ({Math.round(activeCal.zone_progress_pct)}%)
-                    </Badge>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={triggerFullCalibration}
-                    className="min-h-11 sm:h-7 sm:min-h-0 px-3 sm:px-2.5 text-xs"
-                  >
-                    Start All 4 Zones
-                  </Button>
-                  {activeCal && !activeCal.is_completed && (
-                    <>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={triggerSkip}
-                        className="min-h-11 sm:h-7 sm:min-h-0 px-3 sm:px-2 text-xs"
-                      >
-                        Skip Zone
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={triggerCancel}
-                        className="min-h-11 sm:h-7 sm:min-h-0 px-3 sm:px-2 text-xs text-rose-500"
-                      >
-                        Cancel
-                      </Button>
-                    </>
-                  )}
-                  <Button asChild size="sm" variant="ghost" className="min-h-11 sm:h-7 sm:min-h-0 px-3 sm:px-2 text-xs">
-                    <Link href="/dashboard/calibration">Full Wizard</Link>
-                  </Button>
-                </div>
-              </div>
-
-              {activeCal && !activeCal.is_completed && (
-                <div
-                  aria-live="polite"
-                  className="text-xs text-foreground font-medium bg-background/80 px-3 py-1.5 rounded-lg border border-border/60 flex flex-wrap items-center justify-between gap-2"
-                >
-                  <span>{activeCal.instruction}</span>
-                  <span className="font-mono tabular-nums text-[11px] text-muted-foreground shrink-0">
-                    Samples: {activeCal.stable_samples_count}/{activeCal.target_samples_count}
-                  </span>
-                </div>
-              )}
-
-              {/* Single-Zone Recalibration Quick Buttons */}
-              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-                <span className="text-muted-foreground mr-1">Single zone:</span>
-                {(["CENTER", "LEFT_MIRROR", "RIGHT_MIRROR", "DASHBOARD"] as const).map((z) => (
-                  <button
-                    key={z}
-                    type="button"
-                    onClick={() => triggerSingleZone(z)}
-                    className="min-h-11 sm:min-h-7 px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-md border border-border bg-card hover:bg-muted text-foreground font-mono transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {z.replace("_", " ")}
-                  </button>
-                ))}
-              </div>
-            </div>
-            );
-          })()}
+          {!isFullscreen && showInlineCalibration && (
+            <MonitorInlineCalibrationBar
+              runtimeMode={runtimeMode}
+              browserCalibrationPhase={browserCalibrationPhase}
+              pythonCalibration={pythonLocal.calibration}
+              onStartAllZones={handleInlineStartAllZones}
+              onSkipZone={handleInlineSkipZone}
+              onCancelCalibration={handleInlineCancelCalibration}
+              onRecalibrateSingleZone={handleInlineSingleZone}
+            />
+          )}
 
           {/* Camera Viewport */}
           <CameraView
@@ -1868,7 +1167,7 @@ export function UnifiedLiveMonitor({
             previewMode={runtimeMode === "python-local" ? "mjpeg" : "video"}
             mjpegUrl={runtimeMode === "python-local" ? pythonLocal.mjpegPreviewUrl : null}
             alertState={effectiveTelemetry?.state ?? "MONITORING_UNAVAILABLE"}
-            isStale={runtimeMode === "remote" ? isStale : false}
+            isStale={false}
             isMirrored={isMirrored}
             framingMode={framingMode}
             viewOrientation={viewOrientation}
@@ -1888,7 +1187,13 @@ export function UnifiedLiveMonitor({
                   }`}
                 >
                   <div className="flex items-center gap-1.5 flex-wrap pointer-events-auto">
-                    {renderOverlayStateBadge()}
+                    <MonitorOverlayStateBadge
+                      runtimeMode={runtimeMode}
+                      browserEngineStatus={browserEngineStatus}
+                      pythonConnectionStatus={pythonLocal.connectionStatus}
+                      effectiveTelemetry={effectiveTelemetry}
+                      effectiveProcessingStatus={effectiveProcessingStatus}
+                    />
 
                     {effectiveTelemetry && (
                       <Badge
@@ -1900,35 +1205,33 @@ export function UnifiedLiveMonitor({
                     )}
                   </div>
 
-                  {/* Right side: Optical Quality & Latency (Shown in Inspector mode only to keep Driver mode calm) */}
-                  {consoleMode === "diagnostics" && (
+                  {/* Right side: Optical Quality (Shown in Inspector mode only) */}
+                  {consoleMode === "diagnostics" && opticalQuality && (
                     <div className="flex items-center gap-1.5 pointer-events-auto flex-wrap justify-end">
-                      {opticalQuality && (
-                        <div className="flex items-center gap-1.5 bg-black/75 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/15 text-[10px] font-mono tabular-nums text-zinc-300 shadow-md">
-                          <span
-                            aria-hidden="true"
-                            className={`size-1.5 rounded-full ${
-                              opticalQuality.overallQuality === "EXCELLENT" || opticalQuality.overallQuality === "ACCEPTABLE"
-                                ? "bg-emerald-400"
-                                : "bg-amber-400"
-                            }`}
-                          />
-                          <span>LUM: {Math.round(opticalQuality.meanLuminance)}</span>
-                          <span className="text-zinc-500" aria-hidden="true">·</span>
-                          <span className={opticalQuality.blurCondition === "BLURRY" ? "text-rose-400" : "text-zinc-300"}>
-                            {opticalQuality.blurCondition} ({Math.round(opticalQuality.blurVarianceScore)})
-                          </span>
-                        </div>
-                      )}
-
-                      {roundtripLatencyMs > 0 && runtimeMode === "remote" && (
-                        <Badge
-                          variant="outline"
-                          className="bg-black/75 backdrop-blur-md border-white/20 text-white text-[10px] font-mono tabular-nums px-2 py-0.5"
+                      <div className="flex items-center gap-1.5 bg-black/75 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/15 text-[10px] font-mono tabular-nums text-zinc-300 shadow-md">
+                        <span
+                          aria-hidden="true"
+                          className={`size-1.5 rounded-full ${
+                            opticalQuality.overallQuality === "EXCELLENT" ||
+                            opticalQuality.overallQuality === "ACCEPTABLE"
+                              ? "bg-emerald-400"
+                              : "bg-amber-400"
+                          }`}
+                        />
+                        <span>LUM: {Math.round(opticalQuality.meanLuminance)}</span>
+                        <span className="text-zinc-500" aria-hidden="true">
+                          ·
+                        </span>
+                        <span
+                          className={
+                            opticalQuality.blurCondition === "BLURRY"
+                              ? "text-rose-400"
+                              : "text-zinc-300"
+                          }
                         >
-                          RTT {roundtripLatencyMs}&nbsp;ms
-                        </Badge>
-                      )}
+                          {opticalQuality.blurCondition} ({Math.round(opticalQuality.blurVarianceScore)})
+                        </span>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1977,10 +1280,18 @@ export function UnifiedLiveMonitor({
                       <Button
                         size="icon"
                         variant="secondary"
-                        onClick={() => setFramingMode((prev) => (prev === "cover" ? "fit" : "cover"))}
+                        onClick={handleToggleFraming}
                         className="size-11 rounded-xl bg-black/80 backdrop-blur-md border border-white/20 text-white"
-                        title={framingMode === "cover" ? "Switch to uncropped fit" : "Switch to viewport cover"}
-                        aria-label={framingMode === "cover" ? "Switch to uncropped fit view" : "Switch to viewport cover view"}
+                        title={
+                          framingMode === "cover"
+                            ? "Switch to uncropped fit"
+                            : "Switch to viewport cover"
+                        }
+                        aria-label={
+                          framingMode === "cover"
+                            ? "Switch to uncropped fit view"
+                            : "Switch to viewport cover view"
+                        }
                       >
                         <Flame className="size-4 text-primary" aria-hidden="true" />
                       </Button>
@@ -2002,7 +1313,7 @@ export function UnifiedLiveMonitor({
             )}
           </CameraView>
 
-          {/* Unified Controls Bar & Camera Status (Visible in standard non-fullscreen view) */}
+          {/* Unified Controls Bar & Camera Status */}
           {!isFullscreen && (
             <>
               <CameraControls
@@ -2034,9 +1345,7 @@ export function UnifiedLiveMonitor({
                 runtimeLabel={
                   runtimeMode === "browser"
                     ? "On-Device Privacy AI"
-                    : runtimeMode === "python-local"
-                      ? "Local Python OpenCV AI"
-                      : "Remote LiveKit AI"
+                    : "Local Python OpenCV AI"
                 }
               />
             </>
@@ -2054,7 +1363,7 @@ export function UnifiedLiveMonitor({
               <DriverCockpitHUD
                 telemetry={effectiveTelemetry}
                 cameraState={effectiveCameraState}
-                isStale={runtimeMode === "remote" ? isStale : false}
+                isStale={false}
                 isCalibrated={isCalibrated}
                 runtimeMode={runtimeMode}
                 sessionDurationSec={streamDurationSec}
@@ -2078,10 +1387,8 @@ export function UnifiedLiveMonitor({
                 runtimeMode={runtimeMode}
                 onSwitchRuntimeMode={handleSwitchRuntimeMode}
                 isSwitchingEngine={isSwitchingEngine}
-                backendType={backendType}
-                onSwitchBackend={handleSwitchBackend}
-                latencyDiagnostics={effectiveLatencyDiagnostics}
-                isStale={runtimeMode === "remote" ? isStale : false}
+                latencyDiagnostics={null}
+                isStale={false}
                 isAudioUnlocked={isAudioUnlocked}
                 isMuted={audioMuted}
                 volume={audioVolume}

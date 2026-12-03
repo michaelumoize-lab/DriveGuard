@@ -31,10 +31,6 @@ from backend.app.schemas.telemetry import (
     FrameTelemetryDTO,
     TimingBreakdownDTO,
 )
-from backend.app.services.livekit_worker import (
-    LiveKitAIWorkerSession,
-    _timed_process_frame,
-)
 
 
 class TestPerformanceInstrumentation(unittest.IsolatedAsyncioTestCase):
@@ -65,29 +61,6 @@ class TestPerformanceInstrumentation(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(timing.process_frame_ms, 15.2)
         self.assertEqual(timing.publish_ms, 0.5)
         self.assertIsNone(timing.frame_age_ms)
-
-    def test_timed_process_frame_separates_executor_wait_and_inference(self):
-        """Verify _timed_process_frame separately records executor wait and process_frame durations."""
-        mock_engine = MagicMock(spec=SessionAIEngine)
-        sample_dto = MagicMock(spec=FrameTelemetryDTO)
-
-        def delayed_process(*args, **kwargs):
-            time.sleep(0.02)  # 20ms mock inference
-            return sample_dto
-
-        mock_engine.process_frame.side_effect = delayed_process
-        dummy_img = np.zeros((480, 640, 3), dtype=np.uint8)
-
-        t_submit = time.perf_counter()
-        time.sleep(0.01)  # 10ms artificial scheduler wait
-
-        dto, exec_wait_ms, proc_ms = _timed_process_frame(mock_engine, dummy_img, t_submit * 1000.0, t_submit)
-
-        self.assertIs(dto, sample_dto)
-        self.assertGreaterEqual(exec_wait_ms, 8.0)  # at least ~10ms wait
-        self.assertGreaterEqual(proc_ms, 18.0)  # at least ~20ms inference
-        # Verify executor wait and inference duration remain distinct
-        self.assertNotEqual(exec_wait_ms, proc_ms)
 
     def test_cnn_observability_geometric_only_mode(self):
         """In ExperimentMode.A_GEOMETRIC_ONLY, verifier is not invoked and execution mode is UNAVAILABLE."""

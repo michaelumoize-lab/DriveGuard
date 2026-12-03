@@ -7,7 +7,7 @@ Implements:
    expiration timestamp, and non-empty subject ('sub' = verified user identity).
 3. FastAPI dependency injection (`get_current_user`) for strict REST route protection.
 4. Ownership validation (`verify_resource_ownership`) preventing cross-user access to
-   driver profiles, monitoring sessions, LiveKit rooms, and workers.
+   driver profiles and monitoring sessions.
 5. WebSocket token authentication and connection authorization.
 """
 

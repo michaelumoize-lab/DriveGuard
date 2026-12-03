@@ -5,9 +5,7 @@
  * 1. Neon PostgreSQL Database Connectivity via Prisma (@prisma/adapter-neon)
  * 2. DriverProfile Upsert & Retrieval (Personalized AI Baseline)
  * 3. DrivingSession Lifecycle (Start -> Telemetry Log -> Complete)
- * 4. DrowsinessAlert Persistence & Cascade Decision Audit
- * 5. LiveKit Cloud Configuration & Token Verification
- * 6. FastAPI Backend Health & REST Contract Compliance
+ * 4. DrowsinessAlert Persistence & Decision Audit
  *
  * DG-16: Uses an ephemeral, disposable test user ID and cleans up all generated
  * records in a finally block to ensure real user profiles are never overwritten.
@@ -39,7 +37,7 @@ async function main() {
   // -------------------------------------------------------------------------
   // DG-16: Ephemeral Disposable Test User Creation
   // -------------------------------------------------------------------------
-  console.log("\n[1/4] Testing Neon PostgreSQL Database Connectivity (Ephemeral User)...");
+  console.log("\n[1/3] Testing Neon PostgreSQL Database Connectivity (Ephemeral User)...");
   const randSuffix = crypto.randomBytes(4).toString("hex");
   const ephemeralUserId = `test_driver_${Date.now()}_${randSuffix}`;
   const ephemeralEmail = `${ephemeralUserId}@driveguard.local`;
@@ -61,7 +59,7 @@ async function main() {
     // -------------------------------------------------------------------------
     // TEST 2: Personalized Driver Profile (PDBP) Baseline Persistence
     // -------------------------------------------------------------------------
-    console.log("\n[2/4] Testing Driver Profile (PDBP) Persistence in PostgreSQL...");
+    console.log("\n[2/3] Testing Driver Profile (PDBP) Persistence in PostgreSQL...");
     const dummyZoneBaselines = {
       CENTER: { ear_median: 0.285, ear_mad_scaled: 0.016, sample_count: 35 },
       LEFT_MIRROR: { ear_median: 0.262, ear_mad_scaled: 0.018, sample_count: 20 },
@@ -126,7 +124,7 @@ async function main() {
     // -------------------------------------------------------------------------
     // TEST 3: Driving Session & Drowsiness Alert Log Lifecycle
     // -------------------------------------------------------------------------
-    console.log("\n[3/4] Testing Driving Session & Alert Logging Lifecycle...");
+    console.log("\n[3/3] Testing Driving Session & Alert Logging Lifecycle...");
     const testSessionCode = `E2E-TEST-${Date.now().toString(36).toUpperCase()}-${randSuffix.toUpperCase()}`;
 
     const session = await prisma.drivingSession.create({
@@ -175,28 +173,6 @@ async function main() {
     assert(
       endedSession.durationSeconds === 120 && endedSession.criticalAlertsCount === 1,
       "Driving Session Completed & Telemetry Aggregates Persisted"
-    );
-
-    // -------------------------------------------------------------------------
-    // TEST 4: LiveKit Credentials & Environment Integrity
-    // -------------------------------------------------------------------------
-    console.log("\n[4/4] Validating LiveKit WebRTC Configuration...");
-    const lkUrl = process.env.LIVEKIT_URL || process.env.NEXT_PUBLIC_LIVEKIT_URL;
-    const lkKey = process.env.LIVEKIT_API_KEY;
-    const lkSecret = process.env.LIVEKIT_API_SECRET;
-
-    assert(
-      !!lkUrl && lkUrl.startsWith("wss://"),
-      "LiveKit Cloud SFU URL Configured",
-      lkUrl
-    );
-    assert(
-      !!lkKey && lkKey.startsWith("API"),
-      "LiveKit Cloud API Key Present & Valid"
-    );
-    assert(
-      !!lkSecret && lkSecret.length >= 20,
-      "LiveKit Cloud API Secret Present & Valid"
     );
 
   } finally {

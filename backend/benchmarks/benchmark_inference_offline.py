@@ -37,7 +37,16 @@ import psutil
 from backend.app.ai.cascade_classifier import ExperimentMode
 from backend.app.ai.geometry import EyeCropQuality
 from backend.app.ai.pipeline import SessionAIEngine
-from backend.app.services.livekit_worker import normalize_frame_width
+
+
+def normalize_frame_width(frame: np.ndarray, max_width: int = 640) -> np.ndarray:
+    """Downscale wide frames while preserving aspect ratio for consistent benchmark latency."""
+    h, w = frame.shape[:2]
+    if w <= max_width or max_width <= 0:
+        return frame
+    scale = float(max_width) / float(w)
+    new_h = max(1, int(round(h * scale)))
+    return cv2.resize(frame, (max_width, new_h), interpolation=cv2.INTER_AREA)
 
 
 def generate_benchmark_frame(idx: int, width: int = 640, height: int = 480) -> np.ndarray:

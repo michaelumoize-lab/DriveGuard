@@ -313,7 +313,7 @@ export default async function DashboardPage() {
                 <div className="space-y-0.5">
                   <div className="font-semibold text-xs text-foreground">Real-Time Monitoring Workspace</div>
                   <div className="text-xs text-muted-foreground">
-                    LiveKit WebRTC video + 15 Hz telemetry + synthesized audio alerts
+                    On-device Browser WASM or Local Python AI + real-time telemetry + audio alerts
                   </div>
                 </div>
                 <Button asChild size="sm" className="shrink-0 h-8 text-xs">

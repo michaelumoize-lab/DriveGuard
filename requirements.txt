@@ -1,5 +1,5 @@
-# DriveGuard AI Engine & WebRTC Runtime (Python 3.11)
-# Supports local desktop execution, FastAPI REST/WebSocket serving, and LiveKit WebRTC streaming.
+# DriveGuard AI Engine Runtime (Python 3.11)
+# Supports local desktop execution and FastAPI REST/WebSocket serving.
 
 numpy>=1.26.0
 scipy>=1.12.0
@@ -16,8 +16,6 @@ websockets>=12.0
 pytest>=8.0.0
 pytest-asyncio>=0.23.0
 pyjwt>=2.8.0
-livekit>=1.0.0
-livekit-api>=1.0.0
 
-# Optional local desktop speaker alerts (NOT required for FastAPI/LiveKit server or browser Web Audio):
+# Optional local desktop speaker alerts (NOT required for FastAPI server or browser Web Audio):
 #   pip install -r requirements-desktop-audio.txt

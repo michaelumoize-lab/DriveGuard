@@ -211,53 +211,6 @@ def run_latency_sample_run(
     return run_metrics, arr
 
 
-def investigate_livekit_frame_metadata() -> Dict[str, any]:
-    """
-    Document empirical investigation of LiveKit Video Frame Metadata:
-    1. Python Protobuf bindings inspection.
-    2. JavaScript SDK client capability review.
-    3. Clock domain and synchronization constraints.
-    """
-    print("\n--- LiveKit Video Frame Metadata Investigation Protocol ---")
-
-    proto_findings = {}
-    try:
-        from livekit.rtc._proto import video_frame_pb2
-        meta_desc = video_frame_pb2.FrameMetadata.DESCRIPTOR
-        proto_fields = [f.name for f in meta_desc.fields]
-        proto_findings["protobuf_available"] = True
-        proto_findings["metadata_fields"] = proto_fields
-        proto_findings["user_timestamp_supported"] = "user_timestamp" in proto_fields
-        proto_findings["frame_id_supported"] = "frame_id" in proto_fields
-        print(f"  LiveKit RTC Protobuf FrameMetadata attributes: {proto_fields}")
-    except Exception as exc:
-        proto_findings["protobuf_available"] = False
-        proto_findings["error"] = str(exc)
-        print(f"  LiveKit RTC Protobuf error: {exc}")
-
-    # Browser client capability review (from package.json livekit-client 2.23.0)
-    client_findings = {
-        "livekit_client_version": "2.23.0",
-        "supports_track_user_timestamp": True,
-        "supports_frame_id": True,
-        "clock_domain_note": (
-            "user_timestamp represents application wall-clock time in microseconds. "
-            "It must NOT be confused with VideoFrameEvent.timestamp_us which is WebRTC media clock."
-        ),
-        "clock_sync_requirement": (
-            "Capture-to-ingest delay (T_server_ingest - T_user_timestamp) is mathematically meaningful "
-            "ONLY if browser and server clocks are synchronized (NTP error bound <= +-10ms). "
-            "Without hardware PTP/NTP sync, clock drift between browser and Render container introduces "
-            "unbounded offset error. Hence, capture-to-ingest latency is reported with explicit uncertainty bars."
-        ),
-    }
-
-    return {
-        "protobuf_analysis": proto_findings,
-        "client_analysis": client_findings,
-    }
-
-
 def main():
     parser = argparse.ArgumentParser(description="DriveGuard Phase 7 Stage 3 Latency Benchmark")
     parser.add_argument("--samples", type=int, default=1000, help="Samples per run (default: 1000 for verification, 10000 for full)")
@@ -270,10 +223,7 @@ def main():
     print(f"  Protocol: {args.runs} independent runs x {args.samples} samples = {args.runs * args.samples} total")
     print("=" * 70)
 
-    # 1. Investigate LiveKit Frame Metadata
-    meta_investigation = investigate_livekit_frame_metadata()
-
-    # 2. Execute independent runs
+    # 1. Execute independent runs
     runs_data = []
     all_latencies = []
 
@@ -319,7 +269,6 @@ def main():
     final_payload = {
         "benchmark": "latency_distribution_benchmark",
         "timestamp": time.time(),
-        "metadata_investigation": meta_investigation,
         "runs": runs_data,
         "pooled_summary": pooled_summary,
     }

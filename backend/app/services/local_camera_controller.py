@@ -418,23 +418,11 @@ class LocalCameraController:
 
         self._latest_operational_state = snap.operational_state
 
-        # Build calibration payload if active or just completed/rejected
+        # Build calibration payload if just completed/rejected OR still actively progressing.
+        # Check completion/rejection FIRST because `process_frame()` captures pre-step
+        # `calibration_progress` before `ingest_frame()` finalizes the profile on the last frame.
         cal_payload: Optional[Dict[str, Any]] = None
-        if result.calibration_progress is not None:
-            idx, total, pct, zone_name, aligned, feedback = result.calibration_progress
-            cal_payload = {
-                "current_zone": zone_name,
-                "phase_index": idx,
-                "total_phases": total,
-                "zone_progress_pct": round(float(pct), 1),
-                "total_progress_pct": round(((idx - 1) + (float(pct) / 100.0)) / max(1, total) * 100.0, 1),
-                "instruction": feedback,
-                "is_completed": False,
-                "rejection_reason": None,
-                "is_head_in_target_zone": bool(aligned),
-                "stability_feedback": feedback,
-            }
-        elif result.completed_calibration_profile is not None or result.calibration_rejection_reason is not None:
+        if result.completed_calibration_profile is not None or result.calibration_rejection_reason is not None:
             dto_dict = (
                 profile_to_dto(result.completed_calibration_profile).model_dump()
                 if result.completed_calibration_profile is not None
@@ -446,10 +434,46 @@ class LocalCameraController:
                 "total_phases": 4,
                 "zone_progress_pct": 100.0 if dto_dict else 0.0,
                 "total_progress_pct": 100.0 if dto_dict else 0.0,
+                "stable_samples_count": len(dto_dict.get("zone_baselines", {})) if dto_dict else 0,
+                "target_samples_count": 45,
                 "instruction": result.calibration_status_message or "Calibration completed",
                 "is_completed": True,
                 "rejection_reason": result.calibration_rejection_reason,
+                "is_head_in_target_zone": bool(dto_dict),
+                "stability_feedback": "Profile Ready" if dto_dict else "Rejected",
                 "profile": dto_dict,
+            }
+        elif result.calibration_progress is not None:
+            idx, total, ratio, instruction_text, aligned, feedback = result.calibration_progress
+            cal_sess = self._service.calibration_session if self._service is not None else None
+            zone_key = "CENTER"
+            stable_samples = 0
+            target_samples = 45
+            if cal_sess is not None and cal_sess.steps:
+                step = cal_sess.current_step
+                zone_key = "BLINK_CADENCE" if step.step_type == "BLINK_CADENCE" else step.zone.value
+                stable_samples = len(cal_sess._ear_samples_by_zone.get(step.zone.value, []))
+                target_samples = (
+                    min(40, cal_sess.target_samples_per_zone)
+                    if step.zone.value in ("LEFT_MIRROR", "RIGHT_MIRROR", "DASHBOARD")
+                    else cal_sess.target_samples_per_zone
+                )
+            ratio_clamped = max(0.0, min(1.0, float(ratio)))
+            zone_pct = round(ratio_clamped * 100.0, 1)
+            total_pct = round(((max(1, idx) - 1) + ratio_clamped) / max(1, total) * 100.0, 1)
+            cal_payload = {
+                "current_zone": zone_key,
+                "phase_index": max(1, idx),
+                "total_phases": max(1, total),
+                "zone_progress_pct": zone_pct,
+                "total_progress_pct": total_pct,
+                "stable_samples_count": stable_samples,
+                "target_samples_count": target_samples,
+                "instruction": instruction_text,
+                "is_completed": False,
+                "rejection_reason": None,
+                "is_head_in_target_zone": bool(aligned),
+                "stability_feedback": feedback,
             }
 
         if cal_payload is not None:

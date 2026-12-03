@@ -76,7 +76,7 @@ export function CameraView({
             : "w-full aspect-[4/3] sm:aspect-video max-h-[50dvh] lg:max-h-none lg:min-h-[360px]"
       }`}
     >
-      {/* Native HTML5 Video Element (Browser / LiveKit WebRTC) OR Loopback MJPEG Feed (Python Local) */}
+      {/* Native HTML5 Video Element (Browser AI) OR Loopback MJPEG Feed (Python Local) */}
       {previewMode === "mjpeg" ? (
         mjpegUrl && isActive ? (
           // eslint-disable-next-line @next/next/no-img-element

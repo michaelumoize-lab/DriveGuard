@@ -159,11 +159,8 @@ def test_mandatory_test_b_standalone_python_local_monitoring_e2e(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Simulate standalone offline deployment: LiveKit unconfigured, local API enabled
+    # Simulate standalone offline deployment: local API enabled
     monkeypatch.setattr(settings, "LOCAL_CAMERA_API_ENABLED", True)
-    monkeypatch.setattr(settings, "LIVEKIT_URL", "")
-    monkeypatch.setattr(settings, "LIVEKIT_API_KEY", "")
-    monkeypatch.setattr(settings, "LIVEKIT_API_SECRET", "")
 
     db = LocalDB(db_path=tmp_path / "driveguard_local.db")
     store = ProfileStore(storage_dir=tmp_path / "profiles")
@@ -316,3 +313,130 @@ def test_mandatory_test_b_standalone_python_local_monitoring_e2e(
         controller.stop()
         db.close()
         app.dependency_overrides.pop(get_local_camera_controller, None)
+
+
+def test_local_camera_controller_calibration_payload_scale_zone_and_completion(tmp_path: Path) -> None:
+    """
+    Regression: LocalCameraController must emit 0..100 zone_progress_pct (not 0..1),
+    canonical PoseZone keys (not instruction sentences), and prioritize completion/rejection
+    on the final calibration frame instead of swallowing it behind calibration_progress.
+    """
+    from unittest.mock import MagicMock
+    from backend.app.ai.pdbp_calibration import DriverBehaviourProfile, ZoneBaseline
+
+    db = LocalDB(db_path=tmp_path / "cal_payload.db")
+    store = ProfileStore(storage_dir=tmp_path / "profiles")
+    controller = LocalCameraController(db=db, store=store)
+
+    dummy_frame = np.zeros((240, 320, 3), dtype=np.uint8)
+    session = {"session_id": "sess_cal_1", "session_code": "CAL-001"}
+
+    # Mock minimal service with an active LEFT_MIRROR calibration step
+    mock_step = MagicMock()
+    mock_step.step_type = "SPATIAL_ZONE"
+    mock_step.zone.value = "LEFT_MIRROR"
+    mock_cal_sess = MagicMock()
+    mock_cal_sess.steps = [mock_step]
+    mock_cal_sess.current_step = mock_step
+    mock_cal_sess._ear_samples_by_zone = {"LEFT_MIRROR": [0.28] * 20}
+    mock_cal_sess.target_samples_per_zone = 45
+    mock_svc = MagicMock()
+    mock_svc.calibration_session = mock_cal_sess
+    controller._service = mock_svc
+
+    def _make_result(cal_prog, completed_profile=None, rej=None):
+        res = MagicMock()
+        res.calibration_progress = cal_prog
+        res.completed_calibration_profile = completed_profile
+        res.calibration_rejection_reason = rej
+        res.calibration_status_message = "CALIBRATION COMPLETE" if completed_profile else None
+        res.alert_transition = None
+        res.assessment.decision.is_mirror_check_context = False
+        res.assessment.decision.reasons = []
+        snap = res.telemetry
+        snap.timestamp_ms = 1000.0
+        snap.face_detected = True
+        snap.operational_state = "CALIBRATING"
+        snap.alert_state = "NORMAL"
+        snap.drowsiness_state = "INSUFFICIENT_DATA"
+        snap.drowsiness_severity = 0
+        snap.calibrated_profile_id = None
+        snap.pose_zone = "LEFT_MIRROR"
+        snap.primary_reason = "CALIBRATING"
+        snap.ear_left = 0.28
+        snap.ear_right = 0.28
+        snap.ear_weighted = 0.28
+        snap.ear_compensated = 0.28
+        snap.ear_closure_threshold = 0.20
+        snap.is_eye_closed = False
+        snap.perclos_pct = 0.0
+        snap.perclos_is_reliable = False
+        snap.perclos_coverage_pct = 0.0
+        snap.total_blinks = 0
+        snap.pitch_deg = 2.0
+        snap.yaw_deg = 20.0
+        snap.roll_deg = 0.0
+        snap.rel_pitch_deg = 0.0
+        snap.rel_yaw_deg = 20.0
+        snap.rel_roll_deg = 0.0
+        snap.mar = 0.05
+        snap.is_yawning = False
+        snap.total_yawns = 0
+        snap.luminance = 120.0
+        snap.blur_variance = 200.0
+        snap.optical_status = "EXCELLENT"
+        snap.inference_latency_ms = 12.0
+        return res
+
+    # 1. Mid-step progress tuple: ratio=0.50, instruction="STEP 2/4 [LEFT MIRROR]: ..."
+    prog_res = _make_result(
+        cal_prog=(2, 4, 0.50, "STEP 2/4 [LEFT MIRROR]: Glance toward left mirror.", True, "Holding Steady"),
+    )
+    controller._handle_frame_result_locked(prog_res, dummy_frame, session)
+    cal_mid = controller._latest_calibration_payload
+    assert cal_mid is not None
+    assert cal_mid["current_zone"] == "LEFT_MIRROR"
+    assert cal_mid["zone_progress_pct"] == 50.0
+    assert cal_mid["total_progress_pct"] == 37.5
+    assert cal_mid["stable_samples_count"] == 20
+    assert cal_mid["target_samples_count"] == 40
+    assert cal_mid["is_completed"] is False
+
+    # 2. Completion frame where BOTH calibration_progress AND completed_calibration_profile are set
+    done_profile = DriverBehaviourProfile(
+        driver_id="driver_default",
+        calibration_mode="FOUR_ZONE",
+        center_ear_median=0.29,
+        center_ear_mad_scaled=0.016,
+        blink_duration_median_ms=220.0,
+        blink_duration_mad_ms=35.0,
+        blink_rcr_median=1.0,
+        blink_rcr_mad=0.15,
+        blink_freq_median_per_min=15.0,
+        blink_freq_mad_per_min=4.0,
+        neutral_pitch_deg=12.0,
+        neutral_yaw_deg=0.5,
+        calibration_reliability=0.92,
+        zone_baselines={
+            "CENTER": ZoneBaseline(
+                zone="CENTER",
+                ear_median=0.29,
+                ear_mad_scaled=0.016,
+                pitch_median_deg=12.0,
+                yaw_median_deg=0.5,
+                sample_count=40,
+            )
+        },
+    )
+    done_res = _make_result(
+        cal_prog=(4, 4, 0.98, "STEP 4/4 [DASHBOARD]: Glance down.", True, "Holding Steady"),
+        completed_profile=done_profile,
+    )
+    controller._handle_frame_result_locked(done_res, dummy_frame, session)
+    cal_done = controller._latest_calibration_payload
+    assert cal_done is not None
+    assert cal_done["is_completed"] is True
+    assert cal_done["zone_progress_pct"] == 100.0
+    assert cal_done["profile"] is not None
+    assert cal_done["profile"]["driver_id"] == "driver_default"
+    db.close()

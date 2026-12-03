@@ -83,11 +83,11 @@ PRODUCTION_FILES = [
     REPO_ROOT / "backend" / "app" / "ai" / "pdbp_calibration.py",
     REPO_ROOT / "backend" / "app" / "ai" / "profile_adapter.py",
     REPO_ROOT / "backend" / "app" / "services" / "local_monitoring_service.py",
+    REPO_ROOT / "backend" / "app" / "services" / "local_camera_controller.py",
     REPO_ROOT / "backend" / "app" / "services" / "session_manager.py",
-    REPO_ROOT / "backend" / "app" / "services" / "livekit_worker.py",
     REPO_ROOT / "backend" / "app" / "api" / "ws_telemetry.py",
     REPO_ROOT / "backend" / "app" / "api" / "routes" / "sessions.py",
-    REPO_ROOT / "backend" / "app" / "api" / "routes" / "livekit_token.py",
+    REPO_ROOT / "backend" / "app" / "api" / "routes" / "local_monitor.py",
     REPO_ROOT / "backend" / "app" / "api" / "routes" / "calibration.py",
     REPO_ROOT / "backend" / "app" / "api" / "routes" / "profiles.py",
 ]

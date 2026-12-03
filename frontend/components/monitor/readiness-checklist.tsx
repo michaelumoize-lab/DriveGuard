@@ -21,13 +21,13 @@ export interface ReadinessChecklistProps {
   faceDetected: boolean;
   isCalibrated: boolean;
   centerEarBaseline?: number;
-  livekitStatus: "disconnected" | "connecting" | "connected" | "reconnecting" | "error";
+  connectionStatus: "disconnected" | "connecting" | "connected" | "reconnecting" | "error";
   backendProcessingStatus?: BackendProcessingStatus;
   isStale: boolean;
   rttMs?: number;
   audioStatus: string;
   audioMuted: boolean;
-  runtimeMode?: "browser" | "python-local" | "remote";
+  runtimeMode?: "browser" | "python-local";
   layout?: "grid" | "list";
   onUnlockAudio?: () => void;
   onCalibrateClick?: () => void;
@@ -39,7 +39,7 @@ export const ReadinessChecklist = React.memo(function ReadinessChecklist({
   faceDetected,
   isCalibrated,
   centerEarBaseline,
-  livekitStatus,
+  connectionStatus,
   backendProcessingStatus,
   isStale,
   rttMs,
@@ -63,11 +63,11 @@ export const ReadinessChecklist = React.memo(function ReadinessChecklist({
           ? "Awaiting frames…"
           : isStale
             ? "Stream stalled"
-            : livekitStatus === "connecting" || livekitStatus === "reconnecting"
+            : connectionStatus === "connecting" || connectionStatus === "reconnecting"
               ? "Connecting…"
-              : livekitStatus === "error"
+              : connectionStatus === "error"
                 ? "Connection error"
-                : livekitStatus === "connected"
+                : connectionStatus === "connected"
                   ? "Connected"
                   : "Standby";
 
@@ -78,7 +78,7 @@ export const ReadinessChecklist = React.memo(function ReadinessChecklist({
         : "idle"
       : backendProcessingStatus === "processing" && !isStale
         ? "ready"
-        : isStale || livekitStatus === "error"
+        : isStale || connectionStatus === "error"
           ? "warning"
           : "idle";
 
@@ -122,7 +122,7 @@ export const ReadinessChecklist = React.memo(function ReadinessChecklist({
     },
     {
       id: "worker",
-      label: runtimeMode === "browser" ? "On-device AI" : "Remote AI worker",
+      label: runtimeMode === "browser" ? "On-device AI" : "Local Python AI",
       value: engineValue,
       state: engineState,
       icon: Radio,

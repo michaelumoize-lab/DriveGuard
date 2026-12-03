@@ -26,9 +26,3 @@ services:
         value: driveguard-frontend
       - key: AUTH_TOKEN_AUDIENCE
         value: driveguard-backend
-      - key: LIVEKIT_URL
-        sync: false
-      - key: LIVEKIT_API_KEY
-        sync: false
-      - key: LIVEKIT_API_SECRET
-        sync: false
