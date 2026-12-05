@@ -109,10 +109,10 @@ if (-not $PhoneUrl) {
 }
 
 Write-Host ""
-Write-Host "Connecting to phone stream: $PhoneUrl" -ForegroundColor Yellow
-Write-Host "Tip: Press 'm' in preview window to toggle mirror on/off" -ForegroundColor DarkGray
-Write-Host "     Press 'q' or ESC to exit" -ForegroundColor DarkGray
+Write-Host "Connecting to phone stream: $PhoneUrl (Mount Mode: ANGLED CAM +/-32 deg)" -ForegroundColor Yellow
+Write-Host "Tip: Press 'c' to calibrate, 'v' to switch Angled Cam/Webcam, 'd' for Diagnostics" -ForegroundColor DarkGray
+Write-Host "     Press 'm' to mirror, 'q', ESC, or close window to exit" -ForegroundColor DarkGray
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host ""
 
-& ".\.venv311\Scripts\python.exe" scripts/run_camera_test.py --url $PhoneUrl @ExtraArgs
+& ".\.venv311\Scripts\python.exe" scripts/run_camera_test.py --url $PhoneUrl --mount angled @ExtraArgs

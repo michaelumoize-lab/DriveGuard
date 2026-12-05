@@ -51,10 +51,15 @@ def check_sounddevice_availability() -> Tuple[bool, Optional[str]]:
     if spec is None:
         return False, DESKTOP_AUDIO_INSTALL_HINT
     try:
-        import sounddevice  # noqa: F401
-        return True, None
+        import sounddevice
     except Exception as exc:
         return False, f"Optional desktop audio backend 'sounddevice' unavailable: {exc}"
+    # Fix 6: the package being importable does not mean a speaker exists.
+    try:
+        sounddevice.query_devices(kind="output")
+    except Exception as exc:
+        return False, f"No audio output device found ({exc}). Connect speakers/headphones."
+    return True, None
 
 
 class NullAudioBackend:
@@ -227,15 +232,28 @@ class AudioWarningEngine:
     and warning tones.
     """
 
+    # Fix 6: consecutive real playback failures (not user/priority interrupts) after
+    # which audio is reported unavailable (e.g. speaker unplugged mid-session).
+    MAX_CONSECUTIVE_PLAYBACK_FAILURES = 2
+
     def __init__(
         self,
         backend: Optional[AudioBackend] = None,
         assets_dir: Optional[Path] = None,
         enabled_by_default: bool = True,
+        critical_bypasses_mute: bool = True,
+        siren_gap_sec: float = 0.15,
     ) -> None:
         self.assets_dir = assets_dir or ASSETS_DIR
-        self.audio_available: bool = True
+        self._audio_available_at_start: bool = True
         self.audio_unavailable_reason: Optional[str] = None
+        self._consecutive_playback_failures: int = 0
+        # Fix 5: the user mute silences ATTENTION / WARNING / recovery prompts only.
+        # CRITICAL (eyes closed / microsleep) is a safety floor and always sounds.
+        self.critical_bypasses_mute: bool = bool(critical_bypasses_mute)
+        # Fix 7: continuous CRITICAL siren (critical tone looped until stopped).
+        self.siren_gap_sec: float = max(0.0, float(siren_gap_sec))
+        self._siren_active: bool = False
 
         if backend is not None:
             self.backend: AudioBackend = backend
@@ -245,9 +263,11 @@ class AudioWarningEngine:
                 self.backend = SoundDeviceAudioBackend()
             else:
                 self.backend = NullAudioBackend()
-                self.audio_available = False
+                self._audio_available_at_start = False
                 self.audio_unavailable_reason = reason
-                logger.warning("Desktop audio disabled (headless fallback active): %s", reason)
+                logger.error(
+                    "NO AUDIO OUTPUT - drowsiness alarms will be SILENT. %s", reason
+                )
 
         self._enabled = enabled_by_default
 
@@ -273,6 +293,30 @@ class AudioWarningEngine:
         with self._lock:
             return self._enabled
 
+    @property
+    def audio_available(self) -> bool:
+        """
+        True only if sound can actually be produced: a real backend was found at startup
+        AND recent playback has not been failing (device unplugged / driver error).
+        """
+        with self._lock:
+            return (
+                self._audio_available_at_start
+                and self._consecutive_playback_failures < self.MAX_CONSECUTIVE_PLAYBACK_FAILURES
+            )
+
+    @audio_available.setter
+    def audio_available(self, value: bool) -> None:
+        with self._lock:
+            self._audio_available_at_start = bool(value)
+            if value:
+                self._consecutive_playback_failures = 0
+
+    @property
+    def is_siren_active(self) -> bool:
+        with self._lock:
+            return self._siren_active
+
     def get_audio_status(self) -> Dict[str, Any]:
         """Return explicit diagnostic status of desktop audio playback availability."""
         return {
@@ -280,7 +324,38 @@ class AudioWarningEngine:
             "available": self.audio_available,
             "backend": type(self.backend).__name__,
             "unavailable_reason": self.audio_unavailable_reason,
+            "critical_bypasses_mute": self.critical_bypasses_mute,
+            "siren_active": self.is_siren_active,
         }
+
+    def _is_priority_audible_locked(self, priority: int) -> bool:
+        """Whether an item of this priority may play under the current mute setting."""
+        return self._enabled or (priority >= 3 and self.critical_bypasses_mute)
+
+    def start_critical_siren(self) -> bool:
+        """
+        Fix 7: start the continuous CRITICAL siren (critical tone looped, short gaps).
+        Queued voice announcements still play between tone repeats. Idempotent.
+        Returns True if the siren is (now) active.
+        """
+        with self._lock:
+            if not self._is_priority_audible_locked(3):
+                return False
+            if not self._siren_active:
+                logger.info("CRITICAL siren STARTED.")
+            self._siren_active = True
+            return True
+
+    def stop_critical_siren(self) -> None:
+        """Stop the continuous CRITICAL siren immediately (interrupts a playing repeat)."""
+        with self._lock:
+            if not self._siren_active:
+                return
+            self._siren_active = False
+            if self._current_item is not None and self._current_item.item_id.startswith("SIREN_"):
+                self._interrupt_active_playback.set()
+                self.backend.stop()
+        logger.info("CRITICAL siren STOPPED.")
 
     @property
     def is_playing(self) -> bool:
@@ -301,10 +376,21 @@ class AudioWarningEngine:
         with self._lock:
             self._enabled = bool(enabled)
             if not self._enabled:
-                self._stop_active_playback_locked()
-                self._clear_queue_locked()
+                if self.critical_bypasses_mute:
+                    # Fix 5: muting silences non-critical audio only.
+                    if self._current_item is not None and self._current_item.priority < 3:
+                        self._stop_active_playback_locked()
+                    self._purge_lower_priority_locked(min_priority=3)
+                else:
+                    self._siren_active = False
+                    self._stop_active_playback_locked()
+                    self._clear_queue_locked()
 
-        logger.info("AudioWarningEngine set_enabled: %s", "ENABLED" if enabled else "DISABLED")
+        logger.info(
+            "AudioWarningEngine set_enabled: %s%s",
+            "ENABLED" if enabled else "DISABLED",
+            "" if enabled or not self.critical_bypasses_mute else " (CRITICAL alarm still audible)",
+        )
 
     def enqueue_alert(
         self,
@@ -320,10 +406,10 @@ class AudioWarningEngine:
         Returns True if item was queued or preemption initiated; False if disabled or rejected.
         """
         with self._lock:
-            if not self._enabled:
+            priority = state.severity
+            if not self._is_priority_audible_locked(priority):
                 return False
 
-            priority = state.severity
             # Priority sort_key: CRITICAL (sev 3) -> 0; WARNING (sev 2) -> 1; ATTENTION (sev 1) -> 2; NORMAL/RECOVERY -> 3
             sort_key = max(0, 3 - priority)
 
@@ -394,6 +480,28 @@ class AudioWarningEngine:
             self._queue.put(item)
             return True
 
+    def silence_above(self, severity: int) -> None:
+        """
+        Stop the announcement that is playing right now, and drop queued ones, if they are more
+        severe than `severity`. Called when the alert drops (e.g. CRITICAL -> NORMAL): the 6.6 s
+        CRITICAL voice clip must not keep talking after the driver is back to normal.
+        """
+        with self._lock:
+            if self._current_item is not None and self._current_item.priority > severity:
+                self._interrupt_active_playback.set()
+                self.backend.stop()
+            retained: List[AudioQueueItem] = []
+            while not self._queue.empty():
+                try:
+                    it = self._queue.get_nowait()
+                    if it.priority <= severity or it.item_id == "__SHUTDOWN__":
+                        retained.append(it)
+                    self._queue.task_done()
+                except (queue.Empty, ValueError):
+                    break
+            for it in retained:
+                self._queue.put(it)
+
     def cancel_obsolete(self, target_state: AlertState) -> None:
         """Purge queued messages that are no longer relevant to target_state."""
         with self._lock:
@@ -406,6 +514,7 @@ class AudioWarningEngine:
         """Cleanly shut down the audio engine and terminate the worker thread."""
         with self._lock:
             self._running = False
+            self._siren_active = False
             self._interrupt_active_playback.set()
             self.backend.stop()
             self._clear_queue_locked()
@@ -433,35 +542,45 @@ class AudioWarningEngine:
     def _playback_worker(self) -> None:
         """Background thread executing sequential, priority-ordered audio playback."""
         while self._running:
+            with self._lock:
+                siren_on = self._siren_active
             try:
-                item: AudioQueueItem = self._queue.get(timeout=0.1)
+                item: AudioQueueItem = self._queue.get(timeout=0.02 if siren_on else 0.1)
             except queue.Empty:
+                if siren_on and self._running:
+                    self._play_siren_repeat()
                 continue
 
             if not self._running or item.item_id == "__SHUTDOWN__":
                 break
 
             with self._lock:
-                if not self._enabled:
+                if not self._is_priority_audible_locked(item.priority):
                     self._queue.task_done()
                     continue
                 self._current_item = item
                 self._interrupt_active_playback.clear()
 
             def should_interrupt() -> bool:
-                return not self._running or not self._enabled or self._interrupt_active_playback.is_set()
+                return (
+                    not self._running
+                    or not self._is_priority_audible_locked(item.priority)
+                    or self._interrupt_active_playback.is_set()
+                )
 
             try:
                 # 1. Play Tone (if present)
                 if item.tone_file is not None and not should_interrupt():
                     tone_ok = self.backend.play_wav(item.tone_file, interrupt_check=should_interrupt)
+                    self._record_playback_result(tone_ok, interrupted=should_interrupt())
                     if tone_ok and item.voice_file is not None and not should_interrupt():
                         # Short 100ms pause between tone and voice
                         time.sleep(0.10)
 
                 # 2. Play Voice Announcement (if present and not interrupted)
                 if item.voice_file is not None and not should_interrupt():
-                    self.backend.play_wav(item.voice_file, interrupt_check=should_interrupt)
+                    voice_ok = self.backend.play_wav(item.voice_file, interrupt_check=should_interrupt)
+                    self._record_playback_result(voice_ok, interrupted=should_interrupt())
 
                 with self._lock:
                     if not should_interrupt():
@@ -475,6 +594,68 @@ class AudioWarningEngine:
                 with self._lock:
                     self._current_item = None
                 self._queue.task_done()
+
+    def _play_siren_repeat(self) -> None:
+        """Play ONE repeat of the CRITICAL siren tone followed by a short gap (Fix 7)."""
+        with self._lock:
+            if not self._siren_active or not self._is_priority_audible_locked(3):
+                return
+            self._item_counter += 1
+            siren_item = AudioQueueItem(
+                sort_key=0,
+                timestamp_ms=0.0,
+                state=AlertState.CRITICAL,
+                priority=3,
+                tone_file=self._resolve_tone_path(AlertState.CRITICAL),
+                message_text="CRITICAL siren",
+                item_id=f"SIREN_{self._item_counter}",
+            )
+            self._current_item = siren_item
+            self._interrupt_active_playback.clear()
+
+        def should_interrupt() -> bool:
+            return (
+                not self._running
+                or not self._siren_active
+                or not self._is_priority_audible_locked(3)
+                or self._interrupt_active_playback.is_set()
+            )
+
+        try:
+            if siren_item.tone_file is not None:
+                ok = self.backend.play_wav(siren_item.tone_file, interrupt_check=should_interrupt)
+                self._record_playback_result(ok, interrupted=should_interrupt())
+                if not ok and not should_interrupt():
+                    # Avoid a hot loop if the device is failing.
+                    time.sleep(0.25)
+            # Short silent gap so the siren pulses (more arousing than a flat tone).
+            waited = 0.0
+            while waited < self.siren_gap_sec and not should_interrupt() and self._queue.empty():
+                time.sleep(0.01)
+                waited += 0.01
+        except Exception as e:
+            logger.error("Error during CRITICAL siren playback: %s", e)
+        finally:
+            with self._lock:
+                if self._current_item is siren_item:
+                    self._current_item = None
+
+    def _record_playback_result(self, ok: bool, interrupted: bool) -> None:
+        """Track real playback failures (Fix 6) so the HUD can show NO AUDIO."""
+        if interrupted:
+            return
+        with self._lock:
+            if ok:
+                if self._consecutive_playback_failures >= self.MAX_CONSECUTIVE_PLAYBACK_FAILURES:
+                    logger.info("Audio playback recovered.")
+                self._consecutive_playback_failures = 0
+            elif self._audio_available_at_start:
+                self._consecutive_playback_failures += 1
+                if self._consecutive_playback_failures == self.MAX_CONSECUTIVE_PLAYBACK_FAILURES:
+                    logger.error(
+                        "Audio playback is FAILING (device unplugged or driver error) - "
+                        "alarms may be SILENT."
+                    )
 
     def _stop_active_playback_locked(self) -> None:
         """Stop backend playback and trigger interrupt flag."""

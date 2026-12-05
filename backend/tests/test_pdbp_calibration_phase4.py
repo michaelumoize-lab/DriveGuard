@@ -1066,18 +1066,18 @@ class TestObliqueCenterCalibration(unittest.TestCase):
         # Advance past inter-zone grace
         ts += 2500.0
 
-        # For LEFT_MIRROR: requires rel_yaw >= 7.0° (i.e. yaw >= 25.0°)
-        # A yaw of 20° (rel_yaw = 2°) must be rejected
-        aligned_l_reject, _ = session.is_pose_aligned_with_target(PoseZone.LEFT_MIRROR, pitch_deg=-2.0, yaw_deg=20.0)
+        # For LEFT_MIRROR: requires rel_yaw >= 14.0° (i.e. yaw >= 32.0°)
+        # A slight +10° turn (yaw = 28°) must be rejected
+        aligned_l_reject, _ = session.is_pose_aligned_with_target(PoseZone.LEFT_MIRROR, pitch_deg=-2.0, yaw_deg=28.0)
         self.assertFalse(aligned_l_reject)
 
         # A yaw of 38° (rel_yaw = 20°) must be accepted
         aligned_l_ok, _ = session.is_pose_aligned_with_target(PoseZone.LEFT_MIRROR, pitch_deg=-2.0, yaw_deg=38.0)
         self.assertTrue(aligned_l_ok)
 
-        # For RIGHT_MIRROR: requires rel_yaw <= -7.0° (i.e. yaw <= 11.0°)
-        # A yaw of 15° (rel_yaw = -3°) must be rejected
-        aligned_r_reject, _ = session.is_pose_aligned_with_target(PoseZone.RIGHT_MIRROR, pitch_deg=-2.0, yaw_deg=15.0)
+        # For RIGHT_MIRROR: requires rel_yaw <= -14.0° (i.e. yaw <= 4.0°)
+        # A slight -10° turn (yaw = 8°) must be rejected
+        aligned_r_reject, _ = session.is_pose_aligned_with_target(PoseZone.RIGHT_MIRROR, pitch_deg=-2.0, yaw_deg=8.0)
         self.assertFalse(aligned_r_reject)
 
         # A yaw of 0° (rel_yaw = -18°) must be accepted

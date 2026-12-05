@@ -383,7 +383,13 @@ class BlinkKinematicsDetector:
         left_below_reopen = bool(left_valid and (l_val < self.reopen_threshold))
         right_below_reopen = bool(right_valid and (r_val < self.reopen_threshold))
         if left_valid and right_valid:
-            valid_eye_closed = left_closed_now and right_closed_now
+            # Asymmetric closure (one eye shut, the other drooping inside the hysteresis
+            # band) counts as closed when the weighted EAR driving this state machine is
+            # below closure and neither eye has reopened. Keeps `is_eye_closed` and
+            # `current_closure_duration_ms` consistent with CLOSED/PROLONGED_CLOSURE state.
+            valid_eye_closed = (left_closed_now and right_closed_now) or (
+                is_below_closed and left_below_reopen and right_below_reopen
+            )
             valid_eye_below_reopen = left_below_reopen and right_below_reopen
         elif left_valid:
             valid_eye_closed = left_closed_now

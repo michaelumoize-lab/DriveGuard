@@ -755,8 +755,11 @@ def test_22_drowsiness_engine_e2e_alert_continuity():
     for t in range(1750, 3100, 100):
         a_lost = drowsiness_engine.evaluate(make_driver_features(timestamp_ms=float(t), has_face=False))
 
-    assert a_lost.state == DrowsinessState.INSUFFICIENT_DATA
-    # Alert remains active despite INSUFFICIENT_DATA
+    # Fix 2: face lost while eyes were closed -> CRITICAL is held (suspected slump),
+    # not downgraded to INSUFFICIENT_DATA.
+    assert a_lost.state == DrowsinessState.CRITICAL_WARNING
+    assert a_lost.temporal_metrics.face_lost_while_closed is True
+    # Alert remains active throughout the face loss
     assert a_lost.alert_active is True
     assert a_lost.is_alert_active is True
     assert a_lost.unresolved_alert_state == DrowsinessState.CRITICAL_WARNING

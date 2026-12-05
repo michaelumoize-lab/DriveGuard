@@ -97,9 +97,10 @@ class TestAudioWarningEngine:
             engine.shutdown()
 
     def test_audio_disabled_stops_playback_and_clears_queue(self, tmp_path: Path) -> None:
-        """Disabling audio immediately stops current sound, drains queue, and rejects new audio."""
+        """Hard-mute mode: disabling audio stops current sound, drains queue, and rejects new audio.
+        (Default mode keeps CRITICAL audible - see test_audio_safety_fixes.py.)"""
         mock = MockAudioBackend(simulated_play_sec=0.30)
-        engine = AudioWarningEngine(backend=mock, assets_dir=tmp_path)
+        engine = AudioWarningEngine(backend=mock, assets_dir=tmp_path, critical_bypasses_mute=False)
         try:
             engine.enqueue_alert(state=AlertState.WARNING, timestamp_ms=1000.0)
             time.sleep(0.05)
@@ -122,9 +123,9 @@ class TestAudioWarningEngine:
             engine.shutdown()
 
     def test_re_enabling_audio_does_not_replay_cleared_backlog(self, tmp_path: Path) -> None:
-        """When re-enabled, purged announcements are not replayed."""
+        """Hard-mute mode: when re-enabled, purged announcements are not replayed."""
         mock = MockAudioBackend(simulated_play_sec=0.01)
-        engine = AudioWarningEngine(backend=mock, assets_dir=tmp_path)
+        engine = AudioWarningEngine(backend=mock, assets_dir=tmp_path, critical_bypasses_mute=False)
         try:
             engine.set_enabled(False)
             engine.enqueue_alert(state=AlertState.WARNING, timestamp_ms=1000.0)

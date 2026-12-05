@@ -374,6 +374,7 @@ def test_high3_closed_eye_reacquisition_after_face_loss_does_not_mark_recovering
         settings_store=settings_store,
         event_logger=AlertEventLogger(enable_file_logging=False),
         critical_reminder_cooldown_ms=1000.0,
+        siren_voice_reminder_ms=None,  # legacy voice-reminder cadence under test
     )
 
     try:
@@ -395,7 +396,9 @@ def test_high3_closed_eye_reacquisition_after_face_loss_does_not_mark_recovering
         assert alert_mgr.current_state == AlertState.CRITICAL
         assert alert_mgr.is_recovering is False
 
-        # 2. Prolonged face loss (1700..2900ms -> INSUFFICIENT_DATA)
+        # 2. Prolonged face loss (1700..2900ms). Eyes were closed when the face was lost,
+        #    so this is a suspected microsleep slump: CRITICAL is held (Fix 2), not
+        #    downgraded to INSUFFICIENT_DATA.
         for t in range(1700, 3000, 100):
             f = _make_features(
                 float(t),
@@ -409,7 +412,8 @@ def test_high3_closed_eye_reacquisition_after_face_loss_does_not_mark_recovering
             tr = alert_mgr.update(a)
             dispatcher.dispatch(tr, alert_mgr.current_state, float(t), alert_mgr.is_recovering)
 
-        assert a.state == DrowsinessState.INSUFFICIENT_DATA
+        assert a.state == DrowsinessState.CRITICAL_WARNING
+        assert a.temporal_metrics.face_lost_while_closed is True
         assert a.alert_active is True
         assert alert_mgr.current_state == AlertState.CRITICAL
         assert alert_mgr.is_recovering is False

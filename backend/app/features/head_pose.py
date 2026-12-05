@@ -426,6 +426,39 @@ def extract_euler_yxz(rot_mat: np.ndarray) -> Tuple[float, float, float]:
     )
 
 
+# DASHBOARD boundary (relative pitch, degrees). The population value -6° is used until a
+# calibrated profile supplies the driver's own dashboard glance; the personal boundary is
+# then halfway between CENTER and the calibrated DASHBOARD pitch, clamped to this range.
+DEFAULT_DASHBOARD_PITCH_DEG = -6.0
+DASHBOARD_PITCH_MIN_DEG = -14.0
+DASHBOARD_PITCH_MAX_DEG = -6.0
+# A calibrated dashboard glance shallower than this is not trusted for personalisation.
+DASHBOARD_PERSONALISE_MIN_DEPTH_DEG = -8.0
+# Wider deadband on the pitch boundary: head pitch is noisier than yaw on webcams.
+DASHBOARD_HYSTERESIS_DEG = 2.5
+
+
+def personal_dashboard_pitch_boundary(
+    center_pitch_deg: Optional[float],
+    dashboard_pitch_deg: Optional[float],
+    dashboard_sample_count: int = 0,
+    min_samples: int = 10,
+) -> float:
+    """
+    Relative-pitch DASHBOARD boundary for one driver: midpoint between their calibrated CENTER
+    and DASHBOARD head pitch, clamped to [-14°, -6°]. Falls back to -6° when the calibration is
+    missing, has too few DASHBOARD samples, or the glance was too shallow to be meaningful.
+    """
+    if center_pitch_deg is None or dashboard_pitch_deg is None or dashboard_sample_count < min_samples:
+        return DEFAULT_DASHBOARD_PITCH_DEG
+    if not (math.isfinite(center_pitch_deg) and math.isfinite(dashboard_pitch_deg)):
+        return DEFAULT_DASHBOARD_PITCH_DEG
+    rel = float(dashboard_pitch_deg) - float(center_pitch_deg)
+    if rel > DASHBOARD_PERSONALISE_MIN_DEPTH_DEG:
+        return DEFAULT_DASHBOARD_PITCH_DEG
+    return float(min(DASHBOARD_PITCH_MAX_DEG, max(DASHBOARD_PITCH_MIN_DEG, 0.5 * rel)))
+
+
 def classify_pose_zone(
     pitch_deg: float,
     yaw_deg: float,
@@ -434,6 +467,8 @@ def classify_pose_zone(
     neutral_yaw_deg: float = 0.0,
     current_zone: Optional[PoseZone] = None,
     hysteresis_deg: float = 1.5,
+    dashboard_pitch_deg: float = DEFAULT_DASHBOARD_PITCH_DEG,
+    dashboard_hysteresis_deg: Optional[float] = None,
 ) -> PoseZone:
     """
     Classify continuous 3D Euler angles into discrete cockpit zones relative to driver neutral posture.
@@ -442,7 +477,8 @@ def classify_pose_zone(
     1. OUT_OF_BOUNDS: rel_yaw > 50° OR rel_yaw < -70° OR |rel_pitch| > 38° (extreme head turn outside cabin envelope)
     2. LEFT_MIRROR: rel_yaw >= 14.0° (driver-side wing mirror check, taking precedence over downward tilt)
     3. RIGHT_MIRROR: rel_yaw <= -14.0° (center rearview or passenger mirror check, -70° to -14°)
-    4. DASHBOARD: rel_pitch <= -6.0° CONSTRAINED to forward yaw cone (|rel_yaw| < 16.0°)
+    4. DASHBOARD: rel_pitch <= dashboard_pitch_deg (default -6.0°, personalised from calibration)
+       CONSTRAINED to forward yaw cone (|rel_yaw| < 16.0°)
     5. CENTER: forward road view through windshield
 
     Includes transition hysteresis deadband (default 1.5°) to prevent boundary chattering when
@@ -478,8 +514,10 @@ def classify_pose_zone(
         return PoseZone.RIGHT_MIRROR
 
     # 4. DASHBOARD: Downward glance CONSTRAINED within the forward road yaw cone
-    dash_h = hysteresis_deg if current_zone == PoseZone.DASHBOARD else 0.0
-    if rel_pitch <= (-6.0 + dash_h) and abs(rel_yaw) < 16.0:
+    dash_hyst = hysteresis_deg if dashboard_hysteresis_deg is None else dashboard_hysteresis_deg
+    dash_h = dash_hyst if current_zone == PoseZone.DASHBOARD else 0.0
+    dash_b = dashboard_pitch_deg if math.isfinite(dashboard_pitch_deg) else DEFAULT_DASHBOARD_PITCH_DEG
+    if rel_pitch <= (dash_b + dash_h) and abs(rel_yaw) < 16.0:
         return PoseZone.DASHBOARD
 
     # 5. CENTER: Nominal forward road orientation
@@ -497,6 +535,7 @@ def estimate_head_pose(
     current_zone: Optional[PoseZone] = None,
     enable_mandible_refinement: bool = False,
     neutral_is_mirrored: Optional[bool] = None,
+    dashboard_pitch_deg: float = DEFAULT_DASHBOARD_PITCH_DEG,
 ) -> HeadPoseResult:
     """
     Compute 6-DoF head pose Euler angles and cockpit zone using cv2.solvePnP with rigid cranial landmarks.
@@ -806,6 +845,8 @@ def estimate_head_pose(
         neutral_pitch_deg=0.0,
         neutral_yaw_deg=0.0,
         current_zone=current_zone,
+        dashboard_pitch_deg=dashboard_pitch_deg,
+        dashboard_hysteresis_deg=DASHBOARD_HYSTERESIS_DEG,
     )
     is_looking_away = zone != PoseZone.CENTER
 

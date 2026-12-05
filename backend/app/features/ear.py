@@ -121,6 +121,34 @@ class EyeAspectRatioResult:
     is_geometric_valid: Optional[bool] = None
 
 
+def is_binocular_closed(
+    left_ear: float,
+    right_ear: float,
+    weighted_ear: float,
+    closure_threshold: float,
+    reopen_threshold: Optional[float] = None,
+) -> bool:
+    """
+    Binocular closure decision for two valid eyes.
+
+    1. Strict: both eyes individually below `closure_threshold`.
+    2. Asymmetric (only when `reopen_threshold` is given): the perspective-weighted EAR
+       is below `closure_threshold` AND both eyes are below `reopen_threshold`.
+       This catches one eye shut + the other drooping inside the hysteresis band,
+       which previously read as "open" while the blink state machine reported CLOSED.
+       A wink (one eye at/above reopen) never qualifies.
+    """
+    if left_ear < closure_threshold and right_ear < closure_threshold:
+        return True
+    if reopen_threshold is None or reopen_threshold <= closure_threshold:
+        return False
+    return bool(
+        weighted_ear < closure_threshold
+        and left_ear < reopen_threshold
+        and right_ear < reopen_threshold
+    )
+
+
 def calculate_single_eye_ear_with_validity(
     landmarks: Union[Sequence[NormalizedLandmark], np.ndarray],
     indices: Tuple[int, int, int, int, int, int],
@@ -313,15 +341,22 @@ def extract_eye_aspect_ratio(
     closure_threshold: float = DEFAULT_EAR_CLOSURE_THRESHOLD,
     is_normalized: Optional[bool] = None,
     is_mirrored: bool = False,
+    reopen_threshold: Optional[float] = None,
 ) -> EyeAspectRatioResult:
     """
     Complete EAR pipeline extracting left, right, raw, yaw-weighted, and pitch-compensated EAR.
+
+    `pitch_deg` is head pitch RELATIVE to the driver's calibrated neutral (HeadPoseResult.rel_pitch_deg).
 
     Closure Classification:
     - Uses uncompensated EAR metrics.
     - When both eyes are valid: is_left_closed = left_ear < closure_threshold,
       is_right_closed = right_ear < closure_threshold,
-      is_closed = is_left_closed and is_right_closed (binocular closure).
+      is_closed = is_binocular_closed(...) — both eyes below closure, OR (when
+      `reopen_threshold` is supplied) the yaw-weighted EAR is below closure while
+      NEITHER eye has reached the reopen threshold (asymmetric closure: one eye shut,
+      the other drooping just above the closure line). A genuine wink (other eye
+      above reopen) is still NOT a closure.
     - When only one eye is valid: uses the valid eye's closure state for is_closed.
     - When neither eye is valid: is_closed = False, is_valid = False.
     """
@@ -353,10 +388,11 @@ def extract_eye_aspect_ratio(
         is_mirrored=is_mirrored,
     )
 
+    # `pitch_deg` is already RELATIVE to the driver's calibrated neutral pitch (callers pass
+    # HeadPoseResult.rel_pitch_deg), so no further neutral offset is applied here.
     compensated = calculate_pitch_compensated_ear(
         base_ear=weighted,
         pitch_deg=pitch_deg,
-        neutral_pitch_deg=0.0,
         closure_threshold=closure_threshold,
     )
 
@@ -366,7 +402,13 @@ def extract_eye_aspect_ratio(
 
     # Overall closure: binocular closure if both eyes valid, or single-eye closure if one eye valid
     if left_valid and right_valid:
-        is_closed = is_left_closed and is_right_closed
+        is_closed = is_binocular_closed(
+            left_ear=left_ear,
+            right_ear=right_ear,
+            weighted_ear=weighted,
+            closure_threshold=closure_threshold,
+            reopen_threshold=reopen_threshold,
+        )
     elif left_valid:
         is_closed = is_left_closed
     elif right_valid:

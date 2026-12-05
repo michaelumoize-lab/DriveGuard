@@ -122,13 +122,14 @@ class TestAudioToggleAndPersistence:
         dispatcher.add_transition_listener(lambda t: visual_transitions.append(t))
 
         try:
-            t_crit = make_transition(AlertState.NORMAL, AlertState.CRITICAL, timestamp_ms=1000.0, alert_active=True)
-            dispatcher.dispatch(t_crit, current_state=AlertState.CRITICAL, timestamp_ms=1000.0)
+            # WARNING: the user mute applies (CRITICAL is a safety floor and is tested separately)
+            t_warn = make_transition(AlertState.NORMAL, AlertState.WARNING, timestamp_ms=1000.0, alert_active=True)
+            dispatcher.dispatch(t_warn, current_state=AlertState.WARNING, timestamp_ms=1000.0)
             time.sleep(0.05)
 
-            # Visual listener received the CRITICAL transition
+            # Visual listener received the WARNING transition
             assert len(visual_transitions) == 1
-            assert visual_transitions[0].new_state == AlertState.CRITICAL
+            assert visual_transitions[0].new_state == AlertState.WARNING
 
             # But audio playback was NOT performed because audio is disabled
             assert len(mock_backend.played_files) == 0
@@ -136,14 +137,18 @@ class TestAudioToggleAndPersistence:
             dispatcher.shutdown()
 
     def test_re_enabling_audio_while_critical_active_announces_once(self, tmp_path: Path) -> None:
-        """If audio is re-enabled while CRITICAL is active, policy announces CRITICAL danger once."""
+        """Hard-mute mode: re-enabling audio while CRITICAL is active announces CRITICAL once."""
         settings_file = tmp_path / "settings.json"
         store = AudioSettingsStore(settings_file=settings_file)
         store.set_audio_enabled(False)
 
         mock_backend = MockAudioBackend(simulated_play_sec=0.01)
-        audio_engine = AudioWarningEngine(backend=mock_backend, assets_dir=tmp_path)
-        dispatcher = AlertDispatcher(audio_engine=audio_engine, settings_store=store)
+        audio_engine = AudioWarningEngine(
+            backend=mock_backend, assets_dir=tmp_path, critical_bypasses_mute=False
+        )
+        dispatcher = AlertDispatcher(
+            audio_engine=audio_engine, settings_store=store, continuous_critical_alarm=False
+        )
 
         try:
             # Active state is CRITICAL while audio is disabled

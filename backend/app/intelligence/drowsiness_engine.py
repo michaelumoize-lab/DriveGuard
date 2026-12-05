@@ -96,8 +96,14 @@ class DrowsinessEngine:
         max_sampling_gap_ms: float = 250.0,
         sensitivity_level: str = "STANDARD",
         mirror_suppression_enabled: bool = True,
+        max_closure_bridge_ms: float = 2000.0,
+        face_loss_attention_ms: Optional[float] = 3000.0,
+        face_loss_warning_ms: Optional[float] = 10000.0,
     ) -> None:
-        self.temporal_analyzer = TemporalAnalyzer(max_sampling_gap_ms=max_sampling_gap_ms)
+        self.temporal_analyzer = TemporalAnalyzer(
+            max_sampling_gap_ms=max_sampling_gap_ms,
+            max_closure_bridge_ms=max_closure_bridge_ms,
+        )
         self.confidence_evaluator = SignalConfidenceEvaluator()
         self.decision_engine = DecisionEngine(
             sustained_closure_threshold_ms=sustained_closure_threshold_ms,
@@ -115,6 +121,8 @@ class DrowsinessEngine:
             max_sampling_gap_ms=max_sampling_gap_ms,
             sensitivity_level=sensitivity_level,
             mirror_suppression_enabled=mirror_suppression_enabled,
+            face_loss_attention_ms=face_loss_attention_ms,
+            face_loss_warning_ms=face_loss_warning_ms,
         )
 
     def apply_sensitivity_preset(self, sensitivity_level: str) -> str:
@@ -152,12 +160,19 @@ class DrowsinessEngine:
             )
             and (quality is None or quality.is_viable_for_inference)
         )
+        # Fix 1: a blink-kinematics gap (UNCERTAIN_GAP) only means blink *timing* is
+        # unreliable; a valid EAR measurement is still a valid open/closed observation.
+        # Without this, sustained low FPS (every frame > 250 ms apart) disabled eye-closure
+        # tracking entirely.
+        blink_kinematics_ok = (
+            not features.blink.sampling_gap_detected
+            and features.blink.state != BlinkState.UNCERTAIN_GAP
+        )
         ocular_tracking_viable = is_profile_calibrated and (
             confidence_res.ocular_viable
             or (
                 is_optical_and_face_viable
-                and not features.blink.sampling_gap_detected
-                and features.blink.state != BlinkState.UNCERTAIN_GAP
+                and (features.ear.is_valid or blink_kinematics_ok)
             )
         )
         temporal_res = self.temporal_analyzer.update(

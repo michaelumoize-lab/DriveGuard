@@ -195,6 +195,7 @@ def test_low4_dispatcher_early_session_alert_and_periodic_critical_log(tmp_path:
         event_logger=event_logger,
         attention_cooldown_ms=12000.0,
         critical_reminder_cooldown_ms=1000.0,
+        siren_voice_reminder_ms=None,  # legacy voice-reminder cadence under test
     )
     try:
         # 1. Early-session non-forced alert at timestamp_ms=2000 (< 12000ms cooldown) MUST NOT be suppressed!

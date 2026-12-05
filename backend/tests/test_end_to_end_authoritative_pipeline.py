@@ -490,8 +490,14 @@ def test_e2e_08_and_09_mirror_check_vs_persistent_off_road_distraction(tmp_path:
         assert assessment.is_mirror_check_context is True
         assert h.alert_manager.current_state == AlertState.NORMAL
 
-        # Scenario 9: Continue looking away for > 3.5s -> WARNING (PERSISTENT_DISTRACTION)
+        # Mirror zone gets a longer allowance (5 s on STANDARD): still NORMAL at ~4.1 s
         for _ in range(80):
+            t += 33.0
+            _, _, _, assessment, _ = h.step(t, ear=0.28, yaw_deg=24.0)
+        assert assessment.state == DrowsinessState.NORMAL
+
+        # Scenario 9: Continue looking away beyond the 5 s mirror-zone limit -> WARNING
+        for _ in range(40):
             t += 33.0
             _, _, _, assessment, _ = h.step(t, ear=0.28, yaw_deg=24.0)
         assert assessment.state == DrowsinessState.DROWSINESS_WARNING

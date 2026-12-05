@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Mapping, Optional, Tuple, Union
 
 import numpy as np
 
@@ -37,6 +37,10 @@ from backend.app.ai.pdbp_models import (
     compute_median_and_scaled_mad,
     compute_robust_z,
     create_immutable_profile_snapshot,
+)
+from backend.app.features.profile_validation import (
+    compute_perclos_p80_threshold,
+    estimate_closed_fraction,
 )
 from backend.app.ai.so3_calibration import (
     NeutralRotationResult,
@@ -105,6 +109,58 @@ CENTER_ONLY_CALIBRATION_PLAN: Tuple[CalibrationStepConfig, ...] = (
 )
 
 
+# Fix 11: recommended minimum ALIGNED collection time per zone (seconds of steady,
+# in-zone, good-quality frames). Pass as `min_collection_sec_by_zone` to make each
+# step time-based instead of ending after a fixed number of samples (~1.5 s).
+RECOMMENDED_MIN_COLLECTION_SEC: Dict[str, float] = {
+    PoseZone.CENTER.value: 20.0,
+    PoseZone.LEFT_MIRROR.value: 5.0,
+    PoseZone.RIGHT_MIRROR.value: 5.0,
+    PoseZone.DASHBOARD.value: 5.0,
+}
+
+# Fix 11: open-eye baseline sample filter. Frames below this fraction of the zone's
+# provisional median are partial/complete blinks; frames far above are landmark noise
+# or wide-eyed staring. Both are excluded before median/MAD are computed.
+OPEN_EYE_SAMPLE_MIN_RATIO: float = 0.80
+OPEN_EYE_SAMPLE_MAX_RATIO: float = 1.25
+
+# Fix 12: in-session blink detection on the CENTER step (the frame-level blink detector
+# cannot run before thresholds exist, so initial calibration previously recorded no blinks).
+SESSION_BLINK_CLOSE_RATIO: float = 0.75
+SESSION_BLINK_REOPEN_RATIO: float = 0.88
+SESSION_BLINK_MIN_MS: float = 60.0
+SESSION_BLINK_MAX_MS: float = 700.0
+SESSION_BLINK_MIN_OPEN_SAMPLES: int = 20
+
+
+@dataclass(frozen=True)
+class SessionBlink:
+    """Blink measured from raw EAR during calibration (no velocity profile, so no RCR)."""
+
+    start_ts_ms: float
+    duration_ms: float
+    amplitude: float
+
+
+def filter_open_eye_samples(values: List[float]) -> List[int]:
+    """
+    Return indices of samples that represent a steady OPEN eye: within
+    [OPEN_EYE_SAMPLE_MIN_RATIO, OPEN_EYE_SAMPLE_MAX_RATIO] x provisional median.
+    Falls back to all indices when filtering would leave too few samples.
+    """
+    if len(values) < 5:
+        return list(range(len(values)))
+    med = float(np.median(values))
+    if med <= 0.0:
+        return list(range(len(values)))
+    lo, hi = OPEN_EYE_SAMPLE_MIN_RATIO * med, OPEN_EYE_SAMPLE_MAX_RATIO * med
+    kept = [i for i, v in enumerate(values) if lo <= v <= hi]
+    if len(kept) < max(3, len(values) // 2):
+        return list(range(len(values)))
+    return kept
+
+
 # Initial CENTER Alignment Policy (Mount-Agnostic: Centered Webcams & Oblique Car Mounts):
 # Allows both centered PC/laptop webcams (yaw ~ 0°, upward screen tilt up to +22° pitch)
 # and off-center vehicle mounts (A-pillar, center console, dashboard) within +/- 32.0 degrees
@@ -117,6 +173,9 @@ DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG: float = 22.0
 
 DEFAULT_RECALIBRATION_CENTER_MAX_YAW_DEG: float = 13.0
 DEFAULT_RECALIBRATION_CENTER_MAX_PITCH_DEG: float = 11.0
+# Mirror calibration minimum relative yaw aligned with live head_pose.py (+/-14.0 deg)
+# so slight head shifts (7-13 deg) never prematurely count as LEFT_MIRROR or RIGHT_MIRROR.
+DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG: float = 14.0
 
 
 class GuidedCalibrationSession:
@@ -141,8 +200,19 @@ class GuidedCalibrationSession:
         recalibration_center_max_yaw_deg: float = DEFAULT_RECALIBRATION_CENTER_MAX_YAW_DEG,
         recalibration_center_max_pitch_deg: float = DEFAULT_RECALIBRATION_CENTER_MAX_PITCH_DEG,
         is_mirrored: Optional[bool] = None,
+        max_neutral_inlier_rms_deg: float = 2.8,
+        min_collection_sec_by_zone: Optional[Mapping[Union[PoseZone, str], float]] = None,
     ) -> None:
         self.driver_id = driver_id
+        # Fix 11: time-based step completion (None = legacy sample-count completion).
+        self.min_collection_sec_by_zone: Optional[Dict[str, float]] = (
+            {
+                (k.value if isinstance(k, PoseZone) else str(k)): float(v)
+                for k, v in min_collection_sec_by_zone.items()
+            }
+            if min_collection_sec_by_zone is not None
+            else None
+        )
         self.four_zone_mode = four_zone_mode
         self.three_zone_mode = three_zone_mode
         self.step_duration_sec = step_duration_sec
@@ -157,6 +227,7 @@ class GuidedCalibrationSession:
         self.recalibration_center_max_yaw_deg = float(recalibration_center_max_yaw_deg)
         self.recalibration_center_max_pitch_deg = float(recalibration_center_max_pitch_deg)
         self.is_mirrored: Optional[bool] = is_mirrored
+        self.max_neutral_inlier_rms_deg: float = float(max_neutral_inlier_rms_deg)
 
         if self.blink_only_mode:
             base_steps: Tuple[CalibrationStepConfig, ...] = (
@@ -235,6 +306,17 @@ class GuidedCalibrationSession:
         self._reliabilities: List[float] = []
         self._collected_blinks: List[BlinkEventLike] = []
         self._candidate_rot_mats: List[np.ndarray] = []
+        self._candidate_rot_timestamps_ms: List[float] = []
+        self._center_step_start_ts_ms: Optional[float] = None
+
+        # Fix 11 / Fix 12 accumulators
+        self._collection_sec_by_zone: Dict[str, float] = {s.zone.value: 0.0 for s in self.steps}
+        self._session_blinks: List[SessionBlink] = []
+        self._sb_start_ts_ms: Optional[float] = None
+        self._sb_min_ear: float = 1.0
+        self._sb_provisional_open: Optional[float] = None
+        # (dt_s, ear) of every aligned CENTER frame, for a measured baseline PERCLOS
+        self._center_frame_ears: List[Tuple[float, float]] = []
 
         # 2-Minute Natural Blink Cadence Phase Accumulators
         self._blink_phase_elapsed_sec: float = 0.0
@@ -267,6 +349,8 @@ class GuidedCalibrationSession:
         self.rejection_reason = None
         self.quality_warnings = []
         self._candidate_rot_mats = []
+        self._candidate_rot_timestamps_ms = []
+        self._center_step_start_ts_ms: Optional[float] = None
         self._step_idx = 0
         self._step_start_ts_ms = timestamp_ms
         self._learned_neutral_pitch = 0.0
@@ -388,14 +472,14 @@ class GuidedCalibrationSession:
 
         if target_zone == PoseZone.LEFT_MIRROR:
             # Driver turning left yields positive relative yaw in front-facing camera frame
-            if rel_yaw < 7.0:
-                return False, f"Turn head left toward Driver Mirror <- (need +7°, current {rel_yaw:+.0f}°)"
+            if rel_yaw < DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG:
+                return False, f"Turn head left toward Driver Mirror <- (need +{DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG:.0f}°, current {rel_yaw:+.0f}°)"
             return True, "Holding Steady (Driver Mirror)"
 
         elif target_zone == PoseZone.RIGHT_MIRROR:
             # Driver turning right yields negative relative yaw in front-facing camera frame
-            if rel_yaw > -7.0:
-                return False, f"Turn head right toward Passenger Mirror -> (need -7°, current {rel_yaw:+.0f}°)"
+            if rel_yaw > -DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG:
+                return False, f"Turn head right toward Passenger Mirror -> (need -{DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG:.0f}°, current {rel_yaw:+.0f}°)"
             return True, "Holding Steady (Passenger Mirror)"
 
         elif target_zone == PoseZone.DASHBOARD:
@@ -441,13 +525,17 @@ class GuidedCalibrationSession:
             )
 
         z_key = step.zone.value
-        samples = len(self._ear_samples_by_zone.get(z_key, []))
-        zone_target = (
-            min(40, self.target_samples_per_zone)
-            if step.zone in (PoseZone.LEFT_MIRROR, PoseZone.RIGHT_MIRROR, PoseZone.DASHBOARD)
-            else self.target_samples_per_zone
-        )
-        ratio = float(np.clip(samples / max(1, zone_target), 0.0, 1.0))
+        need_sec = self._min_collection_sec_for(step)
+        if need_sec is not None:
+            ratio = float(np.clip(self._collection_sec_by_zone.get(z_key, 0.0) / max(0.1, need_sec), 0.0, 1.0))
+        else:
+            samples = len(self._ear_samples_by_zone.get(z_key, []))
+            zone_target = (
+                min(40, self.target_samples_per_zone)
+                if step.zone in (PoseZone.LEFT_MIRROR, PoseZone.RIGHT_MIRROR, PoseZone.DASHBOARD)
+                else self.target_samples_per_zone
+            )
+            ratio = float(np.clip(samples / max(1, zone_target), 0.0, 1.0))
         return (
             self._step_idx + 1,
             len(self.steps),
@@ -456,6 +544,39 @@ class GuidedCalibrationSession:
             self._is_aligned,
             self._feedback_msg,
         )
+
+    def _min_collection_sec_for(self, step: CalibrationStepConfig) -> Optional[float]:
+        """Fix 11: required aligned collection time for this step, or None (legacy mode)."""
+        if self.min_collection_sec_by_zone is None or step.step_type != "SPATIAL_ZONE":
+            return None
+        return self.min_collection_sec_by_zone.get(step.zone.value)
+
+    def _update_session_blink(self, timestamp_ms: float, ear_value: float, usable: bool) -> None:
+        """
+        Fix 12: lightweight EAR blink detector for the CENTER step, using the provisional
+        open-eye median collected so far. Records duration and amplitude (no RCR).
+        """
+        if not usable or self._sb_provisional_open is None:
+            self._sb_start_ts_ms = None
+            return
+        m = self._sb_provisional_open
+        if self._sb_start_ts_ms is None:
+            if ear_value < SESSION_BLINK_CLOSE_RATIO * m:
+                self._sb_start_ts_ms = timestamp_ms
+                self._sb_min_ear = ear_value
+            return
+        self._sb_min_ear = min(self._sb_min_ear, ear_value)
+        if ear_value >= SESSION_BLINK_REOPEN_RATIO * m:
+            duration = timestamp_ms - self._sb_start_ts_ms
+            if SESSION_BLINK_MIN_MS <= duration <= SESSION_BLINK_MAX_MS:
+                self._session_blinks.append(
+                    SessionBlink(
+                        start_ts_ms=self._sb_start_ts_ms,
+                        duration_ms=float(duration),
+                        amplitude=float(max(0.0, m - self._sb_min_ear)),
+                    )
+                )
+            self._sb_start_ts_ms = None
 
     def ingest_frame(
         self,
@@ -593,12 +714,21 @@ class GuidedCalibrationSession:
             # Independent of EAR acceptance, but verified-closed observations (is_eye_currently_closed is True)
             # must be excluded. A None eye state remains acceptable if head-pose quality gates pass.
             if step.zone == PoseZone.CENTER and rot_mat is not None and is_eye_currently_closed is not True:
+                if self._center_step_start_ts_ms is None:
+                    self._center_step_start_ts_ms = timestamp_ms
                 mat = np.asarray(rot_mat, dtype=np.float64)
                 if is_valid_rotation_matrix(mat):
                     self._candidate_rot_mats.append(mat)
+                    self._candidate_rot_timestamps_ms.append(timestamp_ms)
 
             self._valid_frames_by_zone[z_key] += 1
             self._reliabilities.append(geometric_reliability)
+            frame_dt_s = min(dt_s, 0.25)
+            self._collection_sec_by_zone[z_key] = self._collection_sec_by_zone.get(z_key, 0.0) + frame_dt_s
+
+            if step.zone == PoseZone.CENTER and ear_geometric_valid is not False and ear_value > 0.0:
+                self._center_frame_ears.append((frame_dt_s, float(ear_value)))
+                self._update_session_blink(timestamp_ms, float(ear_value), usable=True)
 
             # Scalar compatibility tracking associated with valid pose observations
             if is_eye_currently_closed is not True:
@@ -629,6 +759,14 @@ class GuidedCalibrationSession:
                 self._blendshape_by_zone[z_key].append(blendshape_blink_mean if blendshape_blink_mean is not None else 0.05)
                 self._confidence_by_zone[z_key].append(landmark_confidence if landmark_confidence is not None else geometric_reliability)
 
+            if step.zone == PoseZone.CENTER:
+                center_samples = self._ear_samples_by_zone[z_key]
+                if len(center_samples) >= SESSION_BLINK_MIN_OPEN_SAMPLES:
+                    self._sb_provisional_open = float(np.median(center_samples[-300:]))
+        elif step.zone == PoseZone.CENTER:
+            # Frame failed the quality gate: an in-flight session blink cannot be timed reliably.
+            self._update_session_blink(timestamp_ms, 0.0, usable=False)
+
         if completed_blink is not None and not is_moving_excessively:
             self._collected_blinks.append(completed_blink)
             self._last_blink_duration_ms = completed_blink.duration_ms
@@ -639,10 +777,17 @@ class GuidedCalibrationSession:
             min_required = max(3, int(self.step_duration_sec * 20))
 
         current_samples = len(self._ear_samples_by_zone.get(z_key, []))
-        should_advance = current_samples >= zone_target
-
-        # Timeout safety guard: elapsed-time budget based on step.duration_sec and timestamp_ms
-        step_budget_sec = step.duration_sec
+        need_sec = self._min_collection_sec_for(step)
+        if need_sec is not None:
+            # Fix 11: time-based completion - enough steady, aligned collection time.
+            collected_sec = self._collection_sec_by_zone.get(z_key, 0.0)
+            should_advance = collected_sec >= need_sec and current_samples >= min_required
+            step_budget_sec = max(step.duration_sec, need_sec * 1.5 + 4.0)
+        else:
+            collected_sec = 0.0
+            should_advance = current_samples >= zone_target
+            # Timeout safety guard: elapsed-time budget based on step.duration_sec and timestamp_ms
+            step_budget_sec = step.duration_sec
         elapsed_sec = (
             (timestamp_ms - self._step_start_ts_ms) / 1000.0
             if self._step_start_ts_ms is not None
@@ -652,6 +797,11 @@ class GuidedCalibrationSession:
         if time_expired and not should_advance:
             if current_samples >= min_required:
                 should_advance = True
+                if need_sec is not None and collected_sec < need_sec:
+                    self.quality_warnings.append(
+                        f"SHORT_COLLECTION: Only {collected_sec:.1f}s of steady data in zone "
+                        f"'{step.zone.value}' (target {need_sec:.0f}s). Baseline may be less precise."
+                    )
             elif is_aligned and current_samples >= (min_required // 2) and elapsed_sec < (step_budget_sec + 3.0):
                 # Active alignment grace extension: allow up to 3 extra seconds if driver is actively collecting samples
                 pass
@@ -663,8 +813,40 @@ class GuidedCalibrationSession:
                 should_advance = True
 
         if should_advance:
-            # If Step 1 (CENTER) finishes, lock in driver's neutral posture!
+            # If Step 1 (CENTER) finishes, lock in driver's neutral posture and fail-fast
+            # on SO(3) head-pose instability before advancing to Steps 2-4!
             if self._step_idx == 0:
+                if self._candidate_rot_mats and len(self.steps) > 1:
+                    min_rot_inliers = (
+                        max(3, int(self.step_duration_sec * 20))
+                        if (self.step_duration_sec is not None and self.step_duration_sec <= 1.0)
+                        else 18
+                    )
+                    try:
+                        rot_candidates = self._get_settled_rotation_candidates(min_rot_inliers)
+                        rot_check = aggregate_neutral_rotation_matrix(
+                            rot_candidates,
+                            max_inlier_rms_deg=self.max_neutral_inlier_rms_deg,
+                            min_absolute_inliers=min_rot_inliers,
+                        )
+                    except Exception as e:
+                        self.is_running = False
+                        self.is_completed = True
+                        self.rejection_reason = f"REJECTED_HEAD_POSE_INSTABILITY: {e}"
+                        return None
+                    if not rot_check.is_accepted or rot_check.neutral_rot_mat is None:
+                        self.is_running = False
+                        self.is_completed = True
+                        self.quality_warnings.append(
+                            f"ROTATION_REJECTED: Neutral head pose rotation aggregation rejected: {rot_check.rejection_reason}"
+                        )
+                        self.rejection_reason = (
+                            f"REJECTED_HEAD_POSE_INSTABILITY: Center head pose was unstable "
+                            f"({rot_check.rejection_reason}; inliers={rot_check.inlier_count}/{rot_check.total_candidates}, "
+                            f"rms={rot_check.inlier_rms_deg:.2f} deg). Please hold head steady looking straight ahead."
+                        )
+                        return None
+
                 p_list = self._pitch_samples_by_zone.get(z_key, [])
                 y_list = self._yaw_samples_by_zone.get(z_key, [])
                 if len(y_list) >= min_required:
@@ -693,6 +875,25 @@ class GuidedCalibrationSession:
                 self._grace_zone_name = next_zone_name
 
         return None
+
+    def _get_settled_rotation_candidates(self, min_rot_inliers: int) -> List[np.ndarray]:
+        """
+        Trim the initial 0.75 s settle window after CENTER starts (hand/head motion
+        right after pressing 'c') whenever enough steady post-settle candidates remain.
+        """
+        if (
+            self._center_step_start_ts_ms is not None
+            and len(self._candidate_rot_timestamps_ms) == len(self._candidate_rot_mats)
+        ):
+            cutoff_ms = self._center_step_start_ts_ms + 750.0
+            trimmed = [
+                m
+                for ts, m in zip(self._candidate_rot_timestamps_ms, self._candidate_rot_mats)
+                if ts >= cutoff_ms
+            ]
+            if len(trimmed) >= min_rot_inliers:
+                return trimmed
+        return self._candidate_rot_mats
 
     def skip_current_step(self, timestamp_ms: Optional[float] = None) -> Optional[DriverBehaviourProfile]:
         """Manually skip current zone (advances to next or finalizes with synthetic fill)."""
@@ -775,6 +976,18 @@ class GuidedCalibrationSession:
             else:
                 freq_med = float(np.clip(overall_rate, 6.0, 34.0))
                 freq_mad = 4.5
+        elif len(self._session_blinks) >= 2:
+            # Fix 12: measured from raw EAR during the CENTER step (initial calibration).
+            # Duration, rate and amplitude are measured; RCR needs a velocity profile the
+            # session detector does not have, so it stays at the population default.
+            durs = [float(np.clip(b.duration_ms, 70.0, 520.0)) for b in self._session_blinks]
+            dur_med, dur_mad = compute_median_and_scaled_mad(durs, min_floor=35.0)
+            rcr_med, rcr_mad = 0.95, 0.18
+            # Upper-quartile amplitude: blink minima at 15-30 fps under-read full closure.
+            amp_med = float(np.clip(np.percentile([b.amplitude for b in self._session_blinks], 75), 0.04, 0.38))
+            observed_sec = max(10.0, self._collection_sec_by_zone.get(PoseZone.CENTER.value, 0.0))
+            freq_med = float(np.clip(len(self._session_blinks) / (observed_sec / 60.0), 5.0, 38.0))
+            freq_mad = 4.5
         elif len(self._collected_blinks) == 1:
             b0 = self._collected_blinks[0]
             dur_med = float(np.clip(0.6 * b0.duration_ms + 0.4 * 235.0, 160.0, 310.0))
@@ -789,15 +1002,44 @@ class GuidedCalibrationSession:
             amp_med = 0.14
             freq_med, freq_mad = 16.0, 4.5
 
+        measured_p80 = self._measured_center_p80_perclos(amp_med)
         if self._blink_phase_valid_ms >= 5000.0:
             raw_perclos = (self._blink_phase_closed_ms / self._blink_phase_valid_ms) * 100.0
             base_perclos_pct = float(np.clip(raw_perclos, 1.0, 9.5))
+        elif measured_p80 is not None:
+            # Fix 12: measured P80 PERCLOS over the steady CENTER step.
+            base_perclos_pct = measured_p80
         else:
             # Estimate resting closed-eye percentage from personal blink rate * personal blink duration
             est_closed_ms_per_min = freq_med * dur_med
             base_perclos_pct = float(np.clip((est_closed_ms_per_min / 60000.0) * 100.0, 1.5, 8.5))
 
         return dur_med, dur_mad, rcr_med, rcr_mad, freq_med, freq_mad, amp_med, base_perclos_pct
+
+    @property
+    def blinks_sampled(self) -> int:
+        """Blinks that informed the blink baseline (0 = population defaults were used)."""
+        if len(self._collected_blinks) >= 1:
+            return len(self._collected_blinks)
+        return len(self._session_blinks) if len(self._session_blinks) >= 2 else 0
+
+    def _measured_center_p80_perclos(self, amplitude: float) -> Optional[float]:
+        """
+        Fix 12: percentage of steady CENTER time with EAR below the P80 line, measured
+        directly during calibration. None if there is too little data (< 10 s).
+        """
+        total_s = sum(dt for dt, _ in self._center_frame_ears)
+        if total_s < 10.0:
+            return None
+        center_open = self._ear_samples_by_zone.get(PoseZone.CENTER.value, [])
+        if len(center_open) < 5:
+            return None
+        keep = filter_open_eye_samples(center_open)
+        open_med = float(np.median([center_open[i] for i in keep]))
+        fraction = estimate_closed_fraction(amplitude, self.blinks_sampled, open_med)
+        p80 = compute_perclos_p80_threshold(open_med, closure_threshold=open_med, closed_fraction=fraction)
+        closed_s = sum(dt for dt, e in self._center_frame_ears if e < p80)
+        return float(np.clip(100.0 * closed_s / total_s, 0.0, 15.0))
 
     def _finalize(self) -> Optional[DriverBehaviourProfile]:
         """Validate calibration quality, calculate robust baselines, and return DriverBehaviourProfile."""
@@ -807,6 +1049,12 @@ class GuidedCalibrationSession:
         dur_med, dur_mad, rcr_med, rcr_mad, freq_med, freq_mad, amp_med, base_perclos_pct = (
             self._compute_temporal_blink_baselines()
         )
+        if self.blinks_sampled == 0 and not self.blink_only_mode and self.target_zone is None:
+            # Fix 12: say so instead of presenting population defaults as personal values.
+            self.quality_warnings.append(
+                "BLINK_BASELINE_DEFAULTS: No blinks were measured; blink duration/rate/RCR use "
+                "population defaults (profile.temporal_blinks_sampled = 0)."
+            )
 
         # Blink-only recalibration merge into existing profile
         if self.blink_only_mode and self.existing_profile is not None:
@@ -818,7 +1066,7 @@ class GuidedCalibrationSession:
             self.existing_profile.blink_freq_mad_per_min = freq_mad
             self.existing_profile.blink_amplitude_median = amp_med
             self.existing_profile.baseline_perclos_pct = base_perclos_pct
-            self.existing_profile.temporal_blinks_sampled = len(self._collected_blinks)
+            self.existing_profile.temporal_blinks_sampled = self.blinks_sampled
             self.existing_profile.temporal_window_sec = round(
                 max(self._blink_phase_elapsed_sec, self.blink_baseline_duration_sec), 1
             )
@@ -847,15 +1095,21 @@ class GuidedCalibrationSession:
             if step.step_type != "SPATIAL_ZONE":
                 continue
             zk = step.zone.value
-            ears = sorted(self._ear_samples_by_zone.get(zk, []))
-            if len(ears) >= 3:
+            raw_ears = self._ear_samples_by_zone.get(zk, [])
+            if len(raw_ears) >= 3:
+                # Fix 11: drop partial-blink / noisy frames relative to the provisional median,
+                # then keep the original bilateral 10 % trim for residual outliers.
+                keep_idx = filter_open_eye_samples(raw_ears)
+                ears = sorted(raw_ears[i] for i in keep_idx)
                 low_idx = int(len(ears) * 0.10) if len(ears) >= 10 else 0
                 high_idx = len(ears) - (int(len(ears) * 0.10) if len(ears) >= 10 else 0)
                 trimmed_ears = ears[low_idx:high_idx] if high_idx > low_idx else ears
                 ear_med, ear_mad = compute_median_and_scaled_mad(trimmed_ears, min_floor=0.015)
 
-                left_ears = self._ear_left_by_zone.get(zk, [])
-                right_ears = self._ear_right_by_zone.get(zk, [])
+                all_left = self._ear_left_by_zone.get(zk, [])
+                all_right = self._ear_right_by_zone.get(zk, [])
+                left_ears = [all_left[i] for i in keep_idx if i < len(all_left)]
+                right_ears = [all_right[i] for i in keep_idx if i < len(all_right)]
                 ear_l_med = float(np.median(left_ears)) if left_ears else ear_med
                 ear_r_med = float(np.median(right_ears)) if right_ears else ear_med
 
@@ -904,7 +1158,8 @@ class GuidedCalibrationSession:
                         )
                         try:
                             rot_res = aggregate_neutral_rotation_matrix(
-                                self._candidate_rot_mats,
+                                self._get_settled_rotation_candidates(min_rot_inliers),
+                                max_inlier_rms_deg=self.max_neutral_inlier_rms_deg,
                                 min_absolute_inliers=min_rot_inliers,
                             )
                             if rot_res.is_accepted and rot_res.neutral_rot_mat is not None:
@@ -1016,7 +1271,8 @@ class GuidedCalibrationSession:
             )
             try:
                 rot_res = aggregate_neutral_rotation_matrix(
-                    self._candidate_rot_mats,
+                    self._get_settled_rotation_candidates(min_rot_inliers),
+                    max_inlier_rms_deg=self.max_neutral_inlier_rms_deg,
                     min_absolute_inliers=min_rot_inliers,
                 )
                 if rot_res.is_accepted and rot_res.neutral_rot_mat is not None:
@@ -1055,7 +1311,7 @@ class GuidedCalibrationSession:
             zone_baselines=zone_baselines,
             baseline_perclos_pct=base_perclos_pct,
             blink_amplitude_median=amp_med,
-            temporal_blinks_sampled=len(self._collected_blinks),
+            temporal_blinks_sampled=self.blinks_sampled,
             temporal_window_sec=round(
                 self._blink_phase_elapsed_sec if self.include_blink_baseline else sum(s.duration_sec for s in self.steps),
                 1,

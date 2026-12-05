@@ -34,7 +34,7 @@ DriveGuard — Mouth Aspect Ratio (MAR) & Yawn Detection Module (Phase 5).
    - Hysteresis: An episode initiates when MAR >= 0.55 and remains active as long as MAR >= 0.45.
    - Dropout Grace: Temporary invalid observations (< 200 ms) maintain an in-flight candidate
      without corrupting state, but unobserved time is NOT added to measured open-mouth duration.
-   - Prolonged Gap: Tracking gaps exceeding 500 ms cleanly terminate any in-flight candidate.
+   - Prolonged Gap: Tracking gaps exceeding 400 ms cleanly terminate any in-flight candidate.
    - Timestamp Validation: Non-finite, negative, duplicate, or backwards timestamps are rejected
      without corrupting previous valid detector state.
 
@@ -254,7 +254,7 @@ class YawnDetector:
             max_yawn_duration_ms: Maximum realistic yawn duration (default: 8000.0 ms).
             mar_hold_threshold: MAR threshold to sustain an opening episode (default: 0.45).
             dropout_grace_ms: Grace window for transient tracking loss (default: 200.0 ms).
-            max_sampling_gap_ms: Gap threshold triggering episode cancellation (default: 500.0 ms).
+            max_sampling_gap_ms: Gap threshold triggering episode cancellation (default: 400.0 ms).
             closed_baseline_threshold: Upper limit for closed-mouth baseline updates (default: 0.28).
             baseline_alpha: Exponential smoothing factor for baseline tracking (default: 0.02).
         """
@@ -337,7 +337,7 @@ class YawnDetector:
                     current_ts=self._last_valid_ts,
                 )
 
-            # Sampling gap check (> 500 ms): reset any in-flight opening as unobserved
+            # Sampling gap check (> max_sampling_gap_ms, default 400 ms): reset any in-flight opening as unobserved
             if dt > self.max_sampling_gap_ms:
                 self._abort_opening()
                 self._dropout_start_ts = None

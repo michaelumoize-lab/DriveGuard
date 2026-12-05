@@ -29,9 +29,8 @@ import dataclasses
 from enum import Enum
 import logging
 import math
-from collections import deque
 from dataclasses import dataclass
-from typing import Any, Callable, Deque, Dict, Mapping, Optional, Tuple, Union, TYPE_CHECKING
+from typing import Any, Callable, Dict, Mapping, Optional, Tuple, Union, TYPE_CHECKING
 
 import numpy as np
 
@@ -54,9 +53,11 @@ from backend.app.features.ear import (
 )
 from backend.app.features.head_pose import (
     HeadPoseResult,
+    DEFAULT_DASHBOARD_PITCH_DEG,
     PoseZone,
     estimate_head_pose,
     is_valid_rotation_matrix,
+    personal_dashboard_pitch_boundary,
 )
 from backend.app.features.mar import (
     MouthAspectRatioResult,
@@ -69,7 +70,9 @@ from backend.app.features.perclos import (
 from backend.app.features.profile_validation import (
     ActivationStatus,
     RuntimeSnapshot,
+    compute_perclos_p80_threshold,
     compute_zone_thresholds,
+    estimate_closed_fraction,
     evaluate_profile_feasibility,
     validate_profile_structure,
 )
@@ -125,7 +128,6 @@ class DriverFeatureExtractor:
         neutral_rot_mat: Optional[np.ndarray] = None,
         is_mirrored: bool = False,
         open_ear_baseline: Optional[float] = None,
-        auto_adaptive_thresholds: bool = True,
         profile: Optional[DriverBehaviourProfile] = None,
     ) -> None:
         """
@@ -147,9 +149,14 @@ class DriverFeatureExtractor:
             self.neutral_rot_mat = None
         self.neutral_is_mirrored: Optional[bool] = None
         self.is_mirrored = is_mirrored
+        # Fix 10: cache of raw P80 EAR thresholds keyed by (profile fingerprint, zone)
+        self._p80_cache: Dict[Tuple[str, PoseZone], float] = {}
+        self._dashboard_boundary_cache: Tuple[str, float] = ("", DEFAULT_DASHBOARD_PITCH_DEG)
+        self.current_perclos_threshold: Optional[float] = None
+
+        # Only seeds the initial (pre-profile) blink thresholds below; calibrated
+        # per-zone thresholds come from the DriverBehaviourProfile.
         self.open_ear_baseline = open_ear_baseline
-        self.auto_adaptive_thresholds = auto_adaptive_thresholds
-        self._open_ear_history: Deque[float] = deque(maxlen=150)
 
         # Phase 7 PDBP Integration state
         self._profile: Optional[DriverBehaviourProfile] = None
@@ -599,6 +606,56 @@ class DriverFeatureExtractor:
         """
         return evaluate_profile_feasibility(profile)
 
+    @property
+    def current_dashboard_pitch_boundary_deg(self) -> float:
+        """
+        Relative-pitch DASHBOARD boundary for the active profile: halfway between the driver's
+        calibrated CENTER and DASHBOARD head pitch (clamped -14..-6°); -6° without a profile.
+        """
+        snap = self._active_snapshot
+        if snap is None:
+            return DEFAULT_DASHBOARD_PITCH_DEG
+        key = str(getattr(snap, "fingerprint", "") or id(snap))
+        if self._dashboard_boundary_cache[0] == key:
+            return self._dashboard_boundary_cache[1]
+        baselines = getattr(snap, "zone_baselines", None) or {}
+        zc = baselines.get(PoseZone.CENTER.value)
+        zd = baselines.get(PoseZone.DASHBOARD.value)
+        center_pitch = float(zc.pitch_median_deg) if zc is not None else float(snap.neutral_pitch_deg)
+        boundary = personal_dashboard_pitch_boundary(
+            center_pitch,
+            float(zd.pitch_median_deg) if zd is not None else None,
+            int(getattr(zd, "sample_count", 0)) if zd is not None else 0,
+        )
+        self._dashboard_boundary_cache = (key, boundary)
+        return boundary
+
+    def _perclos_p80_threshold(self, zone: PoseZone, closure_threshold: float) -> float:
+        """
+        Fix 10: EAR below which the eye counts as >= 80 % closed for PERCLOS (P80) in `zone`.
+        The blink/microsleep closure threshold is unchanged; PERCLOS alone uses this stricter
+        line so its 8/15/30 % decision thresholds mean what the P80 literature means.
+        """
+        snap = self._active_snapshot
+        if snap is None:
+            return closure_threshold
+        key = (str(getattr(snap, "fingerprint", "") or id(snap)), zone)
+        raw = self._p80_cache.get(key)
+        if raw is None:
+            baselines = snap.zone_baselines
+            zb = baselines.get(zone.value) or baselines.get(PoseZone.CENTER.value)
+            open_ear = float(zb.ear_median) if zb is not None else float(snap.center_ear_median)
+            fraction = estimate_closed_fraction(
+                float(snap.blink_amplitude_median),
+                int(snap.temporal_blinks_sampled),
+                float(snap.center_ear_median),
+            )
+            raw = compute_perclos_p80_threshold(open_ear, closure_threshold=float("inf"), closed_fraction=fraction)
+            if len(self._p80_cache) > 32:
+                self._p80_cache.clear()
+            self._p80_cache[key] = raw
+        return float(min(closure_threshold, raw))
+
     def _is_in_active_blink(self) -> bool:
         """Check if blink detector is currently in an in-flight blink waveform."""
         return self._blink_detector._state in (
@@ -861,10 +918,6 @@ class DriverFeatureExtractor:
             max(self.ear_closure_threshold + 0.03, self.ear_closure_threshold * 1.15),
         )
 
-    def set_calibrated_baseline(self, baseline: Optional[float]) -> None:
-        """Update or clear driver-specific calibrated open-eye EAR baseline."""
-        self.open_ear_baseline = baseline
-
     def extract(
         self,
         landmark_result: FaceLandmarkResult,
@@ -892,6 +945,7 @@ class DriverFeatureExtractor:
                 is_mirrored=mirrored,
                 current_zone=self._last_zone,
                 neutral_is_mirrored=self.neutral_is_mirrored,
+                dashboard_pitch_deg=self.current_dashboard_pitch_boundary_deg,
             )
             self._last_zone = pose_res.zone if pose_res.is_valid else None
             current_zone = pose_res.zone if pose_res.is_valid else PoseZone.CENTER
@@ -1001,6 +1055,7 @@ class DriverFeatureExtractor:
                     closure_threshold=active_c,
                     is_mirrored=mirrored,
                     is_normalized=True,
+                    reopen_threshold=active_r,
                 )
 
                 # 2. Update blink detector using identical threshold pair
@@ -1029,9 +1084,11 @@ class DriverFeatureExtractor:
                 ):
                     self._latched_thresholds = (active_c, active_r)
 
-                # 4. PERCLOS uses consistent hysteretic eye-closure state (aligned with EAR & blink detector)
+                # 4. PERCLOS (P80): eye counts as closed only when >= 80 % closed (Fix 10).
+                p80_threshold = self._perclos_p80_threshold(current_zone, active_c)
+                self.current_perclos_threshold = p80_threshold
                 perclos_is_closed: Optional[bool] = (
-                    bool(ear_res.is_closed or blink_res.is_eye_closed)
+                    bool(ear_res.weighted_ear < p80_threshold)
                     if ear_res.is_valid
                     else None
                 )
@@ -1124,7 +1181,6 @@ class DriverFeatureExtractor:
         self._yawn_detector.reset()
         self._blink_detector.reset()
         self._perclos_calculator.reset()
-        self._open_ear_history.clear()
         self._latched_thresholds = None
         self._pending_thresholds = None
         self._last_zone = None
