@@ -21,7 +21,7 @@ Design Contract:
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 import json
 import logging
 from pathlib import Path
@@ -31,6 +31,7 @@ import numpy as np
 
 from backend.app.features.head_pose import PoseZone
 from backend.app.ai.pdbp_calibration import (
+    RECOMMENDED_MIN_COLLECTION_SEC,
     DriverBehaviourProfile,
     GuidedCalibrationSession,
     create_immutable_profile_snapshot,
@@ -59,9 +60,17 @@ from backend.app.camera.frame_quality import (
     FrameQualityResult,
     QualityStatus,
 )
+from backend.app.camera.positioning_guide import (
+    CAMERA_MOUNT_ANGLED,
+    CAMERA_MOUNT_WEBCAM,
+    WEBCAM_CENTER_MAX_YAW_DEG,
+    get_camera_mount_limits,
+    normalize_camera_mount,
+    resolve_mount_driver_id,
+)
 from backend.app.features import DriverFeatureExtractor, DriverFeatures
 from backend.app.intelligence import DrowsinessAssessment, DrowsinessEngine
-from backend.app.intelligence.reason_codes import OperationalState
+from backend.app.intelligence.reason_codes import DrowsinessState, OperationalState
 from backend.app.schemas.profile import DriverProfileDTO
 from backend.app.services.frame_adapters import AdaptedFrame
 from backend.app.services.profile_store import ProfileStore, profile_store
@@ -211,6 +220,12 @@ class LocalMonitoringConfig:
     cnn_shadow_hz: float = 15.0
     sensitivity_level: str = "STANDARD"
     mirror_suppression_enabled: bool = True
+    camera_mount: str = CAMERA_MOUNT_ANGLED
+    separate_mount_profiles: bool = False
+    # Fix 11: required steady collection time per calibration zone (None = legacy sample count).
+    calibration_min_collection_sec_by_zone: Optional[Dict[str, float]] = field(
+        default_factory=lambda: dict(RECOMMENDED_MIN_COLLECTION_SEC)
+    )
 
 
 @dataclass(frozen=True)
@@ -258,6 +273,8 @@ class ProcessedTelemetrySnapshot:
     calibrated_profile_id: Optional[str] = None
     operational_state: str = OperationalState.MONITORING_ACTIVE.value
     shadow_status: str = "DISABLED"
+    # Fix 6: True only if alarms can actually be heard (real backend + device working).
+    audio_available: bool = False
     shadow_is_authoritative: bool = False
     shadow_left_cnn: Optional[str] = None
     shadow_right_cnn: Optional[str] = None
@@ -320,12 +337,20 @@ class LocalMonitoringService:
         self.config = config or LocalMonitoringConfig()
         self.store = store or profile_store
         self._persist_calibration_to_store = bool(persist_calibration_to_store)
+        self._auto_load_profile = bool(auto_load_profile)
+        self._camera_mount: str = normalize_camera_mount(self.config.camera_mount)
+        self._base_driver_id: str = self.config.driver_id
+        self._active_driver_id: str = (
+            resolve_mount_driver_id(self._base_driver_id, self._camera_mount)
+            if self.config.separate_mount_profiles
+            else self._base_driver_id
+        )
 
         # 1. Resolve driver profile (explicit profile takes priority, else optional disk auto-load)
         if initial_profile is not None:
             profile_loaded: Optional[DriverBehaviourProfile] = initial_profile
         elif auto_load_profile:
-            profile_loaded = self._load_initial_profile(self.config.profile_arg, self.config.driver_id)
+            profile_loaded = self._load_initial_profile(self.config.profile_arg, self._active_driver_id)
         else:
             profile_loaded = None
 
@@ -445,6 +470,72 @@ class LocalMonitoringService:
         return None
 
     @property
+    def camera_mount(self) -> str:
+        """Active camera mount mode: 'webcam' (centered ±8°) or 'angled' (oblique ±32°)."""
+        return self._camera_mount
+
+    @property
+    def active_driver_id(self) -> str:
+        """Active profile driver_id for the current camera mount mode."""
+        return self._active_driver_id
+
+    def get_mount_neutral_warning(self) -> Optional[str]:
+        """
+        Return a short warning if the active profile's calibrated neutral yaw exceeds
+        the centered WEBCAM mount limit (±8°), indicating the profile was calibrated off-center.
+        """
+        if self._camera_mount != CAMERA_MOUNT_WEBCAM:
+            return None
+        prof = self.feature_extractor.profile
+        if prof is None or not self.feature_extractor.is_profile_feasible:
+            return None
+        neutral_yaw = float(getattr(prof, "neutral_yaw_deg", 0.0) or 0.0)
+        if abs(neutral_yaw) > WEBCAM_CENTER_MAX_YAW_DEG:
+            return (
+                f"Saved neutral is {neutral_yaw:+.0f} deg (> +/-{WEBCAM_CENTER_MAX_YAW_DEG:.0f} deg); "
+                "press [c] to recalibrate facing webcam"
+            )
+        return None
+
+    def set_camera_mount(self, camera_mount: str) -> Tuple[str, Optional[str], Optional[str]]:
+        """
+        Switch between 'webcam' (centered ±8°) and 'angled' (oblique ±32°) mount modes.
+        When `separate_mount_profiles` is enabled, swaps to that mount's dedicated saved profile
+        (or enters CALIBRATION_REQUIRED if that mount has not been calibrated yet).
+
+        Returns (active_mount, calibrated_profile_id, warning_or_status_note).
+        """
+        if self.is_calibrating:
+            return (
+                self._camera_mount,
+                self.calibrated_profile_id,
+                "Finish or cancel calibration [c] before switching camera mount.",
+            )
+
+        new_mount = normalize_camera_mount(camera_mount)
+        self._camera_mount = new_mount
+
+        if self.config.separate_mount_profiles:
+            target_driver_id = resolve_mount_driver_id(self._base_driver_id, new_mount)
+            self._active_driver_id = target_driver_id
+            loaded = (
+                self._load_initial_profile(None, target_driver_id)
+                if self._auto_load_profile
+                else None
+            )
+            self.set_profile(loaded)
+            logger.info(
+                "Switched camera mount to '%s' (profile slot='%s', loaded=%s).",
+                new_mount,
+                target_driver_id,
+                self.calibrated_profile_id,
+            )
+        else:
+            logger.info("Switched camera mount to '%s' (shared profile='%s').", new_mount, self._active_driver_id)
+
+        return (self._camera_mount, self.calibrated_profile_id, self.get_mount_neutral_warning())
+
+    @property
     def is_calibrating(self) -> bool:
         return self.calibration_session is not None and self.calibration_session.is_running
 
@@ -500,19 +591,32 @@ class LocalMonitoringService:
             else None
         )
 
+        max_yaw_deg, min_pitch_deg, max_pitch_deg = get_camera_mount_limits(self._camera_mount)
+
         self.calibration_session = GuidedCalibrationSession(
-            driver_id=self.config.driver_id,
+            driver_id=self._active_driver_id,
             four_zone_mode=is_4z,
             three_zone_mode=is_3z,
             step_duration_sec=step_duration_sec or self.config.calibration_step_duration_sec,
             target_zone=t_zone,
             existing_profile=existing_ref,
+            initial_center_max_yaw_deg=max_yaw_deg,
+            initial_center_min_pitch_deg=min_pitch_deg,
+            initial_center_max_pitch_deg=max_pitch_deg,
             is_mirrored=mir,
             include_blink_baseline=include_blink_baseline,
             blink_baseline_duration_sec=blink_baseline_duration_sec,
+            # Fix 11: time-based steps (20 s straight ahead, 5 s per mirror/dashboard zone)
+            min_collection_sec_by_zone=self.config.calibration_min_collection_sec_by_zone,
         )
         self.calibration_session.start(timestamp_ms=timestamp_ms)
-        logger.info("Started guided calibration for driver '%s' (mirrored=%s).", self.config.driver_id, mir)
+        logger.info(
+            "Started guided calibration for driver '%s' (mount=%s, yaw_limit=+/-%.0f deg, mirrored=%s).",
+            self._active_driver_id,
+            self._camera_mount,
+            max_yaw_deg,
+            mir,
+        )
         return self.calibration_session
 
     def skip_calibration_step(self, timestamp_ms: Optional[float] = None) -> Optional[DriverBehaviourProfile]:
@@ -535,6 +639,20 @@ class LocalMonitoringService:
     def cancel_calibration(self) -> None:
         """Cancel any active guided calibration session."""
         self.calibration_session = None
+
+    @property
+    def audio_available(self) -> bool:
+        """Fix 6: whether alarms can actually be heard on this machine."""
+        if self.alert_dispatcher is None:
+            return False
+        return self.alert_dispatcher.is_audio_available
+
+    @property
+    def audio_unavailable_reason(self) -> Optional[str]:
+        engine = getattr(self, "_audio_engine", None)
+        if engine is None:
+            return "Audio engine disabled"
+        return getattr(engine, "audio_unavailable_reason", None)
 
     def toggle_audio(self, timestamp_ms: float = 0.0) -> bool:
         """Toggle runtime audio warnings on/off."""
@@ -711,6 +829,9 @@ class LocalMonitoringService:
                         else "Runtime activation rejected profile."
                     )
                 if ok:
+                    # Calibration blinks/yawns must not carry into monitoring (recorded case:
+                    # PROLONGED_BLINK WARNING at t=0 from blinks made during calibration).
+                    self.drowsiness_engine.temporal_analyzer.clear_event_history()
                     if self.feature_extractor.has_pending_profile:
                         calib_status_msg = (
                             f"CALIBRATION SAVED: '{completed_profile.driver_id}' pending safe activation "
@@ -749,6 +870,8 @@ class LocalMonitoringService:
                 current_state=self.alert_manager.current_state,
                 timestamp_ms=timestamp_ms,
                 is_recovering=self.alert_manager.is_recovering,
+                # Siren only while the hazard is live, not while CRITICAL is merely latched.
+                critical_condition_active=assessment.state == DrowsinessState.CRITICAL_WARNING,
             )
 
         active_profile_id = self.calibrated_profile_id
@@ -794,6 +917,7 @@ class LocalMonitoringService:
             audio_warnings_enabled=(
                 self.alert_dispatcher.is_audio_enabled if self.alert_dispatcher is not None else False
             ),
+            audio_available=self.audio_available,
             luminance=quality.mean_luminance,
             blur_variance=quality.blur_variance,
             optical_status=quality.status.value,

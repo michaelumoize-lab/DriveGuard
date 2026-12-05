@@ -5,6 +5,25 @@
 
 ---
 
+## 0. Implementation Status (local Python system, December 2026)
+
+This specification describes the full design. The running local system (`backend/app`) implements the parts below; anything not listed is design intent, not current behaviour.
+
+| Topic | Implemented behaviour | Code |
+| --- | --- | --- |
+| Decision logic | Deterministic, explainable rule tiers (ATTENTION / WARNING / CRITICAL) with hysteresis and recovery timers. The logistic composite risk score in §4.3 is **not** used. | `intelligence/decision_engine.py` |
+| Eye closure (blinks, microsleeps) | Per-zone personal threshold `min(0.76·median, median − 2.3·MAD)` with hysteresis; one eye shut + other eye below the reopen line counts as closed. After EAR rises above the closure line, the reopen hysteresis may hold "closed" for at most 300 ms (narrowed-but-open eyes do not count as closed). Closures are bridged across camera gaps ≤ 2 s and kept counting if the face disappears while the eyes are closed. | `features/profile_validation.py`, `features/ear.py`, `intelligence/temporal_analyzer.py` |
+| PERCLOS | True P80: time with EAR below `open − 0.8·(open − closed)`, where the closed-eye depth comes from measured blink amplitude (≥ 3 blinks) or a population value (closed EAR ≈ 25 % of open). Thresholds 8 / 15 / 30 % (STANDARD). | `features/feature_extractor.py` (`_perclos_p80_threshold`) |
+| Calibration | Time-based: 20 s steady straight-ahead, 5 s per mirror/dashboard zone. Partial-blink frames (< 0.80 × median) excluded from the open-eye baseline. Blinks are measured from raw EAR during the straight-ahead step. | `ai/pdbp_calibration.py` |
+| Blink RCR and severe-blink count | Computed and logged in telemetry for analysis; **not** used in decisions (needs validation data). RCR stays at the population default unless a full blink-kinematics stream was recorded. | `intelligence/temporal_analyzer.py` |
+| MobileNetV3 eye CNN (§3) | Runs in passive shadow mode for comparison only; not fused into decisions. | `ai/eye_shadow_observer.py` |
+| Pose normalisation (§1.2) | Not a fitted polynomial. Per-zone baselines and thresholds are calibrated instead; EAR is yaw-weighted and pitch-compensated for display only. | `features/ear.py` |
+| Distraction | Off-road dwell ≥ 3.5 s (STANDARD); mirror zones allow 5 s. | `intelligence/decision_engine.py` |
+| Prolonged blinks | WARNING when ≥ 3 blinks of 500–800 ms **and** they are ≥ 30 % of all blinks in 60 s, or mean duration of non-microsleep blinks ≥ preset limit. Microsleep candidates (≥ 800 ms) are handled by the closure rules, not counted here. Calibration blinks are discarded when monitoring starts. | `intelligence/decision_engine.py`, `intelligence/temporal_analyzer.py` |
+| Dashboard zone | Personal boundary: halfway between calibrated straight-ahead and dashboard head pitch, clamped −14° … −6° (−6° without calibration), 2.5° hysteresis. | `features/head_pose.py`, `features/feature_extractor.py` |
+
+---
+
 ## 1. Coordinate & Feature Extraction Formulation
 
 ### 1.1 3D-Aware Eye Aspect Ratio ($\text{EAR}$)

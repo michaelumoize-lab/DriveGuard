@@ -30,6 +30,61 @@ from backend.app.camera.frame_quality import FrameQualityResult, QualityStatus
 from backend.app.features.head_pose import HeadPoseResult
 from backend.app.vision.face_landmarker import FaceLandmarkResult
 
+# Camera Mount Modes & Per-Mount Center Alignment Limits
+CAMERA_MOUNT_WEBCAM: str = "webcam"
+CAMERA_MOUNT_ANGLED: str = "angled"
+
+WEBCAM_CENTER_MAX_YAW_DEG: float = 8.0
+WEBCAM_CENTER_MIN_PITCH_DEG: float = -15.0
+WEBCAM_CENTER_MAX_PITCH_DEG: float = 20.0
+
+ANGLED_CENTER_MAX_YAW_DEG: float = DEFAULT_INITIAL_CENTER_MAX_YAW_DEG
+ANGLED_CENTER_MIN_PITCH_DEG: float = DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG
+ANGLED_CENTER_MAX_PITCH_DEG: float = DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG
+
+
+def normalize_camera_mount(camera_mount: Optional[str]) -> str:
+    """Normalize a camera mount identifier to 'webcam' or 'angled' (default 'angled')."""
+    if camera_mount is not None and str(camera_mount).strip().lower() == CAMERA_MOUNT_WEBCAM:
+        return CAMERA_MOUNT_WEBCAM
+    return CAMERA_MOUNT_ANGLED
+
+
+def get_camera_mount_limits(camera_mount: Optional[str]) -> Tuple[float, float, float]:
+    """
+    Return (max_yaw_deg, min_pitch_deg, max_pitch_deg) for the active camera mount mode.
+    - 'webcam': centered PC/laptop webcam (±8° yaw, [-15°, +20°] pitch)
+    - 'angled': oblique vehicle mount (±32° yaw, [-18°, +22°] pitch)
+    """
+    if normalize_camera_mount(camera_mount) == CAMERA_MOUNT_WEBCAM:
+        return (
+            WEBCAM_CENTER_MAX_YAW_DEG,
+            WEBCAM_CENTER_MIN_PITCH_DEG,
+            WEBCAM_CENTER_MAX_PITCH_DEG,
+        )
+    return (
+        ANGLED_CENTER_MAX_YAW_DEG,
+        ANGLED_CENTER_MIN_PITCH_DEG,
+        ANGLED_CENTER_MAX_PITCH_DEG,
+    )
+
+
+def resolve_mount_driver_id(base_driver_id: str, camera_mount: Optional[str]) -> str:
+    """
+    Derive the mount-isolated profile identifier from a base driver ID:
+    - 'webcam' -> '<base>' (e.g. 'driver_default')
+    - 'angled' -> '<base>_angled' (e.g. 'driver_default_angled')
+    Idempotent if a '_angled' suffix is already present.
+    """
+    clean = (base_driver_id or "driver_default").strip() or "driver_default"
+    if clean.endswith("_angled"):
+        base = clean[: -len("_angled")] or "driver_default"
+    else:
+        base = clean
+    if normalize_camera_mount(camera_mount) == CAMERA_MOUNT_ANGLED:
+        return f"{base}_angled"
+    return base
+
 
 @dataclass
 class CameraPositioningResult:
@@ -63,6 +118,9 @@ class CameraPositioningResult:
     # Primary Actionable Takeaway
     primary_instruction: str
 
+    # Active Camera Mount Mode ("webcam" or "angled")
+    camera_mount: str = CAMERA_MOUNT_ANGLED
+
 
 def evaluate_camera_position(
     landmark_result: Optional[FaceLandmarkResult],
@@ -70,11 +128,16 @@ def evaluate_camera_position(
     quality: Optional[FrameQualityResult],
     frame_width: int = 1280,
     frame_height: int = 720,
+    camera_mount: str = CAMERA_MOUNT_ANGLED,
 ) -> CameraPositioningResult:
     """
-    Evaluates real-time camera alignment for oblique vehicle mounts.
-    Supports driver looking straight ahead at the road (yaw up to ±32° relative to camera).
+    Evaluates real-time camera alignment for either:
+    - 'webcam': centered PC/laptop webcam (±8° yaw, [-15°, +20°] pitch)
+    - 'angled': oblique vehicle mounts (yaw up to ±32°, [-18°, +22°] pitch)
     """
+    mount_mode = normalize_camera_mount(camera_mount)
+    max_yaw_deg, min_pitch_deg, max_pitch_deg = get_camera_mount_limits(mount_mode)
+
     if landmark_result is None or not landmark_result.has_face or landmark_result.landmarks is None:
         return CameraPositioningResult(
             is_optimal=False,
@@ -93,7 +156,12 @@ def evaluate_camera_position(
             face_bbox_norm=(0.4, 0.3, 0.6, 0.7),
             optical_status="UNKNOWN",
             optical_feedback="N/A",
-            primary_instruction="Look down the roadway; position camera so your face is visible.",
+            primary_instruction=(
+                "Face your webcam straight ahead so your face is visible."
+                if mount_mode == CAMERA_MOUNT_WEBCAM
+                else "Look down the roadway; position camera so your face is visible."
+            ),
+            camera_mount=mount_mode,
         )
 
     landmarks = landmark_result.landmarks
@@ -169,28 +237,34 @@ def evaluate_camera_position(
         cent_status = "CENTERED"
         cent_feedback = "Face is well-framed within camera view."
 
-    # 2. Angle Evaluation (supports centered webcams AND oblique vehicle mounts up to ±32° yaw)
+    # 2. Angle Evaluation (mount-aware: Webcam ±8° yaw vs Angled Car Mount ±32° yaw)
     yaw = head_pose.yaw_deg if head_pose else 0.0
     pitch = head_pose.pitch_deg if head_pose else 0.0
     roll = head_pose.roll_deg if head_pose else 0.0
 
     angle_issues = []
-    # Up to ±32.0° yaw and [-18°, +22°] pitch matches initial Center calibration
     if abs(roll) > 14.0:
         angle_status = "TILTED"
         angle_issues.append("Level camera horizontally (camera is rotated sideways).")
-    elif abs(yaw) > DEFAULT_INITIAL_CENTER_MAX_YAW_DEG:
+    elif abs(yaw) > max_yaw_deg:
         angle_status = "TOO_OBLIQUE"
-        angle_issues.append(f"Camera angle is {yaw:+.0f}° (exceeds {DEFAULT_INITIAL_CENTER_MAX_YAW_DEG:.0f}° limit). Turn camera more toward driver.")
-    elif pitch > DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG:
+        if mount_mode == CAMERA_MOUNT_WEBCAM:
+            angle_issues.append(
+                f"Face straight toward webcam ({yaw:+.0f}° yaw exceeds +/-{max_yaw_deg:.0f}° webcam limit). Center head or press [v] for Angled Cam."
+            )
+        else:
+            angle_issues.append(
+                f"Camera angle is {yaw:+.0f}° (exceeds {max_yaw_deg:.0f}° limit). Turn camera more toward driver."
+            )
+    elif pitch > max_pitch_deg:
         angle_status = "TOO_STEEP"
-        angle_issues.append(f"Camera angled too far upward or chin tilted up ({pitch:+.0f}° > +{DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG:.0f}°). Level head or tilt camera slightly down.")
-    elif pitch < DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG:
+        angle_issues.append(f"Camera angled too far upward or chin tilted up ({pitch:+.0f}° > +{max_pitch_deg:.0f}°). Level head or tilt camera slightly down.")
+    elif pitch < min_pitch_deg:
         angle_status = "TOO_STEEP"
-        angle_issues.append(f"Camera angled too far downward or head tilted down ({pitch:+.0f}° < {DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG:.0f}°). Tilt camera slightly up toward eye level.")
+        angle_issues.append(f"Camera angled too far downward or head tilted down ({pitch:+.0f}° < {min_pitch_deg:.0f}°). Tilt camera slightly up toward eye level.")
     else:
         angle_status = "OPTIMAL"
-        mount_desc = "Centered camera" if abs(yaw) <= 8.0 else "Oblique mount"
+        mount_desc = "Webcam" if mount_mode == CAMERA_MOUNT_WEBCAM else ("Centered camera" if abs(yaw) <= 8.0 else "Oblique mount")
         angle_issues.append(f"{mount_desc} angle is optimal ({yaw:+.0f}° yaw, {pitch:+.0f}° pitch).")
 
     angle_feedback = " ".join(angle_issues)
@@ -248,6 +322,7 @@ def evaluate_camera_position(
         optical_status=opt_status,
         optical_feedback=opt_feedback,
         primary_instruction=primary,
+        camera_mount=mount_mode,
     )
 
 
@@ -257,104 +332,170 @@ def draw_positioning_guide(
     is_calibrating: bool = False,
 ) -> np.ndarray:
     """
-    Renders an interactive framing guide and alignment banner for oblique cockpit mounts.
+    Renders a clean, true-BGR interactive framing guide and alignment banner.
     Suppressed automatically during active 4-zone calibration.
     """
     if is_calibrating:
         return canvas
 
+    from backend.app.camera.desktop_hud import (
+        AMBER,
+        AMBER_BG,
+        BG_SLATE_950,
+        BORDER_SLATE,
+        EMERALD,
+        EMERALD_BG,
+        RED,
+        RED_BG,
+        TEXT_MUTED,
+        TEXT_WHITE,
+        TOP_BAR_HEIGHT,
+        blend_rounded_rect,
+        draw_pill,
+        put_fitted_text,
+        wrap_text_lines,
+    )
+
     height, width = canvas.shape[:2]
     font = cv2.FONT_HERSHEY_SIMPLEX
 
-    # Status color
+    # True OpenCV BGR status color
     if not guide_res.has_face:
-        status_color = (239, 68, 68)   # Red-500
+        status_color = RED
+        status_bg = RED_BG
     elif guide_res.is_optimal:
-        status_color = (34, 197, 94)   # Emerald-500
+        status_color = EMERALD
+        status_bg = EMERALD_BG
     else:
-        status_color = (234, 179, 8)   # Amber-500
+        status_color = AMBER
+        status_bg = AMBER_BG
 
     # 1. Dynamic Face Reticle tracking the driver's actual head
-    overlay = canvas.copy()
     if guide_res.has_face:
         min_x, min_y, max_x, max_y = guide_res.face_bbox_norm
-        x1 = max(0, int(min_x * width) - 10)
-        y1 = max(0, int(min_y * height) - 10)
-        x2 = min(width - 1, int(max_x * width) + 10)
-        y2 = min(height - 1, int(max_y * height) + 10)
+        x1 = max(6, int(min_x * width) - 10)
+        y1 = max(TOP_BAR_HEIGHT + 8, int(min_y * height) - 10)
+        x2 = min(width - 7, int(max_x * width) + 10)
+        y2 = min(height - 96, int(max_y * height) + 10)
 
-        # Draw smooth corner brackets around driver's face
-        corner_len = min(28, (x2 - x1) // 4)
-        th = 2
-        # Top-left
-        cv2.line(overlay, (x1, y1), (x1 + corner_len, y1), status_color, th, cv2.LINE_AA)
-        cv2.line(overlay, (x1, y1), (x1, y1 + corner_len), status_color, th, cv2.LINE_AA)
-        # Top-right
-        cv2.line(overlay, (x2, y1), (x2 - corner_len, y1), status_color, th, cv2.LINE_AA)
-        cv2.line(overlay, (x2, y1), (x2, y1 + corner_len), status_color, th, cv2.LINE_AA)
-        # Bottom-left
-        cv2.line(overlay, (x1, y2), (x1 + corner_len, y2), status_color, th, cv2.LINE_AA)
-        cv2.line(overlay, (x1, y2), (x1, y2 - corner_len), status_color, th, cv2.LINE_AA)
-        # Bottom-right
-        cv2.line(overlay, (x2, y2), (x2 - corner_len, y2), status_color, th, cv2.LINE_AA)
-        cv2.line(overlay, (x2, y2), (x2, y2 - corner_len), status_color, th, cv2.LINE_AA)
+        if x2 > x1 + 20 and y2 > y1 + 20:
+            corner_len = min(26, max(12, (x2 - x1) // 4))
+            th = 2
+            # Top-left
+            cv2.line(canvas, (x1, y1), (x1 + corner_len, y1), status_color, th, cv2.LINE_AA)
+            cv2.line(canvas, (x1, y1), (x1, y1 + corner_len), status_color, th, cv2.LINE_AA)
+            # Top-right
+            cv2.line(canvas, (x2, y1), (x2 - corner_len, y1), status_color, th, cv2.LINE_AA)
+            cv2.line(canvas, (x2, y1), (x2, y1 + corner_len), status_color, th, cv2.LINE_AA)
+            # Bottom-left
+            cv2.line(canvas, (x1, y2), (x1 + corner_len, y2), status_color, th, cv2.LINE_AA)
+            cv2.line(canvas, (x1, y2), (x1, y2 - corner_len), status_color, th, cv2.LINE_AA)
+            # Bottom-right
+            cv2.line(canvas, (x2, y2), (x2 - corner_len, y2), status_color, th, cv2.LINE_AA)
+            cv2.line(canvas, (x2, y2), (x2, y2 - corner_len), status_color, th, cv2.LINE_AA)
 
-        # Floating angle badge right above face with live directional cue
-        if guide_res.pitch_deg > DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG:
-            cue = " [TILT CHIN DOWN]"
-        elif guide_res.pitch_deg < DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG:
-            cue = " [LIFT CHIN UP]"
-        elif abs(guide_res.yaw_deg) > DEFAULT_INITIAL_CENTER_MAX_YAW_DEG:
-            cue = " [FACE FORWARD]"
-        elif abs(guide_res.roll_deg) > 14.0:
-            cue = " [LEVEL MOUNT]"
-        else:
-            cue = " [ALIGNED]"
-        badge_text = f"Pose: Y:{guide_res.yaw_deg:+.0f}\xb0 P:{guide_res.pitch_deg:+.0f}\xb0{cue}"
-        cv2.putText(overlay, badge_text, (x1, max(24, y1 - 8)), font, 0.40, status_color, 1, cv2.LINE_AA)
+            # Compact floating cue pill above face reticle (ASCII-safe, never under top bar)
+            max_yaw_deg, min_pitch_deg, max_pitch_deg = get_camera_mount_limits(guide_res.camera_mount)
+            if guide_res.pitch_deg > max_pitch_deg:
+                cue = "TILT CHIN DOWN"
+            elif guide_res.pitch_deg < min_pitch_deg:
+                cue = "LIFT CHIN UP"
+            elif abs(guide_res.yaw_deg) > max_yaw_deg:
+                cue = (
+                    "FACE WEBCAM"
+                    if normalize_camera_mount(guide_res.camera_mount) == CAMERA_MOUNT_WEBCAM
+                    else "FACE FORWARD"
+                )
+            elif abs(guide_res.roll_deg) > 14.0:
+                cue = "LEVEL CAMERA"
+            elif guide_res.distance_status == "TOO_CLOSE":
+                cue = "MOVE BACK"
+            elif guide_res.distance_status == "TOO_FAR":
+                cue = "MOVE CLOSER"
+            else:
+                cue = f"ALIGNED (Y:{guide_res.yaw_deg:+.0f} P:{guide_res.pitch_deg:+.0f})"
 
-    # 2. Cockpit Safe-Zone Margins (Dashed subtle border)
-    safe_x1, safe_y1 = int(0.12 * width), int(0.12 * height)
-    safe_x2, safe_y2 = int(0.88 * width), int(0.85 * height)
-    cv2.rectangle(overlay, (safe_x1, safe_y1), (safe_x2, safe_y2), (71, 85, 105), 1)
-    cv2.putText(overlay, "CABIN MIRROR-CHECK MARGIN", (safe_x1 + 8, safe_y1 + 16), font, 0.34, (100, 116, 139), 1, cv2.LINE_AA)
+            pill_y = max(TOP_BAR_HEIGHT + 18, y1 - 14)
+            draw_pill(
+                canvas,
+                cue,
+                (x1 + x2) // 2,
+                pill_y,
+                status_color,
+                status_bg,
+                border_color=status_color,
+                scale=0.36,
+                pad_x=8,
+                pad_y=3,
+                align="center",
+            )
 
-    cv2.addWeighted(overlay, 0.80, canvas, 0.20, 0, canvas)
+    # 2. Subtle Safe-Zone Framing Box (offset safely below the 48px top header bar)
+    safe_x1 = int(0.14 * width)
+    safe_y1 = max(TOP_BAR_HEIGHT + 10, int(0.14 * height))
+    safe_x2 = int(0.86 * width)
+    safe_y2 = min(height - 96, int(0.84 * height))
+    if safe_x2 > safe_x1 + 40 and safe_y2 > safe_y1 + 40:
+        cv2.rectangle(canvas, (safe_x1, safe_y1), (safe_x2, safe_y2), BORDER_SLATE, 1, cv2.LINE_AA)
 
-    # 3. Bottom Positioning Guide Banner
-    banner_h = 76
-    banner_y = height - banner_h - 14
-    sub = canvas.copy()
-    bg_color = (6, 78, 59) if guide_res.is_optimal else ((15, 23, 42) if guide_res.has_face else (50, 10, 10))
-    cv2.rectangle(sub, (16, banner_y), (width - 16, banner_y + banner_h), bg_color, -1)
-    cv2.addWeighted(sub, 0.88, canvas, 0.12, 0, canvas)
-    cv2.rectangle(canvas, (16, banner_y), (width - 16, banner_y + banner_h), status_color, 2)
+    # 3. Sleek Bottom Positioning Guide Card (auto-wraps guidance to 1-2 lines so nothing is cut off)
+    bx1, bx2 = 14, width - 14
+    inner_w = (bx2 - bx1) - 28
+    instr_scale = 0.40 if width >= 720 else 0.37
+    instr_lines = wrap_text_lines(f"> {guide_res.primary_instruction}", font, instr_scale, inner_w, 1, max_lines=2)
+    extra_h = (len(instr_lines) - 1) * 18 if len(instr_lines) > 1 else 0
+    banner_h = 72 + extra_h
+    banner_y = height - banner_h - 12
+    card_bg = EMERALD_BG if guide_res.is_optimal else (BG_SLATE_950 if guide_res.has_face else RED_BG)
+    blend_rounded_rect(
+        canvas,
+        bx1,
+        banner_y,
+        bx2,
+        banner_y + banner_h,
+        card_bg,
+        alpha=0.90,
+        radius=12,
+        border_color=status_color,
+        border_thickness=2,
+    )
 
-    # Banner Line 1: Header / Title + Badges
+    # Line 1: Title (left) & Pose Telemetry (right)
     y_l1 = banner_y + 24
+    mount_tag = "WEBCAM" if normalize_camera_mount(guide_res.camera_mount) == CAMERA_MOUNT_WEBCAM else "ANGLED"
     if guide_res.is_optimal:
-        header_text = "CAMERA POSITION OPTIMAL: READY FOR CALIBRATION (Press 'c')"
-        h_color = (34, 197, 94)
+        header_text = (
+            f"READY [{mount_tag}] - Press [c] to calibrate"
+            if width < 760
+            else f"POSITION READY [{mount_tag}]  -  Press [c] to start 4-zone calibration"
+        )
     elif not guide_res.has_face:
-        header_text = "CAMERA POSITIONING GUIDE: SIT NATURALLY FACING FORWARD"
-        h_color = (239, 68, 68)
+        header_text = (
+            f"POSITIONING [{mount_tag}] - Face camera"
+            if width < 760
+            else f"POSITIONING GUIDE [{mount_tag}]  -  Sit naturally facing the camera"
+        )
     else:
-        header_text = "CAMERA POSITIONING GUIDE: Look straight ahead comfortably (centered or angled mount)"
-        h_color = (234, 179, 8)
+        header_text = (
+            f"POSITIONING [{mount_tag}] - Adjust framing"
+            if width < 760
+            else f"POSITIONING GUIDE [{mount_tag}]  -  Adjust framing before calibrating"
+        )
 
-    cv2.putText(canvas, header_text, (28, y_l1), font, 0.43, h_color, 1, cv2.LINE_AA)
+    right_text = f"Y:{guide_res.yaw_deg:+.0f} P:{guide_res.pitch_deg:+.0f} | [v] Mount | [p] Hide"
+    (rw, _), _ = cv2.getTextSize(right_text, font, 0.35, 1)
+    if (bx2 - bx1) > rw + 260:
+        cv2.putText(canvas, right_text, (bx2 - 14 - rw, y_l1), font, 0.35, TEXT_MUTED, 1, cv2.LINE_AA)
+        max_h_w = (bx2 - 14 - rw - 14) - (bx1 + 14)
+    else:
+        max_h_w = inner_w
 
-    # Alignment mini-badges on right of Line 1
-    dist_badge = f"Dist:{guide_res.distance_status}"
-    ang_badge = f"Angle:{guide_res.angle_status} (Y:{guide_res.yaw_deg:+.0f}\xb0 P:{guide_res.pitch_deg:+.0f}\xb0)"
-    b_txt = f"{dist_badge}  |  {ang_badge}"
-    (bw, _), _ = cv2.getTextSize(b_txt, font, 0.38, 1)
-    if width - 28 - bw > 400:
-        cv2.putText(canvas, b_txt, (width - 28 - bw, y_l1), font, 0.38, (148, 163, 184), 1, cv2.LINE_AA)
+    put_fitted_text(canvas, header_text, bx1 + 14, y_l1, font, 0.40, status_color, max_h_w, 1)
 
-    # Banner Line 2: Real-time actionable guidance
-    y_l2 = banner_y + 54
-    instr_text = guide_res.primary_instruction
-    cv2.putText(canvas, f">> {instr_text}", (28, y_l2), font, 0.44, (255, 255, 255), 1, cv2.LINE_AA)
+    # Line 2+: Wrapped Actionable Guidance
+    y_l2 = banner_y + 50
+    for line in instr_lines:
+        put_fitted_text(canvas, line, bx1 + 14, y_l2, font, instr_scale, TEXT_WHITE, inner_w, 1)
+        y_l2 += 18
 
     return canvas

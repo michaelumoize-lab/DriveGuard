@@ -37,7 +37,8 @@ CSV_COLUMNS = [
     "rel_roll_deg",
     "ear_left",
     "ear_right",
-    "ear_compensated",
+    "ear_weighted",  # yaw-weighted EAR: the value the closure decision is based on
+    "ear_compensated",  # pitch-compensated, display/baseline only (does not decide closure)
     "ear_closure_threshold",
     "is_eye_closed",
     "is_geometric_valid",

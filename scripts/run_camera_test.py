@@ -44,8 +44,21 @@ from backend.app.alerts import (
 )
 from backend.app.camera.camera_config import make_filename_safe, sanitize_source_identifier
 from backend.app.camera.camera_manager import create_camera, discover_local_devices
+from backend.app.camera.desktop_hud import (
+    _blend_rect,
+    draw_diagnostic_hud,
+    draw_pill,
+    put_fitted_text,
+    truncate_middle,
+)
 from backend.app.camera.frame_quality import FrameQualityResult, QualityStatus
-from backend.app.camera.positioning_guide import draw_positioning_guide, evaluate_camera_position
+from backend.app.camera.positioning_guide import (
+    CAMERA_MOUNT_ANGLED,
+    CAMERA_MOUNT_WEBCAM,
+    draw_positioning_guide,
+    evaluate_camera_position,
+    get_camera_mount_limits,
+)
 from backend.app.camera.session_recorder import SessionRecorder
 from backend.app.features import DriverFeatureExtractor, DriverFeatures
 from backend.app.intelligence import DrowsinessAssessment
@@ -68,578 +81,6 @@ logging.basicConfig(
 logger = logging.getLogger("driveguard.benchmark")
 
 
-def truncate_middle(text: str, max_chars: int = 32) -> str:
-    """Truncates text in the middle if it exceeds max_chars."""
-    if len(text) <= max_chars:
-        return text
-    half = max(1, (max_chars - 3) // 2)
-    return text[:half] + "..." + text[-half:]
-
-
-def put_fitted_text(
-    canvas: np.ndarray,
-    text: str,
-    x: int,
-    y: int,
-    font: int,
-    scale: float,
-    color: tuple,
-    max_w: int,
-    thickness: int = 1,
-) -> int:
-    """
-    Renders text guaranteed not to exceed max_w pixels.
-    If text exceeds max_w, dynamically truncates with ellipsis.
-    Returns rendered text width.
-    """
-    (tw, _), _ = cv2.getTextSize(text, font, scale, thickness)
-    if tw <= max_w:
-        cv2.putText(canvas, text, (x, y), font, scale, color, thickness, cv2.LINE_AA)
-        return tw
-
-    ellipsis_w, _ = cv2.getTextSize("...", font, scale, thickness)[0]
-    avail_w = max_w - ellipsis_w
-    if avail_w <= 10:
-        return 0
-
-    low, high = 1, len(text)
-    best_len = 1
-    while low <= high:
-        mid = (low + high) // 2
-        sub_w = cv2.getTextSize(text[:mid], font, scale, thickness)[0][0]
-        if sub_w <= avail_w:
-            best_len = mid
-            low = mid + 1
-        else:
-            high = mid - 1
-
-    truncated = text[:best_len] + "..."
-    cv2.putText(canvas, truncated, (x, y), font, scale, color, thickness, cv2.LINE_AA)
-    return cv2.getTextSize(truncated, font, scale, thickness)[0][0]
-
-
-def _blend_rect(
-    canvas: np.ndarray,
-    x1: int,
-    y1: int,
-    x2: int,
-    y2: int,
-    bgr_color: Tuple[int, int, int],
-    alpha: float,
-) -> None:
-    """Alpha-blend a solid rectangle directly into a clipped ROI slice without copying the full frame."""
-    h, w = canvas.shape[:2]
-    cx1 = max(0, min(w, int(x1)))
-    cy1 = max(0, min(h, int(y1)))
-    cx2 = max(0, min(w, int(x2)))
-    cy2 = max(0, min(h, int(y2)))
-    if cx2 <= cx1 or cy2 <= cy1:
-        return
-    roi = canvas[cy1:cy2, cx1:cx2]
-    fill = np.empty_like(roi)
-    fill[:] = bgr_color
-    cv2.addWeighted(fill, alpha, roi, 1.0 - alpha, 0, roi)
-
-
-def draw_pill(
-    canvas: np.ndarray,
-    text: str,
-    x: int,
-    y: int,
-    fg_color: tuple,
-    bg_color: tuple,
-    border_color: Optional[tuple] = None,
-    scale: float = 0.40,
-    thickness: int = 1,
-    pad_x: int = 7,
-    pad_y: int = 3,
-    align: str = "right",
-) -> Tuple[int, int, int, int]:
-    """
-    Renders a styled pill badge and returns its (x1, y1, x2, y2) bounds.
-    """
-    font = cv2.FONT_HERSHEY_SIMPLEX
-    (tw, th), _ = cv2.getTextSize(text, font, scale, thickness)
-    pill_w = tw + pad_x * 2
-    pill_h = th + pad_y * 2
-
-    if align == "right":
-        x2 = x
-        x1 = x - pill_w
-    else:
-        x1 = x
-        x2 = x + pill_w
-
-    y1 = y - th - pad_y
-    y2 = y1 + pill_h
-
-    cv2.rectangle(canvas, (x1, y1), (x2, y2), bg_color, -1)
-    if border_color is not None:
-        cv2.rectangle(canvas, (x1, y1), (x2, y2), border_color, 1, cv2.LINE_AA)
-    cv2.putText(canvas, text, (x1 + pad_x, y), font, scale, fg_color, thickness, cv2.LINE_AA)
-    return x1, y1, x2, y2
-
-
-def draw_diagnostic_hud(
-    frame: np.ndarray,
-    source_id: str,
-    actual_res: tuple[int, int],
-    ingestion_fps: float,
-    display_fps: float,
-    frame_age_ms: float,
-    buffer_stats: dict,
-    quality: Optional[FrameQualityResult] = None,
-    landmark_result: Optional[FaceLandmarkResult] = None,
-    driver_features: Optional[DriverFeatures] = None,
-    assessment: Optional[DrowsinessAssessment] = None,
-    draw_mesh: bool = False,
-    draw_eyes: bool = True,
-    calibration_info: Optional[tuple] = None,
-    calibration_banner: Optional[str] = None,
-    calibrated_profile_name: Optional[str] = None,
-    recording_info: Optional[Tuple[bool, float, int]] = None,
-    show_position_guide: bool = False,
-    alert_state: Optional[AlertState] = None,
-    is_recovering: bool = False,
-    audio_warnings_enabled: bool = True,
-    audio_feedback_banner: Optional[str] = None,
-    shadow_telemetry: Optional[BinocularShadowTelemetry] = None,
-    shadow_enabled: bool = False,
-    active_reason_text: Optional[str] = None,
-) -> np.ndarray:
-    """
-    Renders a semi-transparent diagnostic overlay with real-time performance indicators,
-    optical quality metrics (Phase 3), facial landmark tracking (Phase 4),
-    physiological feature extraction (Phase 5), drowsiness intelligence state (Phase 6),
-    alert state machine / audio warning indicators (Phase 8),
-    and passive MobileNetV3 eye CNN shadow observer diagnostics (Phase B1).
-    Guarantees responsive layout with zero text overlaps across all resolutions.
-    """
-    canvas = frame.copy()
-    height, width = canvas.shape[:2]
-    font = cv2.FONT_HERSHEY_SIMPLEX
-
-    # 1. Top Panel (Banner Height 192px with Glassmorphic Slate-900 Overlay)
-    banner_height = 192
-    _blend_rect(canvas, 0, 0, width, banner_height, (15, 23, 42), 0.82)
-    # Bottom border line of top banner
-    cv2.line(canvas, (0, banner_height), (width, banner_height), (51, 65, 85), 1)
-
-    # -------------------------------------------------------------
-    # ROW 1 (Y = 22): Title (Left) + System Status Badges (Right)
-    # -------------------------------------------------------------
-    y_row1 = 22
-    # Left: App Title & Subtitle
-    title_text = "DriveGuard AI" if width >= 700 else "DriveGuard"
-    (tw, th), _ = cv2.getTextSize(title_text, font, 0.54, 2)
-    cv2.putText(canvas, title_text, (16, y_row1), font, 0.54, (255, 255, 255), 2, cv2.LINE_AA)
-
-    version_text = "Phase 8"
-    (vw, vh), _ = cv2.getTextSize(version_text, font, 0.38, 1)
-    vx = 16 + tw + 8
-    cv2.putText(canvas, version_text, (vx, y_row1), font, 0.38, (148, 163, 184), 1, cv2.LINE_AA)
-    title_reserved_x = vx + vw + 16
-
-    # Dynamic Right-to-Left Status Badges
-    cur_x = width - 16
-
-    # 0. Recording Badge (if recording active)
-    if recording_info is not None and recording_info[0]:
-        rec_active, rec_elapsed, rec_frames = recording_info
-        rec_m = int(rec_elapsed // 60)
-        rec_s = int(rec_elapsed % 60)
-        rec_text = f"[REC {rec_m:02d}:{rec_s:02d} | {rec_frames}f]" if width >= 800 else f"[REC {rec_m:02d}:{rec_s:02d}]"
-        rec_color = (239, 68, 68)  # Red-500
-        rec_bg = (50, 10, 10)
-        bx0, _, _, _ = draw_pill(canvas, rec_text, cur_x, y_row1, rec_color, rec_bg, rec_color, 0.40, 1, 7, 3, "right")
-        cur_x = bx0 - 8
-
-    # 1. FPS Badge
-    if ingestion_fps >= 25.0:
-        fps_color = (34, 197, 94)  # Emerald-500
-        fps_bg = (12, 35, 25)
-        fps_text = "[STABLE | " + f"{ingestion_fps:.1f} FPS]" if width >= 800 else f"[{ingestion_fps:.1f} FPS]"
-    elif ingestion_fps >= 15.0:
-        fps_color = (234, 179, 8)  # Amber-500
-        fps_bg = (35, 30, 12)
-        fps_text = "[JITTER | " + f"{ingestion_fps:.1f} FPS]" if width >= 800 else f"[{ingestion_fps:.1f} FPS]"
-    else:
-        fps_color = (239, 68, 68)  # Red-500
-        fps_bg = (40, 15, 15)
-        fps_text = "[LOW | " + f"{ingestion_fps:.1f} FPS]" if width >= 800 else f"[{ingestion_fps:.1f} FPS]"
-
-    bx1, _, _, _ = draw_pill(canvas, fps_text, cur_x, y_row1, fps_color, fps_bg, fps_color, 0.40, 1, 7, 3, "right")
-    cur_x = bx1 - 8
-
-    # 2. Optical Quality Badge
-    if quality is not None:
-        if quality.status == QualityStatus.EXCELLENT:
-            qual_color = (34, 197, 94)
-            qual_bg = (12, 35, 25)
-            qual_text = "[OPTICAL: OK]"
-        elif quality.status in (QualityStatus.POOR_LIGHTING, QualityStatus.BLURRY):
-            qual_color = (234, 179, 8)
-            qual_bg = (35, 30, 12)
-            qual_text = f"[{quality.status.value}]"
-        else:
-            qual_color = (239, 68, 68)
-            qual_bg = (40, 15, 15)
-            qual_text = "[DEGRADED]"
-        (qw, _), _ = cv2.getTextSize(qual_text, font, 0.40, 1)
-        if cur_x - (qw + 22) > title_reserved_x + 220:
-            bx1, _, _, _ = draw_pill(canvas, qual_text, cur_x, y_row1, qual_color, qual_bg, qual_color, 0.40, 1, 7, 3, "right")
-            cur_x = bx1 - 8
-
-    # 3. Landmark Tracking Badge (Phase 4)
-    if landmark_result is not None:
-        if landmark_result.status == FaceLandmarkStatus.TRACKING:
-            lm_color = (34, 197, 94)
-            lm_bg = (12, 35, 25)
-            lm_text = f"[AI: TRACKING {landmark_result.inference_latency_ms:.0f}ms]" if width >= 720 else "[AI: OK]"
-        elif landmark_result.status == FaceLandmarkStatus.FACE_LOST_GRACE:
-            lm_color = (234, 179, 8)
-            lm_bg = (35, 30, 12)
-            lm_text = "[AI: GRACE]"
-        else:
-            lm_color = (239, 68, 68)
-            lm_bg = (40, 15, 15)
-            lm_text = f"[AI: {landmark_result.status.value}]"
-        (lw, _), _ = cv2.getTextSize(lm_text, font, 0.40, 1)
-        if cur_x - (lw + 22) > title_reserved_x + 140:
-            bx1, _, _, _ = draw_pill(canvas, lm_text, cur_x, y_row1, lm_color, lm_bg, lm_color, 0.40, 1, 7, 3, "right")
-            cur_x = bx1 - 8
-
-    # 3b. Audio Warnings Badge (Phase 8)
-    if audio_warnings_enabled:
-        audio_color = (34, 197, 94)  # Emerald-500
-        audio_bg = (12, 35, 25)
-        audio_text = "[AUDIO: ON]"
-    else:
-        audio_color = (148, 163, 184)  # Slate-400
-        audio_bg = (30, 41, 59)
-        audio_text = "[AUDIO: OFF]"
-    (aw, _), _ = cv2.getTextSize(audio_text, font, 0.40, 1)
-    if cur_x - (aw + 22) > title_reserved_x + 80:
-        bx1, _, _, _ = draw_pill(canvas, audio_text, cur_x, y_row1, audio_color, audio_bg, audio_color, 0.40, 1, 7, 3, "right")
-        cur_x = bx1 - 8
-
-    # 3c. CNN Shadow Badge (Phase B1)
-    if shadow_enabled:
-        sh_color = (56, 189, 248)  # Sky-400
-        sh_bg = (15, 35, 55)
-        sh_text = "[SHADOW: ON]"
-    else:
-        sh_color = (148, 163, 184)  # Slate-400
-        sh_bg = (30, 41, 59)
-        sh_text = "[SHADOW: OFF]"
-    (sw_w, _), _ = cv2.getTextSize(sh_text, font, 0.40, 1)
-    if cur_x - (sw_w + 22) > title_reserved_x + 80:
-        bx1, _, _, _ = draw_pill(canvas, sh_text, cur_x, y_row1, sh_color, sh_bg, sh_color, 0.40, 1, 7, 3, "right")
-        cur_x = bx1 - 8
-
-    # 4. Alert State Badge (Phase 8)
-    effective_alert = alert_state
-    if effective_alert is None and assessment is not None:
-        effective_alert = map_drowsiness_state_to_alert_state(assessment.state)
-    if effective_alert is None:
-        effective_alert = AlertState.NORMAL
-
-    state_color = effective_alert.hud_color_bgr
-    rec_suffix = " | RECOVERING" if is_recovering else ""
-    state_badge = f"[{effective_alert.value}{rec_suffix}]"
-    state_bg = (
-        (6, 78, 59) if effective_alert == AlertState.NORMAL
-        else ((35, 28, 10) if effective_alert == AlertState.ATTENTION
-        else ((45, 20, 10) if effective_alert == AlertState.WARNING
-        else (60, 10, 10)))
-    )
-    (sw, _), _ = cv2.getTextSize(state_badge, font, 0.42, 1)
-    if cur_x - (sw + 22) >= title_reserved_x:
-        draw_pill(canvas, state_badge, cur_x, y_row1, state_color, state_bg, state_color, 0.42, 1, 8, 4, "right")
-
-    # -------------------------------------------------------------
-    # ROW 2 (Y = 47): Ocular Profile Status (Left) & Stream Info (Right)
-    # -------------------------------------------------------------
-    y_row2 = 47
-    if calibrated_profile_name:
-        prof_badge = f"[PROFILE: {calibrated_profile_name} — OCULAR ACTIVE]" if width >= 850 else f"[PROFILE: {calibrated_profile_name}]"
-        p_fg = (56, 189, 248)  # Sky-400
-        p_bg = (15, 35, 55)
-        p_border = (56, 189, 248)
-    else:
-        prof_badge = "[OCULAR MONITORING OFF — CALIBRATION REQUIRED (Press 'c')]" if width >= 800 else "[OCULAR OFF: CALIBRATE]"
-        p_fg = (234, 179, 8)  # Amber-500
-        p_bg = (35, 28, 10)
-        p_border = (234, 179, 8)
-
-    _, _, px2, _ = draw_pill(canvas, prof_badge, 16, y_row2, p_fg, p_bg, p_border, 0.40, 1, 7, 3, "left")
-    prof_end_x = px2 + 16
-
-    # Stream Telemetry on Right of Row 2
-    w_res, h_res = actual_res
-    avail_stream_w = width - 16 - prof_end_x
-    if avail_stream_w > 100:
-        clean_src = truncate_middle(str(source_id), 18 if width < 1000 else 28)
-        stream_str = f"Source: {clean_src} | {w_res}x{h_res} | Ingestion: {ingestion_fps:.1f}fps | Display: {display_fps:.1f}fps"
-        (stw, sth), _ = cv2.getTextSize(stream_str, font, 0.39, 1)
-        if stw > avail_stream_w:
-            stream_str = f"{w_res}x{h_res} | {ingestion_fps:.1f}fps | Latency: {frame_age_ms:.0f}ms"
-            (stw, sth), _ = cv2.getTextSize(stream_str, font, 0.39, 1)
-        if stw <= avail_stream_w:
-            sx = width - 16 - stw
-            cv2.putText(canvas, stream_str, (sx, y_row2), font, 0.39, (148, 163, 184), 1, cv2.LINE_AA)
-
-    # Subtle horizontal divider line
-    cv2.line(canvas, (16, 57), (width - 16, 57), (30, 41, 59), 1)
-
-    # -------------------------------------------------------------
-    # ROW 3 (Y = 76): Physiological Features (Phase 5)
-    # -------------------------------------------------------------
-    y_row3 = 76
-    if driver_features is not None and driver_features.has_face:
-        ear = driver_features.ear
-        pose = driver_features.head_pose
-        mar = driver_features.mar
-        blink = driver_features.blink
-        perclos = driver_features.perclos
-
-        if calibrated_profile_name:
-            pose_str = f"Pose: {pose.zone.value} (rel: P:{pose.rel_pitch_deg:+.0f}\xb0 Y:{pose.rel_yaw_deg:+.0f}\xb0 | raw: P:{pose.pitch_deg:+.0f}\xb0 Y:{pose.yaw_deg:+.0f}\xb0)"
-        else:
-            pose_str = f"Pose: {pose.zone.value} (P:{pose.pitch_deg:+.0f}\xb0 Y:{pose.yaw_deg:+.0f}\xb0)"
-
-        perclos_str = (
-            f"PERCLOS: {perclos.perclos_pct:.1f}%"
-            if perclos.is_reliable
-            else f"PERCLOS: N/A ({perclos.coverage_pct:.0f}% cov)"
-        )
-        telemetry_line_3 = (
-            f"EAR: {ear.weighted_ear:.2f} (thr:{ear.closure_threshold:.2f} L:{ear.left_ear:.2f} R:{ear.right_ear:.2f}) | "
-            f"{perclos_str} | "
-            f"Blinks: {blink.total_blink_count} | "
-            f"MAR: {mar.mar:.2f} (Yawns: {mar.total_yawn_count}) | "
-            f"{pose_str}"
-        )
-        features_color = (56, 189, 248)  # Sky-400
-    elif driver_features is not None:
-        telemetry_line_3 = f"Physiological Features: [NO FACE DETECTED — {driver_features.face_status.value}]"
-        features_color = (148, 163, 184)
-    else:
-        telemetry_line_3 = "Physiological Features: N/A"
-        features_color = (148, 163, 184)
-
-    put_fitted_text(canvas, telemetry_line_3, 16, y_row3, font, 0.41, features_color, width - 32, 1)
-
-    # -------------------------------------------------------------
-    # ROW 4 (Y = 98): Alert State & Drowsiness Intelligence (Phase 8)
-    # -------------------------------------------------------------
-    y_row4 = 98
-    effective_alert = alert_state
-    if effective_alert is None and assessment is not None:
-        effective_alert = map_drowsiness_state_to_alert_state(assessment.state)
-    if effective_alert is None:
-        effective_alert = AlertState.NORMAL
-
-    state_color = effective_alert.hud_color_bgr
-    rec_str = "[RECOVERING] " if is_recovering else ""
-    if assessment is not None:
-        reason_text = active_reason_text or assessment.primary_reason_text
-        intel_line = (
-            f"Alert State: {effective_alert.value} (Sev {effective_alert.severity}) | "
-            f"{rec_str}Conf: {assessment.confidence.overall_confidence:.2f} [{assessment.confidence.tier.value}] | "
-            f"Reason: {reason_text}"
-        )
-        put_fitted_text(canvas, intel_line, 16, y_row4, font, 0.41, state_color, width - 32, 1)
-    else:
-        intel_line = f"Alert State: {effective_alert.value} (Sev {effective_alert.severity}) | {rec_str}Nominal Monitoring"
-        put_fitted_text(canvas, intel_line, 16, y_row4, font, 0.41, (148, 163, 184), width - 32, 1)
-
-    # -------------------------------------------------------------
-    # ROW 5 (Y = 120): Optical Quality & Diagnostics
-    # -------------------------------------------------------------
-    y_row5 = 120
-    ai_info = f"AI Latency: {landmark_result.inference_latency_ms:.1f}ms" if landmark_result else "AI: N/A"
-    dropped = buffer_stats.get("total_dropped", 0)
-    if quality is not None:
-        telemetry_line_2 = (
-            f"Luminance: {quality.mean_luminance:.1f} ({quality.lighting.value}) | "
-            f"Sharpness: {quality.blur_variance:.1f} ({quality.blur.value}) | "
-            f"Frame Latency: {frame_age_ms:.1f}ms | {ai_info} | Dropped: {dropped}"
-        )
-    else:
-        telemetry_line_2 = f"Frame Latency: {frame_age_ms:.1f}ms | {ai_info} | Dropped: {dropped}"
-
-    put_fitted_text(canvas, telemetry_line_2, 16, y_row5, font, 0.40, (148, 163, 184), width - 32, 1)
-
-    # -------------------------------------------------------------
-    # ROW 6 (Y = 144): CNN Shadow Diagnostics (Phase B1 - Experimental Observer)
-    # -------------------------------------------------------------
-    y_row6 = 144
-    if not shadow_enabled:
-        shadow_str = "[EXP] CNN SHADOW: OFF (Press 'x' to enable shadow observer)"
-        shadow_color = (100, 116, 139)  # Slate-500
-    elif shadow_telemetry is None:
-        shadow_str = "[EXP] CNN SHADOW: INITIALIZING / IDLE..."
-        shadow_color = (234, 179, 8)  # Amber-500
-    elif shadow_telemetry.status_label == "STALE":
-        shadow_str = f"[EXP] CNN SHADOW: STALE (>200ms) | Age: {frame_age_ms:.0f}ms | Drops: {shadow_telemetry.worker_queue_depth}"
-        shadow_color = (234, 179, 8)
-    elif shadow_telemetry.status_label == "ERROR":
-        shadow_str = "[EXP] CNN SHADOW: INFERENCE ERROR (Webcam unaffected)"
-        shadow_color = (239, 68, 68)  # Red-500
-    elif shadow_telemetry.status_label == "QUALITY_REJECTED":
-        shadow_str = f"[EXP] CNN SHADOW: CROPS REJECTED (Low quality / occlusion) | Latency: {shadow_telemetry.inference_latency_ms:.1f}ms"
-        shadow_color = (148, 163, 184)
-    else:
-        # ACTIVE
-        l = shadow_telemetry.left_eye
-        r = shadow_telemetry.right_eye
-        l_pred_txt = f"{l.cnn_predicted_class or 'N/A'}"
-        if l.cnn_open_prob is not None:
-            l_prob = max(l.cnn_open_prob, l.cnn_closed_prob or 0.0)
-            l_pred_txt += f"({l_prob:.2f})"
-        r_pred_txt = f"{r.cnn_predicted_class or 'N/A'}"
-        if r.cnn_open_prob is not None:
-            r_prob = max(r.cnn_open_prob, r.cnn_closed_prob or 0.0)
-            r_pred_txt += f"({r_prob:.2f})"
-
-        l_agree = "AGREE" if l.is_agreement is True else ("DIFF" if l.is_agreement is False else "N/A")
-        r_agree = "AGREE" if r.is_agreement is True else ("DIFF" if r.is_agreement is False else "N/A")
-        binoc_tag = "CONSENSUS" if shadow_telemetry.binocular_agreement is True else ("DIVERGENT" if shadow_telemetry.binocular_agreement is False else "PARTIAL")
-
-        shadow_str = (
-            f"[EXP] CNN SHADOW: [{binoc_tag}] | "
-            f"L: {l.geometric_state} vs CNN:{l_pred_txt} [{l_agree}] | "
-            f"R: {r.geometric_state} vs CNN:{r_pred_txt} [{r_agree}] | "
-            f"CNN: {shadow_telemetry.inference_latency_ms:.1f}ms (Tot:{shadow_telemetry.total_latency_ms:.1f}ms)"
-        )
-        shadow_color = (56, 189, 248) if shadow_telemetry.binocular_agreement is True else (234, 179, 8)
-
-    put_fitted_text(canvas, shadow_str, 16, y_row6, font, 0.39, shadow_color, width - 32, 1)
-
-    # -------------------------------------------------------------
-    # ROW 7 (Y = 168): Controls Guide
-    # -------------------------------------------------------------
-    y_row7 = 168
-    mesh_str = "ON" if draw_mesh else "OFF"
-    eyes_str = "ON" if draw_eyes else "OFF"
-    rec_str = "ON" if (recording_info and recording_info[0]) else "OFF"
-    guide_str = "ON" if show_position_guide else "OFF"
-    audio_str = "ON" if audio_warnings_enabled else "OFF"
-    shadow_sw = "ON" if shadow_enabled else "OFF"
-    controls_line = (
-        f"Controls: [q] Exit  [a] Audio:{audio_str}  [x] Shadow:{shadow_sw}  [c] Calibrate  [p] Guide:{guide_str}  [r] Rec:{rec_str}  [m] Mirror  [w] Mesh:{mesh_str}  [e] Eyes:{eyes_str}  [s] Snapshot"
-    )
-    put_fitted_text(canvas, controls_line, 16, y_row7, font, 0.38, (100, 116, 139), width - 32, 1)
-
-    # -------------------------------------------------------------
-    # BOTTOM CALIBRATION BOX (Phase 7 Guided Calibration)
-    # -------------------------------------------------------------
-    if calibration_info is not None:
-        step_num, total_steps, progress_ratio, instruction, is_aligned, feedback = calibration_info
-        if step_num == 1:
-            instruction = (
-                "Sit naturally, look straight ahead. Keep eyes fully open (do not squint or droop). Blink normally."
-            )
-
-        box_h = 104
-        box_y = height - 118
-        b_color = (34, 197, 94) if is_aligned else (234, 179, 8)
-
-        # Background overlay (ROI-clipped alpha blend)
-        _blend_rect(canvas, 16, box_y, width - 16, box_y + box_h, (15, 23, 42), 0.90)
-        cv2.rectangle(canvas, (16, box_y), (width - 16, box_y + box_h), b_color, 2)
-
-        # Line 1: Step Pill + Target Zone (Left) & Dedicated Progress Bar (Right)
-        step_y = box_y + 24
-        step_pill_text = f"STEP {step_num}/{total_steps}"
-        step_bg = (6, 78, 59) if is_aligned else (35, 28, 10)
-        _, _, bx2, _ = draw_pill(canvas, step_pill_text, 28, step_y, (255, 255, 255), step_bg, b_color, 0.42, 1, 8, 3, "left")
-
-        # Determine target zone title
-        zone_titles = {
-            1: "CENTER ZONE POSTURE",
-            2: "LEFT MIRROR GLANCE (~20 deg)",
-            3: "RIGHT MIRROR GLANCE (~20 deg)",
-            4: "DASHBOARD / INSTRUMENT CLUSTER (~10 deg)",
-        }
-        zone_title = zone_titles.get(step_num, "CALIBRATION ZONE")
-        cv2.putText(canvas, zone_title, (bx2 + 10, step_y), font, 0.48, (255, 255, 255), 2, cv2.LINE_AA)
-
-        # Progress Bar & Percentage on the right
-        bar_w = min(220, max(100, int(width * 0.22)))
-        bar_x = (width - 28) - bar_w - 55
-        bar_y = box_y + 11
-        bar_h = 16
-        cv2.rectangle(canvas, (bar_x, bar_y), (bar_x + bar_w, bar_y + bar_h), (51, 65, 85), -1)
-        fill_w = int(bar_w * max(0.0, min(1.0, progress_ratio)))
-        if fill_w > 0:
-            cv2.rectangle(canvas, (bar_x, bar_y), (bar_x + fill_w, bar_y + bar_h), b_color, -1)
-        cv2.rectangle(canvas, (bar_x, bar_y), (bar_x + bar_w, bar_y + bar_h), (148, 163, 184), 1)
-
-        pct_x = bar_x + bar_w + 8
-        pct_y = bar_y + 13
-        cv2.putText(canvas, f"{int(progress_ratio * 100)}%", (pct_x, pct_y), font, 0.42, (255, 255, 255), 1, cv2.LINE_AA)
-
-        # Line 2: Full-Width Instruction Text
-        inst_y = box_y + 54
-        put_fitted_text(canvas, instruction, 28, inst_y, font, 0.46, (255, 255, 255), width - 56, 1)
-
-        # Line 3: Live Feedback Status (Left) & Cancel Hint (Right)
-        feed_y = box_y + 84
-        feed_prefix = "[HOLDING STEADY] " if is_aligned else "[ALIGNING] "
-        feed_str = f"{feed_prefix}{feedback}"
-        cancel_hint = "Press 'c' or ESC to cancel"
-        (cw, ch), _ = cv2.getTextSize(cancel_hint, font, 0.38, 1)
-        avail_feed_w = (width - 28 - cw - 16) - 28
-        put_fitted_text(canvas, feed_str, 28, feed_y, font, 0.44, b_color, avail_feed_w, 1)
-
-        cx = width - 28 - cw
-        cv2.putText(canvas, cancel_hint, (cx, feed_y), font, 0.38, (148, 163, 184), 1, cv2.LINE_AA)
-
-    elif calibration_banner:
-        box_y = height - 76
-        box_h = 56
-        is_failure = "FAILED" in calibration_banner
-        bg_color = (30, 27, 75) if is_failure else (6, 78, 59)
-        border_color = (239, 68, 68) if is_failure else (34, 197, 94)
-        _blend_rect(canvas, 16, box_y, width - 16, box_y + box_h, bg_color, 0.85)
-        cv2.rectangle(canvas, (16, box_y), (width - 16, box_y + box_h), border_color, 2)
-
-        # Auto-scale font if message is long
-        (tw, th), _ = cv2.getTextSize(calibration_banner, font, 0.52, 2)
-        b_scale = 0.52
-        b_thick = 2
-        if tw > width - 64:
-            b_scale = max(0.35, 0.52 * ((width - 64) / max(1, tw)))
-            b_thick = 2 if b_scale > 0.45 else 1
-            (tw, th), _ = cv2.getTextSize(calibration_banner, font, b_scale, b_thick)
-
-        bx = max(24, (width - tw) // 2)
-        by = box_y + (box_h + th) // 2
-        cv2.putText(canvas, calibration_banner, (bx, by), font, b_scale, (255, 255, 255), b_thick, cv2.LINE_AA)
-
-    elif audio_feedback_banner:
-        box_y = height - 76
-        box_h = 56
-        is_muted = "MUTED" in audio_feedback_banner or "OFF" in audio_feedback_banner
-        bg_color = (40, 30, 20) if is_muted else (6, 78, 59)
-        border_color = (234, 179, 8) if is_muted else (34, 197, 94)
-        _blend_rect(canvas, 16, box_y, width - 16, box_y + box_h, bg_color, 0.85)
-        cv2.rectangle(canvas, (16, box_y), (width - 16, box_y + box_h), border_color, 2)
-
-        (tw, th), _ = cv2.getTextSize(audio_feedback_banner, font, 0.52, 2)
-        bx = max(24, (width - tw) // 2)
-        by = box_y + (box_h + th) // 2
-        cv2.putText(canvas, audio_feedback_banner, (bx, by), font, 0.52, (255, 255, 255), 2, cv2.LINE_AA)
-
-    # Subtle status border around the full viewport (Phase 8 alert-aware)
-    border_color = effective_alert.hud_color_bgr
-    cv2.rectangle(canvas, (0, 0), (width - 1, height - 1), border_color, 3)
-
-    return canvas
-
-
 def run_benchmark(
     source_identifier: str | int = 0,
     target_width: int = 1280,
@@ -656,12 +97,22 @@ def run_benchmark(
     record_session: bool = False,
     cnn_shadow: bool = False,
     cnn_shadow_hz: float = 15.0,
+    hud_mode: str = "driver",
+    camera_mount: str = "auto",
 ) -> int:
     """
     Executes the camera capture verification loop for webcams or phone streams.
     """
     safe_identifier = sanitize_source_identifier(source_identifier)
-    logger.info("Initializing camera adapter for source '%s'...", safe_identifier)
+    if str(camera_mount).strip().lower() in (CAMERA_MOUNT_WEBCAM, CAMERA_MOUNT_ANGLED):
+        resolved_mount = str(camera_mount).strip().lower()
+    else:
+        resolved_mount = CAMERA_MOUNT_ANGLED if isinstance(source_identifier, str) else CAMERA_MOUNT_WEBCAM
+    logger.info(
+        "Initializing camera adapter for source '%s' (mount=%s)...",
+        safe_identifier,
+        resolved_mount,
+    )
 
     camera = create_camera(
         source=source_identifier,
@@ -680,7 +131,7 @@ def run_benchmark(
     start_time = time.monotonic()
     try:
         actual_res = camera.get_actual_resolution()
-        window_name = f"DriveGuard Diagnostics [{safe_identifier}]"
+        window_name = f"DriveGuard Live Monitor [{safe_identifier}]"
 
         if not headless:
             cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
@@ -700,19 +151,50 @@ def run_benchmark(
                 calibration_step_duration_sec=6.0,
                 cnn_shadow_enabled=cnn_shadow,
                 cnn_shadow_hz=cnn_shadow_hz,
+                camera_mount=resolved_mount,
+                separate_mount_profiles=True,
             ),
             store=profile_store,
         )
         calibrated_label: Optional[str] = monitoring_service.calibrated_profile_id
         audio_feedback_banner_text: Optional[str] = None
         audio_feedback_banner_until: float = 0.0
+        startup_mount_warn = monitoring_service.get_mount_neutral_warning()
+        if startup_mount_warn and not start_calibrating:
+            audio_feedback_banner_text = f"WEBCAM MODE: {startup_mount_warn}"
+            audio_feedback_banner_until = time.monotonic() + 6.0
+        # Fix 5 / Fix 6: make silent-alarm conditions impossible to miss at startup.
+        if not monitoring_service.audio_available:
+            reason = monitoring_service.audio_unavailable_reason or "no audio backend"
+            logger.error("=" * 72)
+            logger.error("NO AUDIO OUTPUT - DROWSINESS ALARMS WILL BE SILENT")
+            logger.error("Reason: %s", reason)
+            logger.error("Fix: pip install -r requirements-desktop-audio.txt and connect a speaker.")
+            logger.error("=" * 72)
+            audio_feedback_banner_text = "NO AUDIO OUTPUT - ALARMS ARE SILENT (see console)"
+            audio_feedback_banner_until = time.monotonic() + 10.0
+        elif (
+            monitoring_service.alert_dispatcher is not None
+            and not monitoring_service.alert_dispatcher.is_audio_enabled
+        ):
+            logger.warning(
+                "Audio warnings are MUTED from the saved setting. CRITICAL alarm still sounds; "
+                "press [a] to unmute ATTENTION/WARNING prompts."
+            )
+            audio_feedback_banner_text = "WARNINGS MUTED (saved) - CRITICAL ALARM STILL ON - [a] to unmute"
+            audio_feedback_banner_until = time.monotonic() + 6.0
         calibration_banner_text: Optional[str] = None
         calibration_banner_until: float = 0.0
 
-        # Visualization toggles (Phase 4)
+        # Visualization toggles
         draw_mesh: bool = False
         draw_eyes: bool = True
         show_position_guide: bool = not start_calibrating
+        current_hud_mode: str = "diagnostics" if hud_mode == "diagnostics" else "driver"
+        ear_history: Deque[float] = deque(maxlen=60)
+        latest_quality: Optional[FrameQualityResult] = None
+        latest_landmark: Optional[FaceLandmarkResult] = None
+        latest_features: Optional[DriverFeatures] = None
 
         # Bounded performance tracking metrics (MEDIUM-10)
         start_time = time.monotonic()
@@ -759,6 +241,9 @@ def run_benchmark(
                     if key in (27, ord("q"), ord("Q")):
                         logger.info("User requested termination.")
                         break
+                    if cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1:
+                        logger.info("Preview window closed by user.")
+                        break
                 time.sleep(0.005)
                 continue
 
@@ -788,6 +273,8 @@ def run_benchmark(
             inference_latencies_ms.append(latest_landmark.inference_latency_ms)
             if latest_landmark.has_face:
                 total_face_hits += 1
+            if latest_features is not None and latest_features.has_face:
+                ear_history.append(float(latest_features.ear.weighted_ear))
 
             if frame_res.calibration_status_message is not None:
                 calibration_banner_text = frame_res.calibration_status_message
@@ -836,6 +323,7 @@ def run_benchmark(
                         quality=latest_quality,
                         frame_width=curr_w,
                         frame_height=curr_h,
+                        camera_mount=monitoring_service.camera_mount,
                     )
                     rendered_frame = draw_positioning_guide(
                         canvas=rendered_frame,
@@ -870,10 +358,14 @@ def run_benchmark(
                     alert_state=frame_res.alert_state,
                     is_recovering=frame_res.is_recovering,
                     audio_warnings_enabled=monitoring_service.alert_dispatcher.is_audio_enabled,
+                    audio_available=monitoring_service.audio_available,
                     audio_feedback_banner=audio_feedback_banner_text,
                     shadow_telemetry=latest_shadow_obs,
                     shadow_enabled=monitoring_service.shadow_policy.enabled,
                     active_reason_text=frame_res.active_reason_text,
+                    hud_mode=current_hud_mode,
+                    ear_history=ear_history,
+                    camera_mount=monitoring_service.camera_mount,
                 )
                 cv2.imshow(window_name, hud_frame)
 
@@ -881,6 +373,44 @@ def run_benchmark(
                 if key in (27, ord("q"), ord("Q")):
                     logger.info("User requested termination.")
                     break
+                if cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1:
+                    logger.info("Preview window closed by user.")
+                    break
+                elif key in (ord("d"), ord("D")):
+                    current_hud_mode = "diagnostics" if current_hud_mode == "driver" else "driver"
+                    audio_feedback_banner_text = (
+                        "HUD MODE: DIAGNOSTICS VIEW" if current_hud_mode == "diagnostics" else "HUD MODE: DRIVER VIEW"
+                    )
+                    audio_feedback_banner_until = loop_now + 2.0
+                    logger.info("HUD view mode toggled to: %s", current_hud_mode)
+                elif key in (ord("v"), ord("V")):
+                    target_mount = (
+                        CAMERA_MOUNT_ANGLED
+                        if monitoring_service.camera_mount == CAMERA_MOUNT_WEBCAM
+                        else CAMERA_MOUNT_WEBCAM
+                    )
+                    active_mount, new_prof_id, mount_note = monitoring_service.set_camera_mount(target_mount)
+                    calibrated_label = new_prof_id
+                    mount_yaw, _, _ = get_camera_mount_limits(active_mount)
+                    mount_label = "WEBCAM" if active_mount == CAMERA_MOUNT_WEBCAM else "ANGLED CAM"
+                    if monitoring_service.is_calibrating and mount_note:
+                        audio_feedback_banner_text = mount_note
+                        audio_feedback_banner_until = loop_now + 3.0
+                    elif mount_note:
+                        audio_feedback_banner_text = f"CAM MODE: {mount_label} (+/-{mount_yaw:.0f} deg) | {mount_note}"
+                        audio_feedback_banner_until = loop_now + 5.0
+                    elif new_prof_id:
+                        audio_feedback_banner_text = (
+                            f"CAM MODE: {mount_label} (+/-{mount_yaw:.0f} deg) | Profile '{new_prof_id}' active"
+                        )
+                        audio_feedback_banner_until = loop_now + 3.5
+                    else:
+                        show_position_guide = True
+                        audio_feedback_banner_text = (
+                            f"CAM MODE: {mount_label} (+/-{mount_yaw:.0f} deg) | "
+                            f"Profile '{monitoring_service.active_driver_id}' needs calibration - press [c]"
+                        )
+                        audio_feedback_banner_until = loop_now + 4.5
                 elif key in (ord("x"), ord("X")):
                     new_shadow = monitoring_service.toggle_shadow()
                     audio_feedback_banner_text = (
@@ -894,8 +424,12 @@ def run_benchmark(
                 elif key in (ord("a"), ord("A")):
                     new_audio_state = monitoring_service.toggle_audio(timestamp_ms=packet.timestamp_ms)
                     audio_feedback_banner_text = (
-                        "AUDIO WARNINGS: ENABLED" if new_audio_state else "AUDIO WARNINGS: MUTED"
+                        "AUDIO WARNINGS: ENABLED"
+                        if new_audio_state
+                        else "WARNINGS MUTED - CRITICAL ALARM STILL ON"
                     )
+                    if not monitoring_service.audio_available:
+                        audio_feedback_banner_text += " (NO AUDIO DEVICE)"
                     audio_feedback_banner_until = loop_now + 2.5
                     logger.info(
                         "Audio warnings toggled to: %s",
@@ -1121,6 +655,19 @@ def main() -> None:
         default=15.0,
         help="Maximum inference frequency for CNN shadow observer in Hz (default: 15.0)",
     )
+    parser.add_argument(
+        "--diagnostics",
+        action="store_true",
+        default=False,
+        help="Launch desktop HUD directly in Diagnostics View (toggle anytime with 'd')",
+    )
+    parser.add_argument(
+        "--mount",
+        type=str,
+        default="auto",
+        choices=["auto", "webcam", "angled"],
+        help="Camera mount mode: 'webcam' (centered ±8°), 'angled' (oblique ±32°), or 'auto' (default: auto)",
+    )
 
     args = parser.parse_args()
 
@@ -1148,6 +695,8 @@ def main() -> None:
             record_session=args.record_session,
             cnn_shadow=args.cnn_shadow,
             cnn_shadow_hz=args.cnn_shadow_hz,
+            hud_mode="diagnostics" if args.diagnostics else "driver",
+            camera_mount=args.mount,
         )
     )
 

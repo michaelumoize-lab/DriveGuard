@@ -11,6 +11,8 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass
 import math
+
+import numpy as np
 from typing import Deque, Optional, Tuple
 
 from backend.app.features.blink_detector import BlinkClassification, BlinkEvent, BlinkState
@@ -36,6 +38,7 @@ class TemporalMetrics:
     blink_count_30s: int
     mean_blink_duration_ms_60s: float
     prolonged_blink_count_60s: int
+    # Logged for analysis only: not used by DecisionEngine rules (needs validation data).
     severe_blink_count_60s: int
     mean_rcr_60s: float
 
@@ -53,6 +56,23 @@ class TemporalMetrics:
     is_eye_closed: Optional[bool] = None
     completed_blink: Optional[BlinkEvent] = None
     downward_dwell_ms: float = 0.0
+    # Face-loss context (Fix 2): why tracking was lost, evaluated at loss onset.
+    face_lost_while_closed: bool = False
+    face_lost_after_head_drop: bool = False
+    # Fix 13: head currently oriented to a mirror zone (independent of dwell length).
+    is_in_mirror_zone: bool = False
+    # Diagnostic (Fix 1): True when an in-flight closure was carried across a
+    # sampling gap / unverified interval instead of being reset.
+    closure_bridged: bool = False
+    # PROLONGED-classified blinks only (500-800 ms), excluding MICROSLEEP_CANDIDATE closures,
+    # which already drive the EXTENDED/SUSTAINED closure rules and must not be counted twice.
+    prolonged_only_count_60s: int = 0
+    # Blink count / mean duration over blinks shorter than the microsleep class. A single
+    # 3-4 s closure otherwise drags the 60 s mean above 500 ms for up to a minute after the
+    # driver is awake again (recorded: WARNING held ~27 s after a 3.7 s closure, PERCLOS 1 %).
+    # None = not computed (older callers) -> DecisionEngine falls back to the all-blink mean.
+    blink_count_excl_microsleep_60s: Optional[int] = None
+    mean_blink_duration_excl_microsleep_ms_60s: Optional[float] = None
 
     @property
     def is_eye_verified_open(self) -> bool:
@@ -82,12 +102,35 @@ class TemporalAnalyzer:
         nodding_pitch_drop_deg: float = -15.0,
         nodding_min_closure_ms: float = 800.0,
         max_sampling_gap_ms: float = 250.0,
+        max_closure_bridge_ms: float = 2000.0,
+        face_loss_min_closure_ms: float = 300.0,
+        head_drop_pitch_deg: float = -12.0,
+        head_drop_lookback_ms: float = 1000.0,
+        max_hysteresis_hold_ms: float = 300.0,
     ) -> None:
         self.window_60s_ms = window_60s_ms
         self.window_30s_ms = window_30s_ms
         self.nodding_pitch_drop_deg = nodding_pitch_drop_deg
         self.nodding_min_closure_ms = nodding_min_closure_ms
         self.max_sampling_gap_ms = max_sampling_gap_ms
+        # Fix 1: an eye closure verified closed on both sides of a sampling gap or an
+        # unverified interval no longer than this is treated as ONE continuous closure.
+        # Safety rationale: a dropped frame must not reset a microsleep timer.
+        self.max_closure_bridge_ms = max_closure_bridge_ms
+        # Fix 2: minimum verified closure before face loss for the loss to be treated
+        # as "lost while eyes closed" (longer than a normal blink to avoid flagging a
+        # blink right before a shoulder check).
+        self.face_loss_min_closure_ms = face_loss_min_closure_ms
+        self.head_drop_pitch_deg = head_drop_pitch_deg
+        self.head_drop_lookback_ms = head_drop_lookback_ms
+        # Hysteresis-band cap: after EAR rises above the closure line c but stays below the
+        # reopen line r, the blink detector still reports "closed". That band exists to stop
+        # chatter during a real blink (a few frames). Held longer than this, the eye is
+        # narrowed but open (recorded: EAR 0.15 with c=0.146 / r=0.171 for 1.5 s gave a false
+        # SUSTAINED_EYE_CLOSURE CRITICAL), so the closure timer ends.
+        self.max_hysteresis_hold_ms = max_hysteresis_hold_ms
+        self._last_below_closure_ts_ms: Optional[float] = None
+        self._band_released = False
 
         # Rolling Event Buffers
         self._blinks: Deque[BlinkEvent] = deque()
@@ -106,6 +149,44 @@ class TemporalAnalyzer:
         self._current_off_road_duration_ms: float = 0.0
         self._current_downward_dwell_ms: float = 0.0
         self._last_metrics: Optional[TemporalMetrics] = None
+
+        # Fix 1 / Fix 2 state
+        self._last_closed_ts_ms: Optional[float] = None
+        self._face_lost_while_closed: bool = False
+        self._face_lost_after_head_drop: bool = False
+        # Recent valid head pitch, NOT cleared on pose-invalid frames (solvePnP often
+        # fails a frame or two before the face disappears during a slump).
+        self._recent_pose: Deque[Tuple[float, float]] = deque()
+
+    def _recent_head_drop(self, ts_ms: float) -> bool:
+        """True if valid head pose within the lookback window shows a downward slump."""
+        recent = [p for t, p in self._recent_pose if (ts_ms - t) <= self.head_drop_lookback_ms]
+        # Require several consistent samples so one noisy solvePnP frame cannot trigger it.
+        if len(recent) < 3:
+            return False
+        last = float(np.median(recent[-3:]))
+        if last <= self.head_drop_pitch_deg:
+            return True
+        return (max(recent) - last) >= 10.0 and last <= (self.head_drop_pitch_deg / 2.0)
+
+    def _hold_closure(self, ts_ms: float) -> float:
+        """
+        Hold an in-flight closure through an unverified interval (eyes not measurable,
+        face present). The closure is NOT reset, but its duration is FROZEN at the last
+        verified-closed observation: unverified time never escalates on its own. If the
+        next verified observation is still closed (within the bridge window) the closure
+        continues from its original start, so the gap time is then counted.
+        Returns the frozen duration, or 0.0 (and drops the closure) once the bridge expires.
+        """
+        if (
+            self._closure_start_ts_ms is not None
+            and self._last_closed_ts_ms is not None
+            and (ts_ms - self._last_closed_ts_ms) <= self.max_closure_bridge_ms
+        ):
+            return self._last_closed_ts_ms - self._closure_start_ts_ms
+        self._closure_start_ts_ms = None
+        self._last_closed_ts_ms = None
+        return 0.0
 
     @property
     def current_closure_duration_ms(self) -> float:
@@ -195,25 +276,55 @@ class TemporalAnalyzer:
         # ------------------------------------------------------------------
         # 1. Face Loss Tracking
         # ------------------------------------------------------------------
+        was_face_lost = self._face_lost_start_ts_ms is not None
         if not features.has_face:
             if self._face_lost_start_ts_ms is None:
                 self._face_lost_start_ts_ms = ts_ms
+                # Fix 2: classify WHY tracking was lost, using state from just before loss.
+                closure_in_flight = (
+                    self._closure_start_ts_ms is not None
+                    and self._last_closed_ts_ms is not None
+                    and (ts_ms - self._last_closed_ts_ms) <= self.max_closure_bridge_ms
+                    and (self._last_closed_ts_ms - self._closure_start_ts_ms) >= self.face_loss_min_closure_ms
+                )
+                self._face_lost_while_closed = bool(closure_in_flight)
+                self._face_lost_after_head_drop = self._recent_head_drop(ts_ms)
+                if not closure_in_flight:
+                    self._closure_start_ts_ms = None
+                    self._last_closed_ts_ms = None
             face_lost_ms = ts_ms - self._face_lost_start_ts_ms
-            self._closure_start_ts_ms = None
             self._off_road_start_ts_ms = None
             self._pitch_history.clear()
         else:
             self._face_lost_start_ts_ms = None
             face_lost_ms = 0.0
+            if was_face_lost:
+                # Face is back. If eyes were closed when it was lost, anchor the bridge
+                # window at the return moment so a still-closed eye continues the SAME
+                # closure (no restart from 0); an open eye resets it below.
+                if self._face_lost_while_closed and self._closure_start_ts_ms is not None:
+                    self._last_closed_ts_ms = ts_ms
+                self._face_lost_while_closed = False
+                self._face_lost_after_head_drop = False
 
         # ------------------------------------------------------------------
         # 2. Continuous Eye Closure Tracking
         # ------------------------------------------------------------------
         ocular_channel_viable = is_reliable if is_ocular_viable is None else bool(is_ocular_viable)
-        if not ocular_channel_viable:
+        closure_bridged = False
+        if not features.has_face:
             is_eye_closed_val: Optional[bool] = None
-            self._closure_start_ts_ms = None
-            active_closure_ms = 0.0
+            if self._face_lost_while_closed and self._closure_start_ts_ms is not None:
+                # Eyes were closed when the face disappeared (classic microsleep slump):
+                # assume still closed and keep counting until the face is seen again.
+                active_closure_ms = ts_ms - self._closure_start_ts_ms
+                closure_bridged = True
+            else:
+                active_closure_ms = 0.0
+        elif not ocular_channel_viable:
+            is_eye_closed_val = None
+            active_closure_ms = self._hold_closure(ts_ms)
+            closure_bridged = active_closure_ms > 0.0
         else:
             ear_valid = features.has_face and features.ear.is_valid
             blink_valid = (
@@ -224,6 +335,20 @@ class TemporalAnalyzer:
 
             ear_closed = ear_valid and features.ear.is_closed
             blink_closed = blink_valid and features.blink.is_eye_closed
+            if ear_closed:
+                self._last_below_closure_ts_ms = ts_ms
+                self._band_released = False
+            elif not blink_closed:
+                self._band_released = False
+            elif ear_valid and (
+                self._band_released
+                or self._last_below_closure_ts_ms is None
+                or (ts_ms - self._last_below_closure_ts_ms) > self.max_hysteresis_hold_ms
+            ):
+                # Eye above the closure line for too long while the detector still holds
+                # "closed": narrowed but open. Count as open for the closure timer.
+                self._band_released = True
+                blink_closed = False
 
             if ear_closed or blink_closed:
                 is_eye_closed_val = True
@@ -235,31 +360,35 @@ class TemporalAnalyzer:
                 # Never fabricate verified-open eyes when EAR landmarks are invalid
                 is_eye_closed_val = None
 
-            is_currently_closed = is_eye_closed_val is True
-
-            if is_ocular_gap:
-                # Camera sampling gap or ocular tracking uncertainty: unobserved or unverified
-                # time must never be counted as closure. If the driver is closed on the first
-                # post-gap observation, establish a new closure start at this frame without
-                # backdating or carrying previous duration.
-                if is_currently_closed:
+            if is_eye_closed_val is True:
+                # Fix 1: verified closed. Continue the in-flight closure if the previous
+                # verified-closed observation is within the bridge window — even across a
+                # camera sampling gap or an ocular-uncertain (UNCERTAIN_GAP) frame. Only a
+                # VERIFIED OPEN observation (or a gap longer than the bridge) ends a closure.
+                if (
+                    self._closure_start_ts_ms is None
+                    or self._last_closed_ts_ms is None
+                    or (ts_ms - self._last_closed_ts_ms) > self.max_closure_bridge_ms
+                ):
                     self._closure_start_ts_ms = ts_ms
-                else:
-                    self._closure_start_ts_ms = None
+                elif is_ocular_gap:
+                    closure_bridged = True
+                self._last_closed_ts_ms = ts_ms
+                raw_closure_duration = ts_ms - self._closure_start_ts_ms
+                # Blend with kinematic detector's sub-frame interpolated closure duration,
+                # but never across a band release (the detector's closure began earlier).
+                kin_ms = features.blink.current_closure_duration_ms
+                if kin_ms > raw_closure_duration + self.max_hysteresis_hold_ms:
+                    kin_ms = raw_closure_duration
+                active_closure_ms = max(raw_closure_duration, kin_ms)
+            elif is_eye_closed_val is False:
+                self._closure_start_ts_ms = None
+                self._last_closed_ts_ms = None
                 active_closure_ms = 0.0
             else:
-                if is_currently_closed:
-                    if self._closure_start_ts_ms is None:
-                        self._closure_start_ts_ms = ts_ms
-                    raw_closure_duration = ts_ms - self._closure_start_ts_ms
-                    # Blend with kinematic detector's sub-frame interpolated closure duration
-                    active_closure_ms = max(
-                        raw_closure_duration,
-                        features.blink.current_closure_duration_ms,
-                    )
-                else:
-                    self._closure_start_ts_ms = None
-                    active_closure_ms = 0.0
+                # Unverified eye state: hold an in-flight closure for the bridge window.
+                active_closure_ms = self._hold_closure(ts_ms)
+                closure_bridged = active_closure_ms > 0.0
 
         # ------------------------------------------------------------------
         # 3. Off-Road Gaze Dwell & Cockpit Context
@@ -340,6 +469,13 @@ class TemporalAnalyzer:
         if is_camera_sampling_gap or is_pose_invalid:
             self._pitch_history.clear()
 
+        # Fix 2: retain recent valid pitch (independent of _pitch_history clearing) so a
+        # head drop that precedes face loss can still be recognised at loss onset.
+        if features.has_face and features.head_pose.is_valid and features.head_pose.zone != PoseZone.UNKNOWN:
+            self._recent_pose.append((ts_ms, features.head_pose.rel_pitch_deg))
+        while self._recent_pose and (ts_ms - self._recent_pose[0][0]) > self.head_drop_lookback_ms * 2.0:
+            self._recent_pose.popleft()
+
         is_nodding_microsleep = False
         if features.has_face and features.head_pose.is_valid and features.head_pose.zone != PoseZone.UNKNOWN:
             rel_pitch = features.head_pose.rel_pitch_deg
@@ -405,6 +541,15 @@ class TemporalAnalyzer:
                     BlinkClassification.MICROSLEEP_CANDIDATE,
                 )
             )
+            prolonged_only_60s = sum(
+                1 for b in binocular_blinks_60s if b.classification == BlinkClassification.PROLONGED
+            )
+            short_durs = [
+                b.duration_ms for b in binocular_blinks_60s
+                if b.classification != BlinkClassification.MICROSLEEP_CANDIDATE
+            ]
+            short_count_60s = len(short_durs)
+            short_mean_60s = float(sum(short_durs) / short_count_60s) if short_durs else 0.0
             severe_count_60s = sum(1 for d in durations if d >= 500.0)
             reliable_rcrs = [
                 b.rcr for b in binocular_blinks_60s
@@ -414,6 +559,9 @@ class TemporalAnalyzer:
         else:
             mean_dur_60s = 0.0
             prolonged_count_60s = 0
+            prolonged_only_60s = 0
+            short_count_60s = 0
+            short_mean_60s = 0.0
             severe_count_60s = 0
             mean_rcr_60s = 1.0
 
@@ -456,6 +604,9 @@ class TemporalAnalyzer:
             blink_count_30s=blink_count_30s,
             mean_blink_duration_ms_60s=mean_dur_60s,
             prolonged_blink_count_60s=prolonged_count_60s,
+            prolonged_only_count_60s=prolonged_only_60s,
+            blink_count_excl_microsleep_60s=short_count_60s,
+            mean_blink_duration_excl_microsleep_ms_60s=short_mean_60s,
             severe_blink_count_60s=severe_count_60s,
             mean_rcr_60s=mean_rcr_60s,
             yawn_count_60s=yawn_count_60s,
@@ -469,12 +620,31 @@ class TemporalAnalyzer:
             is_eye_closed=is_eye_closed_val,
             completed_blink=new_completed_blink,
             downward_dwell_ms=downward_dwell_ms,
+            face_lost_while_closed=bool((not features.has_face) and self._face_lost_while_closed),
+            face_lost_after_head_drop=bool((not features.has_face) and self._face_lost_after_head_drop),
+            closure_bridged=closure_bridged,
+            is_in_mirror_zone=bool(is_off_road and zone in (PoseZone.LEFT_MIRROR, PoseZone.RIGHT_MIRROR)),
         )
         self._last_metrics = metrics
         return metrics
 
+    def clear_event_history(self) -> None:
+        """
+        Forget completed blinks and yawns without touching live timers or the
+        "last processed" markers (so the same completed event is not re-ingested).
+
+        Called when calibration finishes: blinks made while following calibration prompts
+        (and measured against the old thresholds) must not count toward the 60 s
+        prolonged-blink / blink-rate rules of the new monitoring session.
+        """
+        self._blinks.clear()
+        self._yawns.clear()
+        self._last_metrics = None
+
     def reset(self) -> None:
         """Reset all temporal history for a fresh monitoring session."""
+        self._last_below_closure_ts_ms = None
+        self._band_released = False
         self._blinks.clear()
         self._yawns.clear()
         self._pitch_history.clear()
@@ -489,3 +659,7 @@ class TemporalAnalyzer:
         self._current_off_road_duration_ms = 0.0
         self._current_downward_dwell_ms = 0.0
         self._last_metrics = None
+        self._last_closed_ts_ms = None
+        self._face_lost_while_closed = False
+        self._face_lost_after_head_drop = False
+        self._recent_pose.clear()

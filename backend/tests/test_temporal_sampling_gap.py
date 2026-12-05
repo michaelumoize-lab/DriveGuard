@@ -158,7 +158,8 @@ def test_sampling_gap_b_sustained_closure_interrupted_by_gap() -> None:
     - A valid closure interval is observed (e.g., 200ms at t=1200ms).
     - A 500 ms sampling gap occurs (next frame at t=1700ms).
     - The driver is still observed with closed eyes after the gap.
-    - The new continuous closure duration must start from the first post-gap observation.
+    - Fix 1: a closure verified closed on BOTH sides of a gap <= max_closure_bridge_ms
+      is one continuous closure (a dropped frame must not reset a microsleep timer).
     """
     analyzer = TemporalAnalyzer(max_sampling_gap_ms=250.0)
 
@@ -181,16 +182,48 @@ def test_sampling_gap_b_sustained_closure_interrupted_by_gap() -> None:
     f4 = make_features(timestamp_ms=1700.0, is_closed=True, ear_val=0.12)
     m4 = analyzer.update(f4)
 
-    # First post-gap observation: duration must reset to 0.0 (new start at t=1700ms)
-    assert m4.active_closure_duration_ms == 0.0
-    assert analyzer.current_closure_duration_ms == 0.0
+    # First post-gap observation: closure continues from t=1000ms
+    assert m4.active_closure_duration_ms == 700.0
+    assert m4.closure_bridged is True
+    assert analyzer.current_closure_duration_ms == 700.0
 
     # t=1750ms: Continuous observation after gap (dt=50ms <= 250ms)
     f5 = make_features(timestamp_ms=1750.0, is_closed=True, ear_val=0.12)
     m5 = analyzer.update(f5)
-    # Duration starts fresh from t=1700ms: 1750 - 1700 = 50ms, NOT 750ms!
-    assert m5.active_closure_duration_ms == 50.0
-    assert analyzer.current_closure_duration_ms == 50.0
+    assert m5.active_closure_duration_ms == 750.0
+    assert analyzer.current_closure_duration_ms == 750.0
+
+
+def test_sampling_gap_b2_gap_longer_than_bridge_resets_closure() -> None:
+    """A gap longer than max_closure_bridge_ms still starts a fresh closure."""
+    analyzer = TemporalAnalyzer(max_sampling_gap_ms=250.0, max_closure_bridge_ms=2000.0)
+    analyzer.update(make_features(timestamp_ms=1000.0, is_closed=True, ear_val=0.12))
+    analyzer.update(make_features(timestamp_ms=1100.0, is_closed=True, ear_val=0.12))
+    m = analyzer.update(make_features(timestamp_ms=3600.0, is_closed=True, ear_val=0.12))
+    assert m.active_closure_duration_ms == 0.0
+    m = analyzer.update(make_features(timestamp_ms=3650.0, is_closed=True, ear_val=0.12))
+    assert m.active_closure_duration_ms == 50.0
+
+
+def test_sampling_gap_b3_eyes_open_after_gap_ends_closure() -> None:
+    """Closed -> short gap -> verified OPEN must end the closure (no bridging over an open eye)."""
+    analyzer = TemporalAnalyzer(max_sampling_gap_ms=250.0)
+    analyzer.update(make_features(timestamp_ms=1000.0, is_closed=True, ear_val=0.12))
+    analyzer.update(make_features(timestamp_ms=1100.0, is_closed=True, ear_val=0.12))
+    m = analyzer.update(make_features(timestamp_ms=1500.0, is_closed=False, ear_val=0.30))
+    assert m.active_closure_duration_ms == 0.0
+    m = analyzer.update(make_features(timestamp_ms=1550.0, is_closed=True, ear_val=0.12))
+    assert m.active_closure_duration_ms == 0.0
+
+
+def test_sampling_gap_b4_low_fps_closure_accumulates() -> None:
+    """Sustained low FPS (every frame > 250 ms apart) must still accumulate a closure."""
+    analyzer = TemporalAnalyzer(max_sampling_gap_ms=250.0)
+    m = None
+    for i in range(8):
+        m = analyzer.update(make_features(timestamp_ms=1000.0 + i * 285.0, is_closed=True, ear_val=0.12))
+    assert m is not None
+    assert m.active_closure_duration_ms == pytest.approx(7 * 285.0)
 
 
 def test_sampling_gap_c_camera_freeze_during_off_road_gaze() -> None:
@@ -318,8 +351,8 @@ def test_sampling_gap_e_invalid_timestamps() -> None:
 def test_sampling_gap_f_explicit_blink_sampling_gap_signal() -> None:
     """
     Test F — Explicit blink sampling-gap signal.
-    Verify that features.blink.sampling_gap_detected=True is respected even if
-    the timestamp-delta check alone would not identify the gap (e.g. dt = 33ms <= 250ms).
+    Fix 1: a blink-kinematics gap flag means blink *timing* is uncertain; when the
+    EAR still verifies the eye closed, the closure continues (it is not reset).
     """
     analyzer = TemporalAnalyzer(max_sampling_gap_ms=250.0)
 
@@ -342,15 +375,14 @@ def test_sampling_gap_f_explicit_blink_sampling_gap_signal() -> None:
     )
     m3 = analyzer.update(f3)
 
-    # Explicit blink gap signal must invalidate continuous closure accumulation
-    assert m3.active_closure_duration_ms == 0.0
-    assert analyzer.current_closure_duration_ms == 0.0
+    # Verified closed by EAR: closure continues across the blink-gap flag
+    assert pytest.approx(m3.active_closure_duration_ms, abs=1.0) == 133.3
+    assert m3.closure_bridged is True
 
     # Frame 4: Next continuous frame at t=1166.6ms
     f4 = make_features(timestamp_ms=1166.6, is_closed=True)
     m4 = analyzer.update(f4)
-    # Starts fresh from t=1133.3ms: 1166.6 - 1133.3 = 33.3ms
-    assert pytest.approx(m4.active_closure_duration_ms, abs=1.0) == 33.3
+    assert pytest.approx(m4.active_closure_duration_ms, abs=1.0) == 166.6
 
 
 def test_sampling_gap_pose_unknown_does_not_accumulate_off_road() -> None:

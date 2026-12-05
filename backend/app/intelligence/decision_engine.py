@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from backend.app.features.blink_detector import BlinkClassification
 from backend.app.intelligence.confidence import ConfidenceAssessment
@@ -36,6 +36,7 @@ SENSITIVITY_PRESETS: Dict[str, Dict[str, float]] = {
         "severe_perclos_threshold_pct": 25.0,
         "prolonged_blink_threshold_ms": 420.0,
         "off_road_distraction_limit_ms": 2500.0,
+        "mirror_zone_distraction_limit_ms": 4000.0,
         "recovery_critical_ms": 2000.0,
         "recovery_warning_ms": 1500.0,
         "recovery_attention_ms": 1000.0,
@@ -48,6 +49,7 @@ SENSITIVITY_PRESETS: Dict[str, Dict[str, float]] = {
         "severe_perclos_threshold_pct": 30.0,
         "prolonged_blink_threshold_ms": 500.0,
         "off_road_distraction_limit_ms": 3500.0,
+        "mirror_zone_distraction_limit_ms": 5000.0,
         "recovery_critical_ms": 2000.0,
         "recovery_warning_ms": 1500.0,
         "recovery_attention_ms": 1000.0,
@@ -60,6 +62,7 @@ SENSITIVITY_PRESETS: Dict[str, Dict[str, float]] = {
         "severe_perclos_threshold_pct": 35.0,
         "prolonged_blink_threshold_ms": 580.0,
         "off_road_distraction_limit_ms": 4000.0,
+        "mirror_zone_distraction_limit_ms": 6000.0,
         "recovery_critical_ms": 2000.0,
         "recovery_warning_ms": 1500.0,
         "recovery_attention_ms": 1000.0,
@@ -131,7 +134,10 @@ class DecisionEngine:
         perclos_attention_threshold_pct: Optional[float] = None,
         severe_perclos_threshold_pct: Optional[float] = None,
         prolonged_blink_threshold_ms: Optional[float] = None,
+        prolonged_blink_min_count: int = 3,
+        prolonged_blink_min_fraction: float = 0.30,
         off_road_distraction_limit_ms: Optional[float] = None,
+        mirror_zone_distraction_limit_ms: Optional[float] = None,
         recovery_critical_ms: Optional[float] = None,
         recovery_warning_ms: Optional[float] = None,
         recovery_attention_ms: Optional[float] = None,
@@ -140,7 +146,13 @@ class DecisionEngine:
         max_sampling_gap_ms: float = 250.0,
         sensitivity_level: str = "STANDARD",
         mirror_suppression_enabled: bool = True,
+        face_loss_attention_ms: Optional[float] = 3000.0,
+        face_loss_warning_ms: Optional[float] = 10000.0,
     ) -> None:
+        # Fix 2: losing the driver's face while driving is itself a hazard, not "no data".
+        # None disables the corresponding generic face-loss escalation tier.
+        self.face_loss_attention_ms = face_loss_attention_ms
+        self.face_loss_warning_ms = face_loss_warning_ms
         self.sensitivity_level: str = normalize_sensitivity_level(sensitivity_level)
         self.mirror_suppression_enabled: bool = bool(mirror_suppression_enabled)
         preset = SENSITIVITY_PRESETS[self.sensitivity_level]
@@ -175,10 +187,22 @@ class DecisionEngine:
             if prolonged_blink_threshold_ms is not None
             else preset["prolonged_blink_threshold_ms"]
         )
+        # Prolonged-blink rule: at least N prolonged blinks AND they make up a meaningful share of
+        # all blinks in the 60 s window. An absolute count alone fires on alert drivers who blink
+        # often (3 long blinks out of 15 is normal variation, especially at ~15 fps where every
+        # blink is rounded up by up to one frame).
+        self.prolonged_blink_min_count = int(prolonged_blink_min_count)
+        self.prolonged_blink_min_fraction = float(prolonged_blink_min_fraction)
         self.off_road_distraction_limit_ms = (
             float(off_road_distraction_limit_ms)
             if off_road_distraction_limit_ms is not None
             else preset["off_road_distraction_limit_ms"]
+        )
+        # Fix 13: mirror glances get a longer (not unlimited) dwell allowance.
+        self.mirror_zone_distraction_limit_ms = (
+            float(mirror_zone_distraction_limit_ms)
+            if mirror_zone_distraction_limit_ms is not None
+            else preset["mirror_zone_distraction_limit_ms"]
         )
 
         self.recovery_critical_ms = (
@@ -228,6 +252,7 @@ class DecisionEngine:
         self.severe_perclos_threshold_pct = preset["severe_perclos_threshold_pct"]
         self.prolonged_blink_threshold_ms = preset["prolonged_blink_threshold_ms"]
         self.off_road_distraction_limit_ms = preset["off_road_distraction_limit_ms"]
+        self.mirror_zone_distraction_limit_ms = preset["mirror_zone_distraction_limit_ms"]
         self.recovery_critical_ms = preset["recovery_critical_ms"]
         self.recovery_warning_ms = preset["recovery_warning_ms"]
         self.recovery_attention_ms = preset["recovery_attention_ms"]
@@ -236,6 +261,63 @@ class DecisionEngine:
     def set_mirror_suppression(self, enabled: bool) -> None:
         """Enable or disable context-aware mirror check suppression."""
         self.mirror_suppression_enabled = bool(enabled)
+
+    def _evaluate_face_loss_escalation(
+        self, metrics: TemporalMetrics
+    ) -> Optional[Tuple[DrowsinessState, ExplainableReason]]:
+        """
+        Fix 2: decide whether a face-loss interval is hazardous rather than "insufficient data".
+
+        Returns (minimum candidate state, explanatory reason), or None to keep the legacy
+        grace-hold / INSUFFICIENT_DATA behaviour.
+        - Eyes closed when face was lost: closure keeps accumulating in the TemporalAnalyzer,
+          so normal arbitration escalates (EXTENDED -> SUSTAINED_EYE_CLOSURE); we only
+          suppress the INSUFFICIENT_DATA early-exit and attach context.
+        - Head dropped right before face loss (slump / reaching down): WARNING after grace.
+        - Generic prolonged face loss: ATTENTION, then WARNING.
+        """
+        lost_ms = metrics.face_lost_duration_ms
+        if metrics.face_lost_while_closed:
+            return (
+                DrowsinessState.NORMAL,
+                ExplainableReason(
+                    code=ReasonCode.FACE_LOST,
+                    message="Face tracking lost while eyes were closed (suspected microsleep slump)",
+                    metric_value=lost_ms,
+                    threshold=0.0,
+                ),
+            )
+        if metrics.face_lost_after_head_drop and lost_ms >= self.face_loss_grace_ms:
+            return (
+                DrowsinessState.DROWSINESS_WARNING,
+                ExplainableReason(
+                    code=ReasonCode.SUSPECTED_HEAD_SLUMP,
+                    message=f"Head dropped and face left the camera view for {lost_ms:.0f}ms",
+                    metric_value=lost_ms,
+                    threshold=self.face_loss_grace_ms,
+                ),
+            )
+        if self.face_loss_warning_ms is not None and lost_ms >= self.face_loss_warning_ms:
+            return (
+                DrowsinessState.DROWSINESS_WARNING,
+                ExplainableReason(
+                    code=ReasonCode.FACE_LOST,
+                    message=f"Driver not visible for {lost_ms / 1000.0:.1f}s while monitoring",
+                    metric_value=lost_ms,
+                    threshold=self.face_loss_warning_ms,
+                ),
+            )
+        if self.face_loss_attention_ms is not None and lost_ms >= self.face_loss_attention_ms:
+            return (
+                DrowsinessState.ATTENTION,
+                ExplainableReason(
+                    code=ReasonCode.FACE_LOST,
+                    message=f"Driver not visible for {lost_ms / 1000.0:.1f}s - check camera / posture",
+                    metric_value=lost_ms,
+                    threshold=self.face_loss_attention_ms,
+                ),
+            )
+        return None
 
     def evaluate(
         self,
@@ -383,7 +465,11 @@ class DecisionEngine:
             is_prolonged_sensor_fault = False
             is_sensor_unreliable = False
 
-        if is_prolonged_face_loss or is_prolonged_sensor_fault:
+        face_loss_escalation = (
+            self._evaluate_face_loss_escalation(metrics) if is_face_lost else None
+        )
+
+        if face_loss_escalation is None and (is_prolonged_face_loss or is_prolonged_sensor_fault):
             self._stable_face_start_ts_ms = None
             self._recovery_start_ts_ms = None
             self._recovery_candidate_sev = None
@@ -415,7 +501,7 @@ class DecisionEngine:
                 operational_state=OperationalState.DEGRADED,
             )
 
-        if is_face_lost or is_sensor_unreliable:
+        if face_loss_escalation is None and (is_face_lost or is_sensor_unreliable):
             # Face loss or sensor fault within grace period: hold current state without triggering false alarms.
             # Cancel active recovery cooldown because verified observation is temporarily interrupted.
             self._recovery_start_ts_ms = None
@@ -450,8 +536,13 @@ class DecisionEngine:
                 operational_state=OperationalState.DEGRADED,
             )
 
+        if face_loss_escalation is not None:
+            # Verified observation is interrupted: no recovery timers may run.
+            self._stable_face_start_ts_ms = None
+            self._alert_recovery_start_ts_ms = None
+
         # Track stable face presence recovery
-        if self._stable_face_start_ts_ms is None:
+        if self._stable_face_start_ts_ms is None and not is_face_lost:
             self._stable_face_start_ts_ms = ts_ms
 
         # ------------------------------------------------------------------
@@ -513,22 +604,33 @@ class DecisionEngine:
                     )
                 )
 
+            prolonged_n = int(getattr(metrics, "prolonged_only_count_60s", metrics.prolonged_blink_count_60s))
+            prolonged_frac = prolonged_n / metrics.blink_count_60s if metrics.blink_count_60s > 0 else 0.0
+            # Mean-duration path over non-microsleep blinks (microsleeps have their own rules).
+            short_n = getattr(metrics, "blink_count_excl_microsleep_60s", None)
+            short_mean = getattr(metrics, "mean_blink_duration_excl_microsleep_ms_60s", None)
+            if short_n is None or short_mean is None:
+                short_n, short_mean = metrics.blink_count_60s, metrics.mean_blink_duration_ms_60s
             if (
-                metrics.prolonged_blink_count_60s >= 3
-                or (metrics.mean_blink_duration_ms_60s >= self.prolonged_blink_threshold_ms and metrics.blink_count_60s >= 3)
+                (prolonged_n >= self.prolonged_blink_min_count
+                 and prolonged_frac >= self.prolonged_blink_min_fraction)
+                or (short_mean >= self.prolonged_blink_threshold_ms and short_n >= 3)
             ):
                 candidate_state = DrowsinessState.DROWSINESS_WARNING
                 reasons.append(
                     ExplainableReason(
                         code=ReasonCode.PROLONGED_BLINK,
-                        message=f"Sluggish blink kinematics ({metrics.prolonged_blink_count_60s} prolonged blinks, mean {metrics.mean_blink_duration_ms_60s:.0f}ms)",
-                        metric_value=metrics.mean_blink_duration_ms_60s,
+                        message=(
+                            f"Sluggish blink kinematics ({prolonged_n}/{metrics.blink_count_60s} prolonged "
+                            f"blinks, mean {short_mean:.0f}ms excl. microsleeps)"
+                        ),
+                        metric_value=float(short_mean),
                         threshold=self.prolonged_blink_threshold_ms,
                     )
                 )
 
             if metrics.yawn_count_60s >= 2 and (
-                (metrics.perclos_is_reliable and metrics.perclos_pct >= 8.0)
+                (metrics.perclos_is_reliable and metrics.perclos_pct >= self.perclos_attention_threshold_pct)
                 or metrics.prolonged_blink_count_60s >= 1
             ):
                 candidate_state = DrowsinessState.DROWSINESS_WARNING
@@ -541,20 +643,26 @@ class DecisionEngine:
                     )
                 )
 
-            effective_mirror_check = bool(
-                self.mirror_suppression_enabled and metrics.is_mirror_check_context
+            # Fix 13: in a mirror zone the dwell limit is longer instead of suppressed.
+            # (The old "suppress while dwell <= 3 s" never overlapped the >= 3.5 s distraction
+            # limit, so it had no effect on STANDARD/RELAXED.)
+            in_mirror_zone = bool(self.mirror_suppression_enabled and metrics.is_in_mirror_zone)
+            distraction_limit_ms = (
+                max(self.mirror_zone_distraction_limit_ms, self.off_road_distraction_limit_ms)
+                if in_mirror_zone
+                else self.off_road_distraction_limit_ms
             )
-            if (
-                metrics.active_off_road_dwell_ms >= self.off_road_distraction_limit_ms
-                and not effective_mirror_check
-            ):
+            if metrics.active_off_road_dwell_ms >= distraction_limit_ms:
                 candidate_state = DrowsinessState.DROWSINESS_WARNING
                 reasons.append(
                     ExplainableReason(
                         code=ReasonCode.PERSISTENT_DISTRACTION,
-                        message=f"Off-road head orientation (gaze proxy) dwell of {metrics.active_off_road_dwell_ms / 1000.0:.1f}s exceeds safety threshold",
+                        message=(
+                            f"Off-road head orientation (gaze proxy) dwell of {metrics.active_off_road_dwell_ms / 1000.0:.1f}s exceeds "
+                            f"{'mirror-zone ' if in_mirror_zone else ''}safety threshold"
+                        ),
                         metric_value=metrics.active_off_road_dwell_ms,
-                        threshold=self.off_road_distraction_limit_ms,
+                        threshold=distraction_limit_ms,
                     )
                 )
 
@@ -648,6 +756,16 @@ class DecisionEngine:
                 )
             )
 
+        # Fix 2: merge face-loss escalation into the arbitrated candidate.
+        if face_loss_escalation is not None:
+            fl_state, fl_reason = face_loss_escalation
+            reasons = [r for r in reasons if r.code != ReasonCode.ALERT_NORMAL]
+            if self.SEVERITY_MAP[fl_state] > self.SEVERITY_MAP[candidate_state]:
+                candidate_state = fl_state
+                reasons.insert(0, fl_reason)
+            else:
+                reasons.append(fl_reason)
+
         # ------------------------------------------------------------------
         # STEP 3: Hysteresis and Persistence State Machine
         # ------------------------------------------------------------------
@@ -662,6 +780,10 @@ class DecisionEngine:
 
         current_sev = self.SEVERITY_MAP[self.current_state]
         candidate_sev = self.SEVERITY_MAP[candidate_state]
+        if face_loss_escalation is not None and candidate_sev < current_sev:
+            # Never de-escalate while the driver cannot be observed.
+            candidate_state = self.current_state
+            candidate_sev = current_sev
         candidate_primary_reason = reasons[0] if reasons else None
         candidate_has_ocular_reason = any(r.code in self.OCULAR_REASON_CODES for r in reasons)
         if candidate_sev > 0 and candidate_primary_reason is not None:
@@ -833,6 +955,9 @@ class DecisionEngine:
             unresolved_alert_state=self._unresolved_alert_state,
             historical_reason=self._historical_reason,
             is_alert_recovering=is_alert_recovering,
+            operational_state=(
+                OperationalState.DEGRADED if is_face_lost else OperationalState.MONITORING_ACTIVE
+            ),
         )
 
     def reset(self) -> None:

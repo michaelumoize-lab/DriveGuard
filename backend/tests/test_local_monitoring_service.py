@@ -45,6 +45,9 @@ def _build_service(tmp_path: Path, driver_id: str = "svc_driver") -> LocalMonito
             driver_id=driver_id,
             is_mirrored=True,
             cnn_shadow_enabled=False,
+            # Contract test drives a shortened sample-count calibration; time-based
+            # calibration is covered in test_review_fixes_calibration.py.
+            calibration_min_collection_sec_by_zone=None,
         ),
         store=ProfileStore(storage_dir=tmp_path / "profiles"),
         audio_engine=mock_audio,

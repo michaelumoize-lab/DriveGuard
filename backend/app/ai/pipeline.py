@@ -147,6 +147,9 @@ class SessionAIEngine:
                 driver_id=driver_id,
                 is_mirrored=self.is_mirrored,
                 cnn_shadow_enabled=False,
+                # Browser test harness keeps the quick sample-count calibration; the local
+                # Python system uses time-based steps (RECOMMENDED_MIN_COLLECTION_SEC).
+                calibration_min_collection_sec_by_zone=None,
             ),
             store=store,
             landmarker=landmarker,

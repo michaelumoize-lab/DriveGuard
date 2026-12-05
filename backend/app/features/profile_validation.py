@@ -110,6 +110,50 @@ class RuntimeSnapshot:
     recent_rcr: Optional[float] = None
 
 
+# Fix 10: PERCLOS P80 counts time the eyelid is >= 80 % closed. With open EAR `o` and
+# fully-closed EAR `c`, the P80 line is EAR_P80 = o - 0.8 * (o - c) = o * (1 - 0.8 * f),
+# where f = (o - c) / o is the fraction of the open EAR lost at full closure.
+# f is estimated from the driver's measured blink amplitude (>= 3 blinks); otherwise a
+# population value is used. Blink minima sampled at ~15-30 fps under-read full closure,
+# so the measured fraction is clamped to a plausible range.
+POPULATION_CLOSED_FRACTION: float = 0.75
+MIN_CLOSED_FRACTION: float = 0.55
+MAX_CLOSED_FRACTION: float = 0.90
+MIN_BLINKS_FOR_MEASURED_AMPLITUDE: int = 3
+
+
+def estimate_closed_fraction(
+    blink_amplitude: Optional[float],
+    blinks_sampled: int,
+    center_open_ear: Optional[float],
+) -> float:
+    """Fraction of the open EAR lost at full closure (see Fix 10 note above)."""
+    if (
+        blink_amplitude is not None
+        and blinks_sampled >= MIN_BLINKS_FOR_MEASURED_AMPLITUDE
+        and center_open_ear is not None
+        and center_open_ear > 0.0
+        and math.isfinite(blink_amplitude)
+    ):
+        return float(np.clip(blink_amplitude / center_open_ear, MIN_CLOSED_FRACTION, MAX_CLOSED_FRACTION))
+    return POPULATION_CLOSED_FRACTION
+
+
+def compute_perclos_p80_threshold(
+    open_ear: float,
+    closure_threshold: float,
+    closed_fraction: float = POPULATION_CLOSED_FRACTION,
+) -> float:
+    """
+    EAR below which the eye counts as >= 80 % closed for PERCLOS (P80).
+    Never above the blink/closure threshold, so P80 is always the stricter test.
+    """
+    if not (math.isfinite(open_ear) and open_ear > 0.0):
+        return float(closure_threshold)
+    p80 = open_ear * (1.0 - 0.8 * float(closed_fraction))
+    return float(min(closure_threshold, max(0.0, p80)))
+
+
 def validate_profile_structure(profile: Any) -> Tuple[bool, str]:
     """
     Validate structure, types, and values of a DriverBehaviourProfile or ImmutableProfileSnapshot.

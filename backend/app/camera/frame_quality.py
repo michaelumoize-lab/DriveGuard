@@ -36,9 +36,10 @@ DriveGuard — Optical Frame Quality & Environmental Diagnostics.
 from __future__ import annotations
 
 import logging
+from collections import deque
 from dataclasses import dataclass
 from enum import Enum
-from typing import List, Tuple
+from typing import Deque, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -99,6 +100,11 @@ class FrameQualityAnalyzer:
         overexposed_threshold: float = 225.0,
         blur_threshold: float = 80.0,
         severe_blur_threshold: float = 20.0,
+        adaptive_blur: bool = True,
+        adaptive_blur_ratio: float = 0.5,
+        adaptive_blur_window: int = 600,
+        adaptive_blur_min_samples: int = 60,
+        adaptive_blur_floor: float = 30.0,
     ) -> None:
         """
         Initialize analyzer with customizable thresholds.
@@ -108,6 +114,16 @@ class FrameQualityAnalyzer:
             overexposed_threshold: Mean grayscale luminance above which image is washed out (default: 225.0).
             blur_threshold: Laplacian variance below which image is considered blurry (default: 80.0).
             severe_blur_threshold: Laplacian variance at or below which blur is completely non-viable (default: 20.0).
+            adaptive_blur: Learn this camera's normal sharpness and flag BLURRY relative to it (default: True).
+                Laplacian variance depends heavily on resolution, compression and optics: a compressed
+                phone stream can sit permanently below a fixed threshold while being perfectly usable.
+                Once `adaptive_blur_min_samples` well-lit frames are seen, the BLURRY threshold becomes
+                min(blur_threshold, adaptive_blur_ratio x P75(recent sharpness)), never below
+                `adaptive_blur_floor`. The severe (non-viable) threshold stays absolute.
+            adaptive_blur_ratio: Fraction of the camera's typical sharpness below which a frame is BLURRY.
+            adaptive_blur_window: Number of recent well-lit frames used for the sharpness baseline.
+            adaptive_blur_min_samples: Well-lit frames needed before the adaptive threshold applies.
+            adaptive_blur_floor: Lowest value the adaptive BLURRY threshold may take.
         """
         if underexposed_threshold >= overexposed_threshold:
             raise ValueError("underexposed_threshold must be strictly less than overexposed_threshold.")
@@ -122,6 +138,42 @@ class FrameQualityAnalyzer:
         self.overexposed_threshold = overexposed_threshold
         self.blur_threshold = blur_threshold
         self.severe_blur_threshold = severe_blur_threshold
+
+        # Fix 16: camera-relative sharpness baseline
+        self.adaptive_blur = bool(adaptive_blur)
+        self.adaptive_blur_ratio = float(adaptive_blur_ratio)
+        self.adaptive_blur_min_samples = max(1, int(adaptive_blur_min_samples))
+        self.adaptive_blur_floor = max(float(adaptive_blur_floor), float(severe_blur_threshold))
+        self._sharpness_history: Deque[float] = deque(maxlen=max(1, int(adaptive_blur_window)))
+        self._adaptive_threshold: Optional[float] = None
+        self._frames_since_recompute: int = 0
+
+    @property
+    def effective_blur_threshold(self) -> float:
+        """BLURRY threshold currently in force (absolute until the camera baseline is learned)."""
+        if self._adaptive_threshold is None:
+            return self.blur_threshold
+        return self._adaptive_threshold
+
+    def reset_sharpness_baseline(self) -> None:
+        """Forget the learned sharpness baseline (call when the camera source changes)."""
+        self._sharpness_history.clear()
+        self._adaptive_threshold = None
+        self._frames_since_recompute = 0
+
+    def _update_sharpness_baseline(self, blur_var: float) -> None:
+        self._sharpness_history.append(blur_var)
+        self._frames_since_recompute += 1
+        if len(self._sharpness_history) < self.adaptive_blur_min_samples:
+            return
+        if self._adaptive_threshold is not None and self._frames_since_recompute < 15:
+            return
+        self._frames_since_recompute = 0
+        typical = float(np.percentile(np.fromiter(self._sharpness_history, dtype=np.float64), 75))
+        self._adaptive_threshold = max(
+            self.adaptive_blur_floor,
+            min(self.blur_threshold, self.adaptive_blur_ratio * typical),
+        )
 
     def analyze(self, frame: np.ndarray, *, color_format: str = "BGR") -> FrameQualityResult:
         """
@@ -176,13 +228,18 @@ class FrameQualityAnalyzer:
         std_val = float(stddev[0, 0])
         blur_var = std_val * std_val
 
-        if blur_var < self.blur_threshold:
+        blur_threshold = self.effective_blur_threshold
+        if blur_var < blur_threshold:
             blur = BlurCondition.BLURRY
             reasons.append(
-                f"Camera lens is unfocused or smudged (sharpness {blur_var:.1f} < {self.blur_threshold:.1f})."
+                f"Camera lens is unfocused or smudged (sharpness {blur_var:.1f} < {blur_threshold:.1f})."
             )
         else:
             blur = BlurCondition.SHARP
+
+        # Learn the baseline only from well-lit frames (dark frames are naturally low-detail).
+        if self.adaptive_blur and lighting == LightingCondition.OPTIMAL:
+            self._update_sharpness_baseline(blur_var)
 
         # 3. Aggregate Quality Status & Inference Viability Determination
         if lighting == LightingCondition.OPTIMAL and blur == BlurCondition.SHARP:
