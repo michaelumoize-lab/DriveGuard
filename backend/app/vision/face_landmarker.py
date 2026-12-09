@@ -126,6 +126,9 @@ class FaceLandmarkResult:
     status: FaceLandmarkStatus
     inference_latency_ms: float
     reasons: Tuple[str, ...]
+    # MediaPipe facial transformation matrix as 16 column-major floats (the layout the browser
+    # engine receives from MatrixData.data), or None when unavailable. Head pose prefers it.
+    facial_transform_matrix: Optional[Tuple[float, ...]] = None
 
     def get_landmark(self, index: int) -> Optional[NormalizedLandmark]:
         """Safely retrieve a landmark by index, or None if unavailable."""
@@ -304,7 +307,7 @@ class DriveGuardFaceLandmarker:
             min_face_presence_confidence=self._config.min_face_presence_confidence,
             min_tracking_confidence=self._config.min_tracking_confidence,
             output_face_blendshapes=False,
-            output_facial_transformation_matrixes=False,
+            output_facial_transformation_matrixes=True,
         )
 
         self._landmarker = FaceLandmarker.create_from_options(options)
@@ -481,6 +484,7 @@ class DriveGuardFaceLandmarker:
                     status=status,
                     inference_latency_ms=latency_ms,
                     reasons=reasons,
+                    facial_transform_matrix=_column_major_transform(detection_result),
                 )
 
             # Face lost branch — evaluate grace state machine using frame timestamps
@@ -592,6 +596,20 @@ class DriveGuardFaceLandmarker:
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
         self.close()
+
+
+def _column_major_transform(detection_result) -> Optional[Tuple[float, ...]]:
+    """First face's 4x4 transformation matrix (row-major in the Python API) as 16 column-major floats."""
+    matrices = getattr(detection_result, "facial_transformation_matrixes", None)
+    if not matrices:
+        return None
+    try:
+        m = np.asarray(matrices[0], dtype=np.float64).reshape(4, 4)
+    except (TypeError, ValueError):
+        return None
+    if not np.all(np.isfinite(m)):
+        return None
+    return tuple(float(v) for v in m.T.ravel())
 
 
 def ensure_face_landmarker_model(user_path: Optional[Path] = None) -> Path:

@@ -941,6 +941,7 @@ class DriverFeatureExtractor:
                 current_zone=self._last_zone,
                 neutral_is_mirrored=self.neutral_is_mirrored,
                 dashboard_pitch_deg=self.current_dashboard_pitch_boundary_deg,
+                facial_transform_matrix=getattr(landmark_result, "facial_transform_matrix", None),
             )
             self._last_zone = pose_res.zone if pose_res.is_valid else None
             current_zone = pose_res.zone if pose_res.is_valid else PoseZone.CENTER

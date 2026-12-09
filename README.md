@@ -24,7 +24,7 @@
 
 Conventional drowsiness detectors rely on fixed global Eye Aspect Ratio (EAR) thresholds, which cause frequent false alarms for drivers with naturally narrower eyes or whenever a driver checks side mirrors and dashboard gauges. DriveGuard addresses this by learning each driver's **Personalized Driver Behaviour Profile (PDBP)** across four cockpit gaze zones (`CENTER`, `LEFT_MIRROR`, `RIGHT_MIRROR`, `DASHBOARD`), combining 3D head-pose estimation with temporal ocular kinematics (sub-frame blink duration, closure velocity, rolling 60-second PERCLOS, and yawn detection).
 
-The same detection pipeline is implemented in both **TypeScript (on-device Browser WASM)** and **Python (OpenCV + FastAPI)** and verified by an automated cross-language golden parity harness (6,030 assertions across static poses, multi-frame fatigue sequences, and sensitivity presets).
+The same detection pipeline is implemented in both **TypeScript (on-device Browser WASM)** and **Python (OpenCV + FastAPI)** and verified by an automated cross-language golden parity harness (6,070 assertions across static poses, multi-frame fatigue sequences, and sensitivity presets).
 
 ---
 
@@ -95,7 +95,7 @@ DriveGuard/
 
 ## Validation & Quality Assurance
 
-- **Cross-Language Golden Parity:** Automated verification harness validating identical outputs between the Python and TypeScript engines across static 6-DoF head poses, multi-frame fatigue scenarios, and sensitivity presets (6,030 assertions).
+- **Cross-Language Golden Parity:** Automated verification harness validating identical outputs between the Python and TypeScript engines across static 6-DoF head poses, multi-frame fatigue scenarios, and sensitivity presets (6,070 assertions).
 - **Automated Regression Suites:** Unit and integration tests covering ocular geometry, 4-zone calibration feasibility, mirror-zone dwell limits, alert storm protection, offline queue synchronization, and exclusive camera handoff.
 - **Synthetic Signal Testbench:** Dedicated non-live simulator inside the dashboard for deterministic validation of microsleep, yawning, and distraction state transitions.
 

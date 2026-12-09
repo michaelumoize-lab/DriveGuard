@@ -51,7 +51,7 @@ DriveGuard/
 │   │   │   ├── blink.py        # Sub-frame blink duration & reopening velocity
 │   │   │   ├── perclos.py      # Rolling 60s Percentage of Eye Closure
 │   │   │   ├── mar.py          # Mouth Aspect Ratio (yawning)
-│   │   │   └── head_pose.py    # 6-DoF SolvePnP head orientation (pitch, yaw, roll)
+│   │   │   └── head_pose.py    # 6-DoF head orientation from MediaPipe's transformation matrix (solvePnP fallback)
 │   │   │
 │   │   ├── intelligence/       # Temporal reasoning & decision engine (Phase 6)
 │   │   │   ├── drowsiness_engine.py # Multi-indicator temporal fusion
