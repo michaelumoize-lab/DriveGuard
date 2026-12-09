@@ -294,6 +294,14 @@ def run_python_static_reference(static_fixtures: Dict[str, Dict[str, Any]]) -> D
             frame_height=FRAME_H,
             is_mirrored=False,
         )
+        # Same fixture through the MediaPipe-matrix path (what both live engines use)
+        pose_mat = estimate_head_pose(
+            landmarks=lms,
+            frame_width=FRAME_W,
+            frame_height=FRAME_H,
+            is_mirrored=False,
+            facial_transform_matrix=item["facial_matrix_flat"],
+        )
         ear_res = extract_eye_aspect_ratio(
             landmarks=lms,
             yaw_deg=pose_res.yaw_deg,
@@ -318,6 +326,10 @@ def run_python_static_reference(static_fixtures: Dict[str, Dict[str, Any]]) -> D
             "pitch_deg": round(float(pose_res.pitch_deg), 3),
             "yaw_deg": round(float(pose_res.yaw_deg), 3),
             "roll_deg": round(float(pose_res.roll_deg), 3),
+            "matrix_pitch_deg": round(float(pose_mat.pitch_deg), 4),
+            "matrix_yaw_deg": round(float(pose_mat.yaw_deg), 4),
+            "matrix_roll_deg": round(float(pose_mat.roll_deg), 4),
+            "matrix_zone": pose_mat.zone.value,
             "zone": str(pose_res.zone.value),
             "is_valid_pose": bool(pose_res.is_valid),
         }
@@ -347,6 +359,7 @@ def _run_python_sequence(
             status=FaceLandmarkStatus.TRACKING if has_face else FaceLandmarkStatus.INSUFFICIENT_DATA,
             inference_latency_ms=2.0,
             reasons=("Tracking",) if has_face else ("No face",),
+            facial_transform_matrix=tuple(f["facial_matrix_flat"]) if has_face and f.get("facial_matrix_flat") else None,
         )
         features = extractor.extract(lm_res, frame_width=FRAME_W, frame_height=FRAME_H, is_mirrored=False)
         assessment = engine.evaluate(features, quality=None, is_profile_calibrated=True, is_calibrating=False)

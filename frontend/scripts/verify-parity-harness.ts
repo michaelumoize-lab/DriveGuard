@@ -47,6 +47,11 @@ interface StaticRef {
   roll_deg: number;
   zone: string;
   is_valid_pose: boolean;
+  // Python estimate_head_pose with the same facial transformation matrix (live-engine path)
+  matrix_pitch_deg?: number;
+  matrix_yaw_deg?: number;
+  matrix_roll_deg?: number;
+  matrix_zone?: string;
 }
 
 interface SequenceFrameInput {
@@ -196,6 +201,17 @@ async function runParityVerification() {
     check(matPitchDiff <= 1.0, `${name} Float32Array pitch <= 1.0°`, `TS=${poseMatrix.pitchDeg.toFixed(2)} PY=${py.pitch_deg.toFixed(2)}`);
     check(matRollDiff <= 1.0, `${name} Float32Array roll <= 1.0°`, `TS=${poseMatrix.rollDeg.toFixed(2)} PY=${py.roll_deg.toFixed(2)}`);
     check(poseMatrix.zone === py.zone, `${name} Float32Array zone`, `TS=${poseMatrix.zone} PY=${py.zone}`);
+
+    // C. Matrix path vs Python's matrix path: identical input, so the conversion must agree exactly.
+    if (py.matrix_yaw_deg !== undefined && py.matrix_pitch_deg !== undefined && py.matrix_roll_deg !== undefined) {
+      const tol = 0.01;
+      check(Math.abs(poseMatrix.yawDeg - py.matrix_yaw_deg) <= tol, `${name} matrix yaw TS==PY`, `TS=${poseMatrix.yawDeg.toFixed(4)} PY=${py.matrix_yaw_deg.toFixed(4)}`);
+      check(Math.abs(poseMatrix.pitchDeg - py.matrix_pitch_deg) <= tol, `${name} matrix pitch TS==PY`, `TS=${poseMatrix.pitchDeg.toFixed(4)} PY=${py.matrix_pitch_deg.toFixed(4)}`);
+      check(Math.abs(poseMatrix.rollDeg - py.matrix_roll_deg) <= tol, `${name} matrix roll TS==PY`, `TS=${poseMatrix.rollDeg.toFixed(4)} PY=${py.matrix_roll_deg.toFixed(4)}`);
+      check(poseMatrix.zone === py.matrix_zone, `${name} matrix zone TS==PY`, `TS=${poseMatrix.zone} PY=${py.matrix_zone}`);
+    } else {
+      check(false, `${name} python matrix reference present`, "regenerate parity_fixtures.json");
+    }
 
     // EAR & MAR evaluated at the exact reference pose
     const leftEar = calculateSingleEyeEar(fixture.landmarks, LEFT_EYE_INDICES, aspectRatio, true);

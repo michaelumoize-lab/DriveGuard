@@ -459,6 +459,56 @@ def personal_dashboard_pitch_boundary(
     return float(min(DASHBOARD_PITCH_MAX_DEG, max(DASHBOARD_PITCH_MIN_DEG, 0.5 * rel)))
 
 
+def convert_opengl_rotation_to_opencv(rot: np.ndarray) -> np.ndarray:
+    """
+    Convert a 3x3 rotation from MediaPipe/OpenGL camera coordinates (+X right, +Y up, +Z toward
+    camera) to OpenCV camera coordinates (+X right, +Y down, +Z into scene):
+    R_cv = C @ R_gl @ C with C = diag(1, -1, -1). Mirrors convertOpenGLRotationToOpenCV (TS).
+    """
+    c = np.diag([1.0, -1.0, -1.0])
+    return c @ np.asarray(rot, dtype=np.float64) @ c
+
+
+def rotation_from_facial_transform(
+    facial_transform_matrix: Optional[Union[Sequence[float], Sequence[Sequence[float]], np.ndarray]],
+) -> Optional[np.ndarray]:
+    """
+    3x3 head rotation (OpenCV camera frame) from a MediaPipe facial transformation matrix, or
+    None when it is missing or not a valid rotation.
+
+    Mirrors the browser engine (frontend/lib/ai/head-pose.ts, estimateHeadPose step 1) exactly:
+    - A nested 4x4 matrix: its upper-left 3x3 is used as given.
+    - A flat matrix of >= 16 numbers: column-major when the translation sits in m[12..14] (and not
+      in m[3], m[7], m[11]); a column-major matrix with m[14] < 0 is an OpenGL camera matrix and
+      is converted with convert_opengl_rotation_to_opencv.
+    MediaPipe's Python API returns a 4x4 row-major array: pass ``np.asarray(m).T.ravel()`` (the
+    same column-major layout the browser receives) to get the identical conversion.
+    """
+    if facial_transform_matrix is None:
+        return None
+    try:
+        arr = np.asarray(facial_transform_matrix, dtype=np.float64)
+    except (TypeError, ValueError):
+        return None
+    rot: Optional[np.ndarray] = None
+    if arr.ndim == 2 and arr.shape == (4, 4):
+        rot = arr[:3, :3].copy()
+    elif arr.ndim == 1 and arr.size >= 16:
+        m = arr
+        col_major_trans = float(np.hypot(np.hypot(m[12], m[13]), m[14]))
+        row_major_trans = float(np.hypot(np.hypot(m[3], m[7]), m[11]))
+        is_column_major = col_major_trans > 1e-3 and row_major_trans < 1e-3
+        if is_column_major:
+            raw = np.array([[m[0], m[4], m[8]], [m[1], m[5], m[9]], [m[2], m[6], m[10]]])
+        else:
+            raw = np.array([[m[0], m[1], m[2]], [m[4], m[5], m[6]], [m[8], m[9], m[10]]])
+        is_opengl = is_column_major and m[14] < 0
+        rot = convert_opengl_rotation_to_opencv(raw) if is_opengl else raw
+    if rot is None or not np.all(np.isfinite(rot)) or not is_valid_rotation_matrix(rot, tol=0.1):
+        return None
+    return rot
+
+
 def classify_pose_zone(
     pitch_deg: float,
     yaw_deg: float,
@@ -536,9 +586,17 @@ def estimate_head_pose(
     enable_mandible_refinement: bool = False,
     neutral_is_mirrored: Optional[bool] = None,
     dashboard_pitch_deg: float = DEFAULT_DASHBOARD_PITCH_DEG,
+    facial_transform_matrix: Optional[Union[Sequence[float], Sequence[Sequence[float]], np.ndarray]] = None,
 ) -> HeadPoseResult:
     """
-    Compute 6-DoF head pose Euler angles and cockpit zone using cv2.solvePnP with rigid cranial landmarks.
+    Compute 6-DoF head pose Euler angles and cockpit zone.
+
+    Rotation source, in order (same order of preference as the browser engine):
+    1. MediaPipe's facial transformation matrix, when supplied and valid
+       (see rotation_from_facial_transform). It fits the full face mesh, so a downward glance
+       does not leak into yaw the way the 5-point solvePnP fit does on real faces.
+    2. cv2.solvePnP with rigid cranial landmarks (and its iterative fallback).
+    3. 2D profile yaw fallback on extreme glances.
 
     Args:
         landmarks: Sequence of NormalizedLandmark points or (N, 2)/(N, 3) NumPy array.
@@ -642,7 +700,10 @@ def estimate_head_pose(
     tvec: Optional[np.ndarray] = None
     mean_res = float("inf")
 
-    if len(image_pts) >= len(SOLVEPNP_LANDMARK_INDICES):
+    # 1. MediaPipe facial transformation matrix (preferred; skips solvePnP entirely)
+    matrix_rot = rotation_from_facial_transform(facial_transform_matrix)
+
+    if matrix_rot is None and len(image_pts) >= len(SOLVEPNP_LANDMARK_INDICES):
         rigid_3d = CANONICAL_3D_FACE_POINTS[list(RIGID_SOLVEPNP_INDICES)]
         rigid_2d = image_pts[list(RIGID_SOLVEPNP_INDICES)]
         try:
@@ -708,7 +769,7 @@ def estimate_head_pose(
             except (cv2.error, ValueError):
                 pass  # Keep pure rigid solve on any projection or refinement issue
 
-    if not primary_success or rvec is None or tvec is None:
+    if matrix_rot is None and (not primary_success or rvec is None or tvec is None):
         # Fallback: Iterative Levenberg-Marquardt solver over all available points
         pts_3d = CANONICAL_3D_FACE_POINTS[:len(image_pts)]
         try:
@@ -734,13 +795,15 @@ def estimate_head_pose(
         except cv2.error:
             pass
 
-    if rvec is not None and tvec is not None:
+    if matrix_rot is not None:
+        rot_mat = matrix_rot
+    elif rvec is not None and tvec is not None:
         # Convert rotation vector to 3x3 rotation matrix
         rot_mat, _ = cv2.Rodrigues(rvec)
         if not is_valid_rotation_matrix(rot_mat):
             rvec, tvec = None, None
 
-    if rvec is None or tvec is None:
+    if matrix_rot is None and (rvec is None or tvec is None):
         # 2D Landmark Profile Fallback: When 3D PnP fails due to severe yaw foreshortening/far-eye occlusion
         # (e.g. driver looking out wing mirror at ~45°-65° profile relative to an oblique camera):
         # Estimate camera-relative yaw geometrically from canonical 3D nose/sellion/eye ratios.

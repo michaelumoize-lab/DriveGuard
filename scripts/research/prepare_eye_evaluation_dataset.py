@@ -32,6 +32,7 @@ if str(repo_root) not in sys.path:
 import cv2
 import numpy as np
 
+from backend.app.camera.session_recorder import VIDEO_TIMING_TIMESTAMP_PACED, video_frame_index
 from backend.app.ai.geometry import (
     EyeCropQuality,
     LEFT_EYE_INDICES,
@@ -292,6 +293,15 @@ def process_dataset(
             closure_events, event_map = identify_closure_events(telemetry_rows, session_id)
             total_closure_events_count += len(closure_events)
 
+            # Recordings made after the recorder kept real time repeat frames, so map rows to video
+            # frames by timestamp; older recordings have one video frame per telemetry row.
+            meta_path = s_dir / "session_metadata.json"
+            meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
+            paced = meta.get("video_timing") == VIDEO_TIMING_TIMESTAMP_PACED and telemetry_rows
+            if paced:
+                video_fps = float(meta.get("video_fps") or 30.0)
+                first_ts = float(meta.get("first_timestamp_ms") or telemetry_rows[0]["timestamp_ms"])
+
             cap = cv2.VideoCapture(str(video_path))
             total_v_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
             logger.info("  Total frames: Video=%d, CSV=%d, Closure Events=%d", total_v_frames, len(telemetry_rows), len(closure_events))
@@ -308,7 +318,8 @@ def process_dataset(
                 frame_id = int(t_row.get("frame_id", frame_idx + 1))
                 timestamp_ms = float(t_row.get("timestamp_ms", 0.0))
 
-                cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
+                video_idx = video_frame_index(timestamp_ms, first_ts, video_fps) if paced else frame_idx
+                cap.set(cv2.CAP_PROP_POS_FRAMES, video_idx)
                 ret, frame_bgr = cap.read()
                 if not ret or frame_bgr is None:
                     rejections_count += 1
