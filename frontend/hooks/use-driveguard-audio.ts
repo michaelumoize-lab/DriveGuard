@@ -43,8 +43,7 @@ export function useDriveGuardAudio(
   const [volume, setVolumeState] = useState<number>(options?.masterVolume ?? 0.75);
   const [audioStatus, setAudioStatus] = useState<AudioDisplayStatus>("blocked");
 
-  // Shared singleton accessor ensuring single AudioContext across components
-  const getEngine = useCallback((): DriveGuardAudioEngine => {
+  const [engine] = useState<DriveGuardAudioEngine>(() => {
     if (!sharedAudioEngine) {
       sharedAudioEngine = new DriveGuardAudioEngine({
         masterVolume: options?.masterVolume ?? 0.75,
@@ -54,20 +53,17 @@ export function useDriveGuardAudio(
         criticalRepeatIntervalMs: options?.criticalRepeatIntervalMs,
       });
     }
+    return sharedAudioEngine;
+  });
+
+  // Shared singleton accessor ensuring single AudioContext across components
+  const getEngine = useCallback((): DriveGuardAudioEngine => {
+    if (!sharedAudioEngine) {
+      sharedAudioEngine = engine;
+    }
     engineRef.current = sharedAudioEngine;
     return sharedAudioEngine;
-  }, [
-    options?.masterVolume,
-    initialMutedValue,
-    options?.warningCooldownMs,
-    options?.drowsyCooldownMs,
-    options?.criticalRepeatIntervalMs,
-  ]);
-
-  // Eager ref population on render
-  if (!engineRef.current) {
-    getEngine();
-  }
+  }, [engine]);
 
   const updateDisplayStatus = useCallback(() => {
     const engine = engineRef.current;
@@ -198,6 +194,6 @@ export function useDriveGuardAudio(
     unlockAudio,
     testAlert,
     getAudioLatencyEstimateMs,
-    engine: engineRef.current,
+    engine,
   };
 }

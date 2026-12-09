@@ -73,6 +73,7 @@ export function useBrowserDetection(options: UseBrowserDetectionOptions = {}) {
   const [activeProfile, setActiveProfile] = useState<DriverBehaviourProfileData | null>(null);
   const [isCalibrated, setIsCalibrated] = useState<boolean>(false);
   const [recordedFrameCount, setRecordedFrameCount] = useState<number>(0);
+  const [engineInstance, setEngineInstance] = useState<BrowserDetectionEngine | null>(null);
 
   const engineRef = useRef<BrowserDetectionEngine | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -160,6 +161,11 @@ export function useBrowserDetection(options: UseBrowserDetectionOptions = {}) {
 
     // Hydrate immediately from IndexedDB (offline-ready) then reconcile asynchronously when allowed
     let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled && engineRef.current === engine) {
+        setEngineInstance(engine);
+      }
+    });
     void (async () => {
       const localRecord = await profileStore.getLocalProfile(driverId);
       if (cancelled || engineRef.current !== engine) return;
@@ -206,6 +212,7 @@ export function useBrowserDetection(options: UseBrowserDetectionOptions = {}) {
       cancelled = true;
       engine.dispose();
       engineRef.current = null;
+      setEngineInstance(null);
     };
   }, [driverId, targetInferenceFps, profileStore, offlineOnly]);
 
@@ -424,6 +431,6 @@ export function useBrowserDetection(options: UseBrowserDetectionOptions = {}) {
     getMetrics,
     recordedFrameCount,
     exportTelemetryJsonl,
-    engine: engineRef.current,
+    engine: engineInstance,
   };
 }

@@ -86,7 +86,7 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
   const [telemetry, setTelemetry] = useState<FrameTelemetry | null>(null);
   const [calibration, setCalibration] = useState<CalibrationPhase | null>(null);
   const [isCalibrated, setIsCalibrated] = useState(false);
-  const [activeProfile, setActiveProfile] = useState<Record<string, any> | null>(null);
+  const [activeProfile, setActiveProfile] = useState<Record<string, unknown> | null>(null);
   const [profileSyncStatus, setProfileSyncStatus] = useState<string>("LOCAL_ONLY");
   const [activeSession, setActiveSession] = useState<LocalPythonSessionRecord | null>(null);
   const [mjpegPreviewUrl, setMjpegPreviewUrl] = useState<string | null>(null);
@@ -100,6 +100,7 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
   const wsReconnectAttemptsRef = useRef<number>(0);
   const wsReconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const statusPollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const connectWebSocketRef = useRef<() => void>(() => {});
   const onTelemetryRef = useRef(onTelemetry);
   const onSafetyEventRef = useRef(onSafetyEvent);
   const onCalibrationRef = useRef(onCalibration);
@@ -240,7 +241,7 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
             setCalibration(cal);
             if (cal.is_completed && !cal.rejection_reason && cal.profile) {
               setIsCalibrated(true);
-              setActiveProfile(cal.profile as unknown as Record<string, any>);
+              setActiveProfile(cal.profile as unknown as Record<string, unknown>);
               void reconcileProfile();
             }
             onCalibrationRef.current?.(cal);
@@ -290,7 +291,7 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
             const delay = Math.min(4000, 800 * wsReconnectAttemptsRef.current);
             wsReconnectTimerRef.current = setTimeout(() => {
               if (isRunningRef.current) {
-                connectWebSocket();
+                connectWebSocketRef.current();
               }
             }, delay);
           }
@@ -486,11 +487,22 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
     [baseHttp]
   );
 
+  useEffect(() => {
+    connectWebSocketRef.current = connectWebSocket;
+  }, [connectWebSocket]);
+
   // When enabled, quietly hydrate local PYTHON profile & sessions without requiring camera start
   useEffect(() => {
     if (!enabled) return;
-    void reconcileProfile();
-    void refreshSessions();
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      void reconcileProfile();
+      void refreshSessions();
+    });
+    return () => {
+      active = false;
+    };
   }, [enabled, reconcileProfile, refreshSessions]);
 
   // Clean up WebSocket on unmount

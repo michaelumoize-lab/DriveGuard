@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
+from typing import Callable
 import pytest
 
 from backend.app.alerts.alert_dispatcher import AlertDispatcher
@@ -24,6 +25,15 @@ from backend.app.alerts.audio_settings import AudioSettingsStore
 from backend.app.alerts.audio_warning_engine import AudioWarningEngine, MockAudioBackend
 from backend.app.alerts.event_logger import AlertEventLogger
 from backend.app.intelligence.reason_codes import ExplainableReason, ReasonCode
+
+
+def _wait_until(predicate: Callable[[], bool], timeout_sec: float = 3.0, step_sec: float = 0.01) -> bool:
+    deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(step_sec)
+    return predicate()
 
 
 def make_transition(
@@ -57,12 +67,10 @@ class TestAlertDispatcher:
         dispatcher = AlertDispatcher(audio_engine=audio_engine, settings_store=settings)
 
         try:
-            # 1. Initial transition to Warning
+            # 1. Initial transition to Warning — wait for both tone + voice to finish
             t1 = make_transition(AlertState.NORMAL, AlertState.WARNING, timestamp_ms=1000.0, alert_active=True)
             dispatcher.dispatch(t1, current_state=AlertState.WARNING, timestamp_ms=1000.0)
-            time.sleep(0.20)
-            # Should have played tone and voice for the initial transition
-            assert len(mock_backend.played_files) >= 1
+            assert _wait_until(lambda: len(mock_backend.played_files) >= 2 and not mock_backend.is_playing())
 
             played_count_after_first = len(mock_backend.played_files)
 
@@ -78,44 +86,46 @@ class TestAlertDispatcher:
 
     def test_priority_preemption_critical_interrupts_warning(self, tmp_path: Path) -> None:
         """CRITICAL alert must interrupt and preempt actively playing lower-priority warning."""
-        mock_backend = MockAudioBackend(simulated_play_sec=0.20)
+        mock_backend = MockAudioBackend(simulated_play_sec=2.0)
         audio_engine = AudioWarningEngine(backend=mock_backend, assets_dir=tmp_path)
         settings = AudioSettingsStore(settings_file=tmp_path / "settings.json")
         dispatcher = AlertDispatcher(audio_engine=audio_engine, settings_store=settings)
 
         try:
-            # Start Warning
+            # Start Warning and wait until playback is active
             t_warn = make_transition(AlertState.NORMAL, AlertState.WARNING, timestamp_ms=1000.0, alert_active=True)
             dispatcher.dispatch(t_warn, current_state=AlertState.WARNING, timestamp_ms=1000.0)
-            time.sleep(0.05)
-            assert mock_backend.is_playing()
+            assert _wait_until(
+                lambda: mock_backend.is_playing() and audio_engine.current_playing_state == AlertState.WARNING
+            )
 
             # Escalation to CRITICAL arrives while WARNING is playing
             t_crit = make_transition(AlertState.WARNING, AlertState.CRITICAL, timestamp_ms=1080.0, alert_active=True)
             dispatcher.dispatch(t_crit, current_state=AlertState.CRITICAL, timestamp_ms=1080.0)
-            time.sleep(0.05)
+            assert _wait_until(
+                lambda: mock_backend.stop_calls >= 1 and audio_engine.current_playing_state == AlertState.CRITICAL
+            )
 
             # Backend stop must have been called to preempt WARNING
             assert mock_backend.stop_calls >= 1
-            # Current playing or queued state must be CRITICAL
             assert audio_engine.current_playing_state == AlertState.CRITICAL
         finally:
             dispatcher.shutdown()
 
     def test_lower_priority_cannot_interrupt_critical(self, tmp_path: Path) -> None:
         """Lower priority warning cannot interrupt active CRITICAL playback."""
-        mock_backend = MockAudioBackend(simulated_play_sec=0.20)
+        mock_backend = MockAudioBackend(simulated_play_sec=2.0)
         audio_engine = AudioWarningEngine(backend=mock_backend, assets_dir=tmp_path)
         settings = AudioSettingsStore(settings_file=tmp_path / "settings.json")
         dispatcher = AlertDispatcher(audio_engine=audio_engine, settings_store=settings)
 
         try:
-            # Start Critical
+            # Start Critical and wait until playback is active
             t_crit = make_transition(AlertState.NORMAL, AlertState.CRITICAL, timestamp_ms=1000.0, alert_active=True)
             dispatcher.dispatch(t_crit, current_state=AlertState.CRITICAL, timestamp_ms=1000.0)
-            time.sleep(0.05)
-            assert mock_backend.is_playing()
-            assert audio_engine.current_playing_state == AlertState.CRITICAL
+            assert _wait_until(
+                lambda: mock_backend.is_playing() and audio_engine.current_playing_state == AlertState.CRITICAL
+            )
 
             initial_stop_calls = mock_backend.stop_calls
 
@@ -145,9 +155,11 @@ class TestAlertDispatcher:
             # Recovery event occurs
             t_rec = make_transition(AlertState.WARNING, AlertState.NORMAL, timestamp_ms=1500.0, is_recovery=True)
             dispatcher.dispatch(t_rec, current_state=AlertState.NORMAL, timestamp_ms=1500.0)
-            time.sleep(0.25)
 
             # Audio engine should have processed recovery
+            assert _wait_until(
+                lambda: bool(mock_backend.played_files) and mock_backend.played_files[-1].name == "recovery_voice.wav"
+            )
             assert mock_backend.played_files[-1].name == "recovery_voice.wav"
         finally:
             dispatcher.shutdown()
@@ -164,11 +176,10 @@ class TestAlertDispatcher:
         )
 
         try:
-            # First Attention
+            # First Attention — wait for full tone + voice completion
             t1 = make_transition(AlertState.NORMAL, AlertState.ATTENTION, timestamp_ms=1000.0)
             dispatcher.dispatch(t1, current_state=AlertState.ATTENTION, timestamp_ms=1000.0)
-            time.sleep(0.20)
-            assert len(mock_backend.played_files) > 0
+            assert _wait_until(lambda: len(mock_backend.played_files) >= 2 and not mock_backend.is_playing())
             initial_count = len(mock_backend.played_files)
 
             # Second Attention just 2.0s later (within 10s cooldown)

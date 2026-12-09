@@ -46,7 +46,7 @@ async function proxyToFastApi(
       const session = (await getServerSession(req.headers)) || (await getServerSession());
       userId = session?.user?.id ?? null;
       if (userId) {
-        role = (session?.user as any)?.role || "USER";
+        role = (session?.user as { role?: string } | undefined)?.role || "USER";
         backendToken = createBackendAccessToken({ userId, role });
       }
     }

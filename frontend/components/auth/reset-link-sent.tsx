@@ -37,7 +37,14 @@ export function ResetLinkSent({ className }: ResetLinkSentProps) {
   )
 
   useEffect(() => {
-    setEmail(sessionStorage.getItem(RESET_LINK_SENT_STORAGE_KEY) ?? "")
+    let active = true
+    queueMicrotask(() => {
+      if (!active) return
+      setEmail(sessionStorage.getItem(RESET_LINK_SENT_STORAGE_KEY) ?? "")
+    })
+    return () => {
+      active = false
+    }
   }, [])
 
   return (

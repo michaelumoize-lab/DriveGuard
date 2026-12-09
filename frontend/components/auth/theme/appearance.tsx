@@ -38,7 +38,15 @@ export function Appearance({ className }: AppearanceProps) {
   const { theme, setTheme, themes = [] } = useTheme()
 
   const [isMounted, setIsMounted] = useState(false)
-  useEffect(() => setIsMounted(true), [])
+  useEffect(() => {
+    let active = true
+    queueMicrotask(() => {
+      if (active) setIsMounted(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   return (
     <div>

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored MediaPipe Emscripten WASM runtime glue (third-party generated JS)
+    "public/wasm/**",
   ]),
   {
     rules: {

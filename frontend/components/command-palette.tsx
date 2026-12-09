@@ -203,14 +203,14 @@ export function CommandPalette() {
   );
 }
 
-export function CommandPaletteTrigger() {
-  const [mounted, setMounted] = useState(false);
-  const [isMac, setIsMac] = useState(false);
+const emptySubscribe = () => () => {};
 
-  useEffect(() => {
-    setMounted(true);
-    setIsMac(navigator?.platform?.toUpperCase()?.indexOf("MAC") >= 0);
-  }, []);
+export function CommandPaletteTrigger() {
+  const isMac = React.useSyncExternalStore(
+    emptySubscribe,
+    () => navigator?.platform?.toUpperCase()?.indexOf("MAC") >= 0,
+    () => false
+  );
 
   const handleClick = () => {
     const event = new KeyboardEvent("keydown", {
@@ -231,7 +231,7 @@ export function CommandPaletteTrigger() {
       <Search className="size-3.5 text-muted-foreground" aria-hidden="true" />
       <span className="font-normal">Search or Jump to…</span>
       <kbd className="pointer-events-none inline-flex h-4 select-none items-center gap-0.5 rounded border border-border bg-background px-1.5 font-mono text-[10px] font-medium text-muted-foreground ml-2">
-        {mounted && isMac ? "⌘K" : "Ctrl+K"}
+        {isMac ? "⌘K" : "Ctrl+K"}
       </kbd>
     </button>
   );

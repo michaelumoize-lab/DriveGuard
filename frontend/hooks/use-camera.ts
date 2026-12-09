@@ -78,7 +78,6 @@ export function useCamera(options: UseCameraOptions = {}) {
   useEffect(() => {
     if (cameraState !== "active") {
       opticalQualityRef.current = null;
-      setOpticalQuality(null);
       return;
     }
 
@@ -515,41 +514,53 @@ export function useCamera(options: UseCameraOptions = {}) {
       return;
     }
 
+    let active = true;
     const handleDeviceChange = () => {
       refreshDevices();
     };
 
     navigator.mediaDevices.addEventListener("devicechange", handleDeviceChange);
-    refreshDevices();
+    queueMicrotask(() => {
+      if (active) void refreshDevices();
+    });
 
     return () => {
+      active = false;
       navigator.mediaDevices.removeEventListener("devicechange", handleDeviceChange);
     };
   }, [refreshDevices]);
 
   // Stream duration timer
   useEffect(() => {
+    let active = true;
     let timer: NodeJS.Timeout | null = null;
     if (cameraState === "active") {
       timer = setInterval(() => {
         setStreamDurationSec((prev) => prev + 1);
       }, 1000);
     } else if (cameraState === "stopped" || cameraState === "not-initialized") {
-      setStreamDurationSec(0);
+      queueMicrotask(() => {
+        if (active) setStreamDurationSec(0);
+      });
     }
 
     return () => {
+      active = false;
       if (timer) clearInterval(timer);
     };
   }, [cameraState]);
 
   // Auto-start on mount if requested
   useEffect(() => {
+    let active = true;
     if (autoStart) {
-      startCamera();
+      queueMicrotask(() => {
+        if (active) void startCamera();
+      });
     }
 
     return () => {
+      active = false;
       releaseStream();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -566,7 +577,7 @@ export function useCamera(options: UseCameraOptions = {}) {
     isMirrored,
     setIsMirrored,
     streamDurationSec,
-    opticalQuality,
+    opticalQuality: cameraState === "active" ? opticalQuality : null,
     hardwareDiagnostics,
     isActive: cameraState === "active",
     isPaused: cameraState === "paused",

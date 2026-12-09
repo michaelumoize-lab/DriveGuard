@@ -194,8 +194,8 @@ export function OnboardingWizard({
 
   // Extract temporal blink metrics for Step 5 Review card
   const temporalSummary = (() => {
-    const rawZones = (calibratedDriverProfile?.zoneBaselines || {}) as Record<string, any>;
-    const meta = (rawZones._temporalBaseline || {}) as Record<string, any>;
+    const rawZones = (calibratedDriverProfile?.zoneBaselines || {}) as Record<string, unknown>;
+    const meta = (rawZones._temporalBaseline || {}) as Record<string, unknown>;
     return {
       blinkRatePerMin:
         typeof meta.blinkFreqMedianPerMin === "number" ? meta.blinkFreqMedianPerMin : 16.0,

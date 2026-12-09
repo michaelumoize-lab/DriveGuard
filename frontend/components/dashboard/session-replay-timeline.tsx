@@ -119,24 +119,22 @@ export function SessionReplayTimeline({
     const interval = setInterval(() => {
       setPlayheadSec((prev) => {
         const next = prev + playbackSpeed;
+        const clamped = next >= effectiveDuration ? effectiveDuration : next;
         if (next >= effectiveDuration) {
           setIsPlaying(false);
-          return effectiveDuration;
         }
-        return next;
+        if (enrichedAlerts.length > 0) {
+          const passed = enrichedAlerts.filter((a) => a.offsetSec <= clamped);
+          const latest = passed[passed.length - 1];
+          if (latest) {
+            setSelectedId((curr) => (curr === latest.id ? curr : latest.id));
+          }
+        }
+        return clamped;
       });
     }, 500);
     return () => clearInterval(interval);
-  }, [isPlaying, playbackSpeed, effectiveDuration]);
-
-  useEffect(() => {
-    if (!isPlaying || enrichedAlerts.length === 0) return;
-    const passed = enrichedAlerts.filter((a) => a.offsetSec <= playheadSec);
-    const latest = passed[passed.length - 1];
-    if (latest && latest.id !== selectedId) {
-      setSelectedId(latest.id);
-    }
-  }, [playheadSec, isPlaying, enrichedAlerts, selectedId]);
+  }, [isPlaying, playbackSpeed, effectiveDuration, enrichedAlerts]);
 
   const handleSelectEvent = (alertId: string, offsetSec: number) => {
     setIsPlaying(false);

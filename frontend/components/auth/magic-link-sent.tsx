@@ -39,7 +39,14 @@ export function MagicLinkSent({ className }: MagicLinkSentProps) {
   )
 
   useEffect(() => {
-    setEmail(sessionStorage.getItem(MAGIC_LINK_SENT_STORAGE_KEY) ?? "")
+    let active = true
+    queueMicrotask(() => {
+      if (!active) return
+      setEmail(sessionStorage.getItem(MAGIC_LINK_SENT_STORAGE_KEY) ?? "")
+    })
+    return () => {
+      active = false
+    }
   }, [])
 
   return (

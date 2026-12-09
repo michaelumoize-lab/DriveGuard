@@ -84,10 +84,17 @@ export function VerifyEmailOtp({ className }: VerifyEmailOtpProps) {
   // the cooldown — otherwise the hydrated render would offer an immediate
   // resend and walk straight into the server's rate limit.
   useEffect(() => {
-    const pendingEmail = sessionStorage.getItem(VERIFY_EMAIL_STORAGE_KEY) ?? ""
-    setEmail(pendingEmail)
+    let active = true
+    queueMicrotask(() => {
+      if (!active) return
+      const pendingEmail = sessionStorage.getItem(VERIFY_EMAIL_STORAGE_KEY) ?? ""
+      setEmail(pendingEmail)
 
-    if (pendingEmail) startCooldown(RESEND_COOLDOWN_SECONDS)
+      if (pendingEmail) startCooldown(RESEND_COOLDOWN_SECONDS)
+    })
+    return () => {
+      active = false
+    }
   }, [startCooldown])
 
   const { mutate: sendVerificationOtp, isPending: isSending } =

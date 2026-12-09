@@ -218,7 +218,7 @@ export async function reconcilePythonProfileWithServer(params: {
   const base = localBaseUrl.replace(/\/+$/, "");
 
   // 1. Read local Python JSON ProfileStore
-  let localProfile: Record<string, any> | null = null;
+  let localProfile: Record<string, unknown> | null = null;
   try {
     const localRes = await fetchImpl(
       `${base}/api/v1/local/profile?driver_id=${encodeURIComponent(driverId)}`,
@@ -227,7 +227,7 @@ export async function reconcilePythonProfileWithServer(params: {
     if (localRes.ok) {
       const localJson = await localRes.json();
       if (localJson?.found && localJson?.profile) {
-        localProfile = localJson.profile;
+        localProfile = localJson.profile as Record<string, unknown>;
       }
     }
   } catch (err) {
@@ -238,7 +238,7 @@ export async function reconcilePythonProfileWithServer(params: {
   }
 
   // 2. Fetch PostgreSQL PYTHON profile (non-fatal if offline or unauthenticated)
-  let serverProfile: Record<string, any> | null = null;
+  let serverProfile: Record<string, unknown> | null = null;
   try {
     const serverRes = await fetchImpl("/api/calibration/profile?engineType=PYTHON", {
       method: "GET",
@@ -311,6 +311,12 @@ export async function reconcilePythonProfileWithServer(params: {
 
   // 4. Local has calibrated PYTHON profile ahead of server -> save strictly under engineType="PYTHON"
   if (localProfile && localProfile.is_calibrated) {
+    const centerZone =
+      localProfile.zone_baselines &&
+      typeof localProfile.zone_baselines === "object" &&
+      "CENTER" in localProfile.zone_baselines
+        ? (localProfile.zone_baselines as Record<string, Record<string, unknown>>).CENTER
+        : undefined;
     const payload = {
       engineType: "PYTHON" as const,
       profileUuid: localProfile.profile_uuid ?? undefined,
@@ -321,7 +327,7 @@ export async function reconcilePythonProfileWithServer(params: {
       calibrationMode: localProfile.calibration_mode || "FOUR_ZONE",
       centerEarMedian: localProfile.center_ear_median,
       centerEarMadScaled:
-        localProfile.zone_baselines?.CENTER?.ear_mad_scaled ?? 0.018,
+        centerZone?.ear_mad_scaled ?? 0.018,
       blinkDurationMedianMs: localProfile.blink_duration_median_ms ?? 235,
       blinkDurationMadMs: localProfile.blink_duration_mad_ms ?? 40,
       blinkRcrMedian: localProfile.blink_rcr_median ?? 0.95,
@@ -376,12 +382,22 @@ export async function reconcilePythonProfileWithServer(params: {
  * Convert a loopback `/ws/local/telemetry` message from Python `LocalCameraController`
  * into the canonical `FrameTelemetry` consumed by `DriverCockpitHUD` & `InspectorWorkspace`.
  */
-export function normalizeLocalTelemetryPayload(raw: Record<string, any>): FrameTelemetry {
-  const eye = raw.eye_metrics ?? {};
-  const pose = raw.head_pose ?? {};
-  const mouth = raw.mouth_metrics ?? {};
-  const opt = raw.optical_quality ?? {};
-  const cascade = raw.cascade ?? {};
+export function normalizeLocalTelemetryPayload(raw: Record<string, unknown>): FrameTelemetry {
+  const eye = (raw.eye_metrics && typeof raw.eye_metrics === "object"
+    ? raw.eye_metrics
+    : {}) as Record<string, unknown>;
+  const pose = (raw.head_pose && typeof raw.head_pose === "object"
+    ? raw.head_pose
+    : {}) as Record<string, unknown>;
+  const mouth = (raw.mouth_metrics && typeof raw.mouth_metrics === "object"
+    ? raw.mouth_metrics
+    : {}) as Record<string, unknown>;
+  const opt = (raw.optical_quality && typeof raw.optical_quality === "object"
+    ? raw.optical_quality
+    : {}) as Record<string, unknown>;
+  const cascade = (raw.cascade && typeof raw.cascade === "object"
+    ? raw.cascade
+    : {}) as Record<string, unknown>;
 
   const opState = (raw.operational_state ?? "MONITORING_ACTIVE") as FrameTelemetry["operational_state"];
   const rawState = String(raw.state ?? "MONITORING_UNAVAILABLE") as AlertState;
