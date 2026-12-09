@@ -22,7 +22,7 @@ import path from "node:path";
 import { ManagedAlertState } from "../lib/ai/alert-state-manager";
 import { DrowsinessState } from "../lib/ai/types";
 import { computeSync, parseLabelsCsv, shiftLabels } from "../scripts/evaluation/labels";
-import { aggregate, scoreSession } from "../scripts/evaluation/metrics";
+import { aggregate, aggregateStates, scoreSession, scoreStateSegments } from "../scripts/evaluation/metrics";
 import { replaySession, ReplayFrame } from "../scripts/evaluation/replay";
 import {
   generateSyntheticSession,
@@ -31,7 +31,18 @@ import {
   timelineToLabels,
   TimelineStep,
 } from "../scripts/evaluation/synthetic";
-import { sweepConfigs, wilson95 } from "../scripts/evaluate-study";
+import {
+  buildReport,
+  evaluateStudy,
+  hasRecordedAlerts,
+  mainConfigs,
+  recordedConfig,
+  recordedFrames,
+  recordedReplayAgreement,
+  stateSegmentsCsv,
+  sweepConfigs,
+  wilson95,
+} from "../scripts/evaluate-study";
 
 type TestFn = () => void;
 const tests: { name: string; fn: TestFn }[] = [];
@@ -180,6 +191,113 @@ test("9. Sweep: look-away limit changes when the look-away warning fires", () =>
   const l4 = latency(4000);
   assert.ok(Math.abs(l2 - 2.0) < 0.3, `2.0 s limit -> ${l2}`);
   assert.ok(Math.abs(l4 - 4.0) < 0.3, `4.0 s limit -> ${l4}`);
+});
+
+// --- Offline video runs (scripts/run_video_eval.py): state labels and recorded engine output ---
+
+const stateFrame = (tS: number, alert: ManagedAlertState): ReplayFrame => ({
+  timestampMs: tS * 1000,
+  hasFace: true,
+  isCalibratedFrame: true,
+  closureThreshold: 0.2,
+  isClosed: false,
+  activeClosureMs: 0,
+  perclosPct: 0,
+  perclosReliable: true,
+  poseZone: "CENTER",
+  decisionState: DrowsinessState.NORMAL,
+  alertState: alert,
+  reasonCode: alert === ManagedAlertState.NORMAL ? null : "TEST",
+});
+
+test("10. State labels parse and are ignored by event / false-alarm scoring", () => {
+  const lab = parseLabelsCsv("start_s,end_s,label\n0,20,EXCLUDE\n20,600,DROWSY_STATE\n");
+  assert.equal(lab[1].label, "DROWSY_STATE");
+  const frames: ReplayFrame[] = [];
+  for (let t = 0; t <= 600; t += 0.5) frames.push(stateFrame(t, t >= 100 && t < 110 ? ManagedAlertState.WARNING : ManagedAlertState.NORMAL));
+  const s = scoreSession(frames, lab);
+  assert.equal(s.events.length, 0);
+  assert.equal(s.falseAlarms.length, 0, "alerts in a state segment are not false alarms");
+  assert.equal(s.negativeSeconds, 0);
+});
+
+test("11. State scoring: onsets, time at level, first alert, within-participant comparison", () => {
+  const lab = parseLabelsCsv("start_s,end_s,label\n0,100,DROWSY_STATE\n");
+  const frames: ReplayFrame[] = [];
+  for (let t = 0; t < 100; t += 0.1) {
+    const tt = Math.round(t * 10) / 10;
+    let a = ManagedAlertState.NORMAL;
+    if (tt >= 10 && tt < 20) a = ManagedAlertState.ATTENTION;
+    if (tt >= 30 && tt < 35) a = ManagedAlertState.WARNING;
+    if (tt >= 60 && tt < 65) a = ManagedAlertState.CRITICAL;
+    frames.push(stateFrame(tt, a));
+  }
+  const [st] = scoreStateSegments(frames, lab);
+  assert.equal(st.onsets.ATTENTION, 3);
+  assert.equal(st.onsets.WARNING, 2);
+  assert.ok(Math.abs((st.firstAlertS.WARNING as number) - 30) < 1e-6);
+  assert.ok(Math.abs((st.timeAtPct.ATTENTION as number) - 20) < 0.5, `ATTENTION time ${st.timeAtPct.ATTENTION}`);
+  assert.ok(Math.abs((st.timeAtPct.WARNING as number) - 10) < 0.5, `WARNING time ${st.timeAtPct.WARNING}`);
+
+  const quiet = scoreStateSegments([stateFrame(0, ManagedAlertState.NORMAL), stateFrame(100, ManagedAlertState.NORMAL)], parseLabelsCsv("start_s,end_s,label\n0,101,ALERT_STATE\n"));
+  const agg = aggregateStates([
+    { participant: "P1", states: [st] },
+    { participant: "P1", states: quiet },
+  ]);
+  const drowsyVsAlert = agg.pairwise.find((p) => p.higher === "DROWSY_STATE" && p.lower === "ALERT_STATE" && p.level === "WARNING");
+  assert.ok(drowsyVsAlert);
+  assert.equal(drowsyVsAlert.participants, 1);
+  assert.equal(drowsyVsAlert.higherWins, 1);
+  assert.equal(agg.byState.find((s) => s.label === "DROWSY_STATE")?.segmentsAlerted.WARNING, 1);
+});
+
+test("12. Recorded engine output: frames mirror the recording; agreement with replay is reported", () => {
+  const rows = session.rows.map((r) => ({ ...r }));
+  assert.equal(hasRecordedAlerts(rows), false, "synthetic rows carry no alert_state");
+  const replay = replaySession(rows, { sensitivity: "STANDARD", thresholdMode: "calibrated" });
+  // Pretend the engine recorded exactly what the replay decided, with Python-style reason text.
+  const recordedRows = rows.map((r, i) => ({
+    ...r,
+    alert_state: replay.frames[i].alertState,
+    drowsiness_state: replay.frames[i].decisionState,
+    primary_reason: replay.frames[i].reasonCode ? `[${replay.frames[i].reasonCode}] message (value: 1.00)` : null,
+  }));
+  assert.equal(hasRecordedAlerts(recordedRows), true);
+  const rec = recordedFrames(recordedRows);
+  assert.deepEqual(rec.frames.map((f) => f.alertState), replay.frames.map((f) => f.alertState));
+  assert.equal(rec.frames.find((f) => f.reasonCode)?.reasonCode, replay.frames.find((f) => f.reasonCode)?.reasonCode);
+
+  const studySession = { participant: "P1", session: "s", dir: ".", telemetryPath: "x", rows: recordedRows, labels, sync };
+  const results = evaluateStudy([studySession], [recordedConfig(), mainConfigs()[0]]);
+  assert.equal(results[0].named.id, "recorded_engine");
+  const scoreRecorded = results[0].perSession[0].score;
+  const scoreReplay = results[1].perSession[0].score;
+  assert.deepEqual(scoreRecorded.events.map((e) => e.status), scoreReplay.events.map((e) => e.status));
+  const agreement = recordedReplayAgreement(results);
+  assert.equal(agreement.length, 1);
+  assert.equal(agreement[0].agreePct, 100);
+  const report = buildReport(results, [studySession], { synthetic: true, studyRoot: "." });
+  assert.ok(report.includes("Recorded engine vs. Browser AI replay"));
+});
+
+test("13. Report: dataset sources, state section and dataset limitations", () => {
+  const frames: ReplayFrame[] = [];
+  const rows = [];
+  for (let t = 0; t <= 120; t += 0.5) {
+    frames.push(stateFrame(t, ManagedAlertState.NORMAL));
+    rows.push({ timestamp_ms: t * 1000, face_detected: true, pose_zone: "CENTER", ear_left: 0.3, ear_right: 0.3, ear_weighted: 0.3, ear_compensated: 0.3, ear_closure_threshold: 0.2, alert_state: "NORMAL" });
+  }
+  const lab = parseLabelsCsv("start_s,end_s,label\n0,20,EXCLUDE\n20,121,ALERT_STATE\n");
+  const manifest = { engine: "PYTHON", dataset: { name: "UTA-RLDD", clip_type: "alert" }, calibration: { mode: "center_from_start", completed: true, center_only: true } };
+  const s = { participant: "01", session: "alert", dir: ".", telemetryPath: "x", rows, labels: lab, sync: { offsetS: 0, method: "none" as const, detail: "" }, manifest };
+  const results = evaluateStudy([s], [recordedConfig(), ...mainConfigs()]);
+  const report = buildReport(results, [s], { synthetic: false, studyRoot: "." });
+  assert.ok(report.includes("**Sources:** UTA-RLDD"));
+  assert.ok(report.includes("## Real drowsiness — state level"));
+  assert.ok(report.includes("UTA-RLDD states are self-reported"));
+  assert.ok(!report.includes("## Main results (G2)"), "no event table without event labels");
+  assert.ok(!report.includes("Scripted, acted events"), "own-study limitation omitted for dataset-only runs");
+  assert.ok(stateSegmentsCsv(results).split("\n")[1].startsWith("recorded_engine,01,alert,ALERT_STATE"));
 });
 
 let passed = 0;
