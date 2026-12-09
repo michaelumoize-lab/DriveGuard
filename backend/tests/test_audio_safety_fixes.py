@@ -111,7 +111,11 @@ def test_fix7_siren_loops_while_critical(tmp_path: Path) -> None:
     try:
         dispatcher.dispatch(_transition(AlertState.NORMAL, AlertState.CRITICAL, 1000.0),
                             current_state=AlertState.CRITICAL, timestamp_ms=1000.0)
-        time.sleep(0.5)
+        # Poll for the repeats instead of a fixed 0.5 s window: under full-suite CPU load the
+        # worker thread can be starved (G15 run saw 4 repeats in 0.5 s; 10/10 pass in isolation).
+        deadline = time.monotonic() + 3.0
+        while _count(mock, "critical_tone.wav") < 5 and time.monotonic() < deadline:
+            time.sleep(0.05)
         assert engine.is_siren_active is True
         # onset voice played once, plus many tone repeats
         assert _count(mock, "critical_voice.wav") == 1
