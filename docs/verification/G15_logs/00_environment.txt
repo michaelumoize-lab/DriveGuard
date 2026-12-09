@@ -1,0 +1,10 @@
+commit: 62a9896e960afc3681f7374b764258d697154068
+branch: fix/quick-fixes-g6-g8-g9-l9
+date: 2026-12-09T03:07:58+02:00
+Python 3.11.9
+mediapipe 1.2.3 opencv 5.0.0 numpy 2.4.6 fastapi 0.162.5
+node v22.23.1
+next 16.3.0 typescript 5.9.3 tasks-vision 1.2.3
+OS Name:                       Microsoft Windows 11 Pro
+Total Physical Memory:         8,035 MB
+CPU: Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz

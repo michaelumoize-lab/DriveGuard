@@ -1,0 +1,2 @@
+[ERROR] No valid recording session found to analyze.
+EXIT=1

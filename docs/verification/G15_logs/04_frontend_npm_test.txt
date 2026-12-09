@@ -1,0 +1,295 @@
+
+> driveguard@0.1.0 test
+> tsx __tests__/audio-engine.test.ts && tsx __tests__/camera-webcam.test.ts && tsx __tests__/security-and-telemetry.test.ts && tsx __tests__/browser-ai-parity.test.ts && tsx __tests__/phase0-contracts.test.ts && tsx __tests__/phase1-browser-safety.test.ts && tsx __tests__/phase3-browser-independence.test.ts && tsx __tests__/phase4c-dual-engine-handoff.test.ts && tsx __tests__/phase5-ui-truthfulness.test.ts && tsx __tests__/phase6-performance-and-security.test.ts && tsx __tests__/live-testing-fixes.test.ts && tsx __tests__/g1-python-parity-port.test.ts && tsx __tests__/quick-fixes-g6-g8-g9-l9.test.ts && tsx scripts/verify-parity-harness.ts
+
+======================================================================
+   [DriveGuard] Web Audio API Synthesizer Subsystem Unit Tests
+======================================================================
+
+  [PASS] 1. AudioEngine initializes in suspended state prior to gesture unlock
+  [PASS] 2. Autoplay unlock transitions AudioContext from suspended to running
+  [PASS] 3. Volume clamping and master gain scaling
+  [PASS] 4. Mute immediately silences alerts and updates status
+  [PASS] 5. Synthesizes WARNING alert: single 440 Hz sine chime (~180ms)
+  [PASS] 6. Synthesizes DROWSY alert: dual harmonic 587 Hz + 740 Hz double pulse
+  [PASS] 7. Synthesizes CRITICAL alert with lowpass filter & frequency sweep, preempting lower alerts
+  [PASS] 8. CRITICAL repeats periodically and plays RECOVERY chime on transition to NORMAL
+  [PASS] 9. Deduplication of safety event_id prevents redundant alert triggers
+  [PASS] 10. Cooldown enforcement for WARNING and DROWSY alerts
+  [PASS] 11. Disposing the engine disconnects master gain, clears timers and closes context
+  [PASS] 12. Mute during CRITICAL followed by unmute while CRITICAL remains active resumes loop
+  [PASS] 13. State transition CRITICAL -> WARNING stops repeating loop and sounds WARNING
+  [PASS] 14. Stale NORMAL telemetry arriving after newer CRITICAL event is rejected
+  [PASS] 15. Repeated CRITICAL telemetry frames never restart active critical loop
+  [PASS] 16. Duplicate event IDs after LRU eviction are handled safely without duplicate audio
+  [PASS] 17. Reconnection while backend state remains CRITICAL preserves or resumes alerting
+  [PASS] 18. New session initialization works cleanly after previous session disposal
+  [PASS] 19. Background tab simulation survives delayed/clamped timer ticks without failure
+
+======================================================================
+   [DriveGuard Audio Tests] 19/19 Tests Passed Successfully!
+======================================================================
+
+======================================================================
+   [DriveGuard] Client Webcam & MediaDevices Subsystem Unit Tests
+======================================================================
+
+[1/5] Testing MediaDevices Support & Secure Context Detection...
+  [PASS] 1. Returns unsupported in Node/SSR environment where window is undefined
+  [PASS] 2. Detects insecure context when hostname is non-localhost HTTP
+  [PASS] 3. Allows localhost or 127.0.0.1 as secure development context
+  [PASS] 4. Fails gracefully when browser lacks navigator.mediaDevices.getUserMedia
+
+[2/5] Testing MediaStream Constraints Matrix & Resolution Presets...
+  [PASS] 5. Generates automotive baseline constraints (640x480 @ 25 FPS user-facing)
+  [PASS] 6. Generates high-definition constraints (1280x720 @ 30 FPS)
+  [PASS] 7. Enforces exact deviceId constraint when deviceId is supplied
+  [PASS] 8. Generates progressive fallback and basic constraints
+
+[3/5] Testing Device Enumeration & Facing Mode Heuristics...
+  [PASS] 9. Infers 'user' facing mode for FaceTime, front, and user keywords
+  [PASS] 10. Infers 'environment' facing mode for back, rear, and ultra-wide keywords
+  [PASS] 11. Defaults to 'unknown' facing mode for generic USB webcams
+
+[4/5] Testing Resolution Extraction & DOMException Error Mapping...
+  [PASS] 12. Extracts resolution and aspect ratio from active HTMLVideoElement
+  [PASS] 13. Extracts 16:9 HD resolution (1280x720) correctly
+  [PASS] 14. Falls back to track settings when video dimensions are initially 0
+  [PASS] 15. Maps NotAllowedError to user-actionable permission-denied error
+  [PASS] 16. Maps NotFoundError to no-camera-available error
+  [PASS] 17. Maps NotReadableError to camera-already-in-use error
+  [PASS] 18. Maps OverconstrainedError to connection-error with fallback action
+
+[5/5] Testing FrameProducer Subscription & Dispatch Lifecycle...
+  [PASS] 19. Subscribes consumer, dispatches frame, and unsubscribes cleanly
+  [PASS] 20. Periodic capture start and stop lifecycle clears timers cleanly
+
+======================================================================
+   [DriveGuard Camera Tests] 20/20 Tests Passed Successfully!
+======================================================================
+
+======================================================================
+   [DriveGuard] Security Guards & Telemetry Contract Unit Tests
+======================================================================
+
+  [PASS] 1. POST /api/calibration/save returns 401 Unauthorized when unauthenticated
+  [PASS] 2. POST /api/sessions/start returns 401 Unauthorized when unauthenticated
+  [PASS] 3. POST /api/sessions/end returns 401 Unauthorized when unauthenticated
+  [PASS] 4. POST /api/alerts/log returns 401 Unauthorized when unauthenticated
+  [PASS] 5. explainReasonCode resolves all catalog reason codes with human-readable explanations
+  [PASS] 6. explainReasonCode formats unknown reason codes gracefully
+  [PASS] 7. sanitizeFastApiUrl rewrites stale Render PR preview URLs (driveguard-pr-1.onrender.com) to production
+
+======================================================================
+   [DriveGuard Security & Contract Tests] 7/7 Passed!
+======================================================================
+
+======================================================================
+   [DriveGuard] Browser AI TypeScript & Python Parity Test Suite
+======================================================================
+
+[1/8] Testing EAR Calculation, Yaw Weighting & Pitch Invariants...
+  [PASS] Basic Euclidean EAR matches formula (d1+d2)/(2*d3)
+  [PASS] Hermite yaw weight at yaw=0 balances 50% left / 50% right
+  [PASS] Hermite yaw weight at yaw >= +30 weights near eye at 80%
+  [PASS] Hermite yaw weight at yaw <= -30 weights near eye at 80%
+  [PASS] Pitch compensation is INACTIVE during closed eye (safety guard against masking closure)
+  [PASS] Pitch compensation boosts foreshortened EAR when looking down while eyes are open
+
+[2/8] Testing MAR Yawn Detection & Hysteresis State Machine...
+  [PASS] 3-pair normalized MAR correctly calculates wide mouth opening
+  [PASS] Resting mouth does not trigger yawn
+  [PASS] MAR between 0.45 and 0.55 does not trigger onset (hysteresis low band)
+  [PASS] MAR >= 0.55 latches mouth-open state
+  [PASS] 750 ms onset gate prevents speech burst at 0 ms from flagging isYawnInProgress
+  [PASS] MAR remaining above release 0.45 stays open (hysteresis hold)
+  [PASS] Sustained opening >= 750 ms engages isYawnInProgress (matching Python mar.py)
+  [PASS] MAR below 0.45 cleanly releases yawn
+
+[3/8] Testing Eyelid Kinematics State Machine & Sub-Frame Crossing...
+  [PASS] Initial eyelid state is OPEN
+  [PASS] Eyelid crosses below threshold into CLOSED state
+  [PASS] isEyeClosed is true when below threshold
+  [PASS] Closure duration accumulator tracks active closure time
+  [PASS] Eyelid crosses above threshold back to OPEN state
+  [PASS] Completed blink increments totalBlinkCount to 1
+  [PASS] Sub-frame crossing interpolation measures accurate sub-frame duration
+  [PASS] Computes positive Reopening-to-Closing Ratio (RCR)
+
+[4/8] Testing PERCLOS 60s Sliding Window, Boundary Clipping & Gating...
+  [PASS] Coverage >= 50% satisfies gating requirement
+  [PASS] PERCLOS accurately calculates 80% eye closure percentage over observed window
+  [PASS] Coverage percentage accurately reported
+
+[5/8] Testing Head Pose Estimation & 1.5° Deadband Zone Hysteresis...
+  [PASS] 6-DoF Rigid cranial alignment produces valid head pose
+  [PASS] Neutral head pose produces ~0° yaw
+  [PASS] Neutral head pose produces reasonable pitch
+  [PASS] Pitch=0, Yaw=0 classifies as CENTER
+  [PASS] Yaw=+18° classifies as LEFT_MIRROR
+  [PASS] 1.5° deadband prevents jittery flapping out of LEFT_MIRROR
+  [PASS] Pitch=-12° classifies as DASHBOARD
+
+[6/8] Testing PDBP Scaled MAD & Mathematical Feasibility...
+  [PASS] Robust median correctly identifies 0.28 center baseline
+  [PASS] Scaled MAD respects 0.015 epsilon minimum flooring
+  [PASS] PDBP thresholds pass mathematical feasibility constraints
+  [PASS] Closure threshold is strictly less than resting open-eye baseline
+  [PASS] Closure threshold is safely above zero-floor clamp
+
+[7/8] Testing Multi-Indicator Decision Engine & Recovery Cooldown...
+  [PASS] Healthy driver evaluates to NORMAL
+  [PASS] Prolonged closure triggers CRITICAL_WARNING
+  [PASS] Explainable reason code includes SUSTAINED_EYE_CLOSURE
+  [PASS] Asymmetric 2000ms cooldown holds CRITICAL_WARNING against premature de-escalation
+  [PASS] Cleanly recovers to NORMAL after cooldown expires
+
+[8/8] Testing Offline Storage Contracts & Telemetry Adapter...
+  [PASS] Telemetry adapter maps hasFace -> face_detected
+  [PASS] Telemetry adapter maps DROWSINESS_WARNING -> WARNING
+  [PASS] Telemetry adapter preserves raw EAR
+  [PASS] Telemetry adapter preserves PERCLOS
+  [PASS] Telemetry adapter marks runtime_mode as browser
+  [PASS] BrowserDetectionEngine holds latest telemetry while session is active
+  [PASS] BrowserDetectionEngine.stop() clears latest telemetry reading
+  [PASS] BrowserDetectionEngine.stop() resets FPS, latency, and frame counters to 0
+
+======================================================================
+[DriveGuard Parity Tests] 50/50 Passed.
+======================================================================
+
+Running DriveGuard Phase 0 Contract Tests...
+
+  [PASS] canonical profile hash is deterministic across zone key order and ignores volatile metadata
+  [PASS] canonical profile hash strictly separates BROWSER and PYTHON engines
+  [PASS] biometric validation rejects invalid EAR, rotation matrices, and zone EAR
+  [PASS] OperationalState supersedes DrowsinessState (uncalibrated/degraded/error never show NORMAL)
+  [PASS] OperationalState enum exports all 5 authoritative states
+  [PASS] profile mapper propagates dual-engine metadata fields cleanly
+
+Phase 0 Contract Tests Complete: 6 passed, 0 failed.
+Running DriveGuard Phase 1 Browser AI Safety & Math Tests...
+
+  [PASS] 1. profile-normalizer handles Prisma snake_case zones, null inputs, and feasibility constraints
+  [PASS] 2. head-pose accepts Float32Array(16) directly and 3D Procrustes matches ground truth within <= 1.0 deg
+  [PASS] 3. Uncalibrated BrowserDetectionEngine emits CALIBRATION_REQUIRED + INSUFFICIENT_DATA across 100 frames (0 NORMAL)
+  [PASS] 4. Mirror-zone dwell limit (STANDARD 5000ms): 2500ms & 3600ms -> NORMAL, 5100ms -> DROWSINESS_WARNING PERSISTENT_DISTRACTION
+  [PASS] 5. Alert storm regression: 120 consecutive CRITICAL frames (10s @ 12 FPS) emit <= 2 alerts with unique eventIds
+  [PASS] 6. Session end idempotency: queueSessionEnd() + stop() posts /api/sessions/end exactly once with blink rate & finalizeToken
+  [PASS] 7. Telemetry adapter reports truthful geometric mode and real metrics
+  [PASS] 8. AlertStateManager preserves alert priority and emits verified recovery
+
+Phase 1 Browser Safety Tests Complete: 8 passed, 0 failed.
+
+=== Phase 3: Full Browser AI Independence Verification ===
+  PASS  GuidedCalibrationEngine: infeasible samples reject cleanly with zero subsequent crash
+  PASS  GuidedCalibrationEngine: 4-zone capture filters blink dips, computes SO(3) medoid & matches Python thresholds
+  PASS  GuidedCalibrationEngine: supports low-tilted PC/laptop webcam AND oblique car mounts via relative zones
+  PASS  MediaPipe timestamp guard: enforces strictly increasing integer ms
+  PASS  SignalConfidenceEvaluator: SEVERELY_DEGRADED optics drives BrowserDetectionEngine to DEGRADED
+  PASS  OfflineEventQueue: zero listener leaks on dispose & strict SESSION_START -> ALERT -> SESSION_END flush
+  PASS  BrowserProfileStore: offline save/hydrate, strict engineType=BROWSER & 409 conflict handling
+  PASS  Pre-flight handshake: Browser AI passes offline (OFFLINE_QUEUED) with zero ONNX claims
+  PASS  Mandatory Test A: Full offline Browser AI monitoring (zero backend) + causal reconnect flush
+
+Phase 3 Verification Result: 9 passed, 0 failed
+
+
+=== Phase 4C: Normalized Adapter, Mandatory Test C & Mandatory Test D ===
+  PASS  Mandatory Test C: BROWSER and PYTHON profiles stay strictly isolated online, offline, and across conflict reconciliation
+  PASS  Mandatory Test D: Two-phase exclusive camera handoff enforces track ended + 200ms settle before next engine acquires hardware
+  PASS  normalizeLocalTelemetryPayload maps Python loopback WS message to canonical FrameTelemetry
+
+Phase 4C Verification Result: 3 passed, 0 failed
+
+  PASS  1. SystemHealthPanel reports truthful Browser WASM / Geometric Authoritative status without fake ONNX claims
+  PASS  2. Live Monitor & InspectorWorkspace do not mount no-op FaultInjectionToolbar or ExperimentSelector
+  PASS  3. Isolated Synthetic Testbench exists with clear non-live banner and Sidebar link
+  PASS  4. Hardware console explicitly declares SIMULATED HARDWARE CONSOLE without fake active UART badge
+  PASS  5. Dashboard displays independent Browser AI & Python AI calibration badges and aligned sensitivity thresholds
+  PASS  6. Project Overview counts strictly the 4 spatial zones and reflects Decision 1 architecture
+  PASS  7. Driver Preferences Form and Onboarding Wizard standardize on RELAXED | STANDARD | HIGH without false CNN copy
+  PASS  8. Benchmarks, Defense Guide, and Help have zero raw unrendered LaTeX and accurate runtime documentation
+
+Phase 5 UI Truthfulness Summary: 8/8 passed, 0 failed.
+  PASS  1. useCamera throttles diagnostics to 1 Hz (<= 2 Hz), uses requestVideoFrameCallback, and removes opticalQuality dep
+  PASS  2. KinematicsOscilloscope removes idle 60 FPS rAF loop and computes genuine finite-difference d(EAR)/dt
+  PASS  3. verifyBackendAccessToken uses crypto.timingSafeEqual and rejects tampered tokens
+  PASS  4. BFF /api/v1/[...path] forwards /api/v1/health* to FastAPI root /health* routes
+  PASS  5. SENSITIVITY_PRESETS monotonicity, bounds, and BrowserDetectionEngine feature invariance
+  PASS  6. UnifiedLiveMonitor unmount flush useEffect has empty deps (never ends session at 1s when streamDurationSec ticks)
+
+Phase 6 Performance & Security Summary: 6/6 passed, 0 failed.
+  PASS  1. OpenGL -> OpenCV conjugation preserves SO(3) orthogonality and det=+1
+  PASS  2. Browser AI OpenGL matrix: driver looking RIGHT 25° yields yaw ≈ -25° & RIGHT_MIRROR
+  PASS  3. Browser AI OpenGL matrix: driver looking LEFT 25° yields yaw ≈ +25° & LEFT_MIRROR
+  PASS  4. Browser AI OpenGL matrix: driver nodding DOWN 20° yields pitch ≈ -20° & DASHBOARD
+  PASS  5. Browser AI OpenGL matrix: roll conjugation matches OpenCV C @ R_gl @ C identically
+  PASS  6. Row-major OpenCV matrix (tz = +900 > 0) is NOT falsely conjugated
+  PASS  7. DriveGuardAudioEngine.resetSilent() cancels active CRITICAL loop without playing recovery chime
+  PASS  8. UnifiedLiveMonitor gates audio behind isMonitoringAudioAllowedRef and calls resetSilent() on teardown
+  PASS  9. Local Python hook preserves status poller during WS reconnect and exposes reconnectWebSocket
+  PASS  10. DecisionEngine cooldown retains elevated reason over DASHBOARD_CHECK_CONTEXT and prefers recent warning reason on step-down
+
+Live-Testing Fixes Regression Summary: 10/10 passed, 0 failed.
+  [PASS] 1. isBinocularClosed: strict, asymmetric (inside band) and wink cases
+  [PASS] 2. P80 line: population fraction, measured amplitude clamp, never above closure threshold
+  [PASS] 3. personalDashboardPitchBoundary: midpoint, clamps and fallbacks
+  [PASS] 4. Prolonged-blink WARNING needs >= 3 PROLONGED blinks AND >= 30 % of blinks
+  [PASS] 4b. One long microsleep does not hold PROLONGED_BLINK via the all-blink mean
+  [PASS] 5. Face loss right after a head drop -> SUSPECTED_HEAD_SLUMP WARNING after the 1 s grace
+  [PASS] 5b. Generic face loss: grace hold, then ATTENTION at 3 s, WARNING at 10 s
+  [PASS] 6. clearEventHistory forgets completed blinks without re-ingesting the last one
+  [PASS] 7. filterOpenEyeSamples drops blink dips and noise spikes, keeps steady open samples
+  [PASS] 7b. Mirror calibration steps require >= 14 deg relative yaw
+  [PASS] 8. Time-based calibration: CENTER needs 20 s; blinks measured during CENTER feed the profile
+G1 Python-Parity Port Tests Complete: 11 passed, 0 failed.
+  [PASS] G8: severity scale maps every state name
+  [PASS] G8: formatSeverity reads current and legacy stored scores
+  [PASS] G8: telemetry adapter emits the severity scale as risk_score
+  [PASS] G8: frontend and backend severity scales match
+  [PASS] G6: profile inspector names estimated (sample_count = 0) zones
+  [PASS] L9: MediaPipe CDN fallback is pinned to the installed version
+Quick-Fix (G6/G8/G9/L9) Tests Complete: 6 passed, 0 failed.
+==========================================================================================================
+             DRIVEGUARD PHASE 6 CROSS-LANGUAGE GOLDEN PARITY VERIFICATION
+==========================================================================================================
+
+[1/3] Static & Rotated 6-DoF Head-Pose, EAR & MAR Parity...
+  [OK] neutral         | EAR diff=6.9e-8 | MAR diff=2.4e-7 | Kabsch maxEuler=0.815° | F32 maxEuler=0.000° | Zone=CENTER
+  [OK] blink_onset     | EAR diff=2.1e-7 | MAR diff=2.4e-7 | Kabsch maxEuler=0.815° | F32 maxEuler=0.000° | Zone=CENTER
+  [OK] closed_eyes     | EAR diff=1.2e-7 | MAR diff=2.4e-7 | Kabsch maxEuler=0.815° | F32 maxEuler=0.000° | Zone=CENTER
+  [OK] yawn            | EAR diff=6.9e-8 | MAR diff=6.9e-9 | Kabsch maxEuler=0.815° | F32 maxEuler=0.000° | Zone=CENTER
+  [OK] yaw_left_25     | EAR diff=4.7e-7 | MAR diff=4.5e-7 | Kabsch maxEuler=0.791° | F32 maxEuler=0.000° | Zone=LEFT_MIRROR
+  [OK] yaw_right_25    | EAR diff=4.7e-7 | MAR diff=4.5e-7 | Kabsch maxEuler=0.791° | F32 maxEuler=0.000° | Zone=RIGHT_MIRROR
+  [OK] pitch_down_20   | EAR diff=4.7e-7 | MAR diff=3.3e-7 | Kabsch maxEuler=0.101° | F32 maxEuler=0.000° | Zone=DASHBOARD
+  [OK] roll_plus_15    | EAR diff=6.9e-8 | MAR diff=3.6e-7 | Kabsch maxEuler=0.787° | F32 maxEuler=0.000° | Zone=CENTER
+  [OK] roll_minus_15   | EAR diff=6.9e-8 | MAR diff=3.6e-7 | Kabsch maxEuler=0.787° | F32 maxEuler=0.000° | Zone=CENTER
+  [OK] compound_pose   | EAR diff=4.7e-7 | MAR diff=2.2e-7 | Kabsch maxEuler=0.715° | F32 maxEuler=0.000° | Zone=LEFT_MIRROR
+
+[2/3] Multi-Frame Sequences & Sensitivity Preset Parity...
+  [OK] normal_blink               | preset=STANDARD mirror=true  | frames=6 | final=NORMAL (ALERT_NORMAL)
+  [OK] speech_vs_yawn             | preset=STANDARD mirror=true  | frames=33 | final=ATTENTION (AUTHENTIC_YAWN)
+  [OK] mirror_distraction_3500ms  | preset=STANDARD mirror=true  | frames=45 | final=NORMAL (ALERT_NORMAL)
+  [OK] mirror_distraction_3500ms  | preset=HIGH     mirror=false | frames=45 | final=DROWSINESS_WARNING (PERSISTENT_DISTRACTION)
+  [OK] mirror_distraction_3500ms  | preset=RELAXED  mirror=true  | frames=45 | final=NORMAL (ALERT_NORMAL)
+  [OK] nodding_microsleep         | preset=STANDARD mirror=true  | frames=13 | final=CRITICAL_WARNING (NODDING_MICROSLEEP)
+  [OK] sustained_closure_presets  | preset=HIGH     mirror=true  | frames=23 | final=CRITICAL_WARNING (SUSTAINED_EYE_CLOSURE)
+  [OK] sustained_closure_presets  | preset=STANDARD mirror=true  | frames=23 | final=CRITICAL_WARNING (SUSTAINED_EYE_CLOSURE)
+  [OK] sustained_closure_presets  | preset=RELAXED  mirror=true  | frames=23 | final=CRITICAL_WARNING (SUSTAINED_EYE_CLOSURE)
+  [OK] asymmetric_closure         | preset=STANDARD mirror=true  | frames=22 | final=CRITICAL_WARNING (SUSTAINED_EYE_CLOSURE)
+  [OK] hysteresis_band_cap        | preset=STANDARD mirror=true  | frames=19 | final=NORMAL (ALERT_NORMAL)
+  [OK] closure_across_dropped_frames | preset=STANDARD mirror=true  | frames=20 | final=CRITICAL_WARNING (SUSTAINED_EYE_CLOSURE)
+  [OK] face_loss_escalation       | preset=STANDARD mirror=true  | frames=116 | final=DROWSINESS_WARNING (FACE_LOST)
+  [OK] face_lost_while_closed     | preset=STANDARD mirror=true  | frames=24 | final=CRITICAL_WARNING (SUSTAINED_EYE_CLOSURE)
+  [OK] personal_dashboard_boundary | preset=STANDARD mirror=true  | frames=12 | final=NORMAL (DASHBOARD_CHECK_CONTEXT)
+
+[3/3] Sensitivity Feature Invariance Verification (HIGH vs STANDARD vs RELAXED)...
+  [OK] Raw ear, mar, perclosPct, pitchDeg, yawDeg, rollDeg are bit-for-bit identical (diff === 0) across all 3 presets.
+==========================================================================================================
+Max Observed EAR Diff   : 4.688e-7 (limit <= 1e-4)
+Max Observed MAR Diff   : 4.474e-7 (limit <= 1e-4)
+Max Observed Euler Diff : 0.8148° (limit <= 1.0°)
+Total Golden Parity Assertions Passed: 6030/6030 (100.00%)
+[DriveGuard] Cross-language Golden Parity CI PASSED 100%!
+EXIT=0

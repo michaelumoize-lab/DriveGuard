@@ -1,0 +1,28 @@
+[DriveGuard] Generating Phase 6 Cross-Language Golden Parity Fixtures...
+[DriveGuard] Golden parity fixtures written to: C:\Users\Michael Umoize\Desktop\DriveGuard\scripts\validation\parity_fixtures.json
+
+--- Static & Rotated 6-DoF Python Reference ---
+  neutral         | EAR=0.2850 | MAR=0.1500 | Yaw= -0.00° Pitch= +0.00° Roll= +0.00° | Zone=CENTER
+  blink_onset     | EAR=0.2100 | MAR=0.1500 | Yaw= -0.00° Pitch= +0.00° Roll= +0.00° | Zone=CENTER
+  closed_eyes     | EAR=0.1000 | MAR=0.1500 | Yaw= -0.00° Pitch= +0.00° Roll= +0.00° | Zone=CENTER
+  yawn            | EAR=0.2850 | MAR=0.7500 | Yaw= -0.00° Pitch= +0.00° Roll= +0.00° | Zone=CENTER
+  yaw_left_25     | EAR=0.2750 | MAR=0.1500 | Yaw=+25.00° Pitch= +0.00° Roll= +0.00° | Zone=LEFT_MIRROR
+  yaw_right_25    | EAR=0.2750 | MAR=0.1500 | Yaw=-25.00° Pitch= +0.00° Roll= -0.00° | Zone=RIGHT_MIRROR
+  pitch_down_20   | EAR=0.2750 | MAR=0.1500 | Yaw= -0.00° Pitch=-20.00° Roll= -0.00° | Zone=DASHBOARD
+  roll_plus_15    | EAR=0.2850 | MAR=0.1500 | Yaw= -0.00° Pitch= +0.00° Roll=+15.00° | Zone=CENTER
+  roll_minus_15   | EAR=0.2850 | MAR=0.1500 | Yaw= +0.00° Pitch= +0.00° Roll=-15.00° | Zone=CENTER
+  compound_pose   | EAR=0.2750 | MAR=0.1500 | Yaw=+25.00° Pitch=-20.00° Roll=+15.00° | Zone=LEFT_MIRROR
+
+--- Multi-Frame Sequences Generated: 11 ---
+  normal_blink                 | frames= 6 | preset_runs=1
+  speech_vs_yawn               | frames=33 | preset_runs=1
+  mirror_distraction_3500ms    | frames=45 | preset_runs=3
+  nodding_microsleep           | frames=13 | preset_runs=1
+  sustained_closure_presets    | frames=23 | preset_runs=3
+  asymmetric_closure           | frames=22 | preset_runs=1
+  hysteresis_band_cap          | frames=19 | preset_runs=1
+  closure_across_dropped_frames | frames=20 | preset_runs=1
+  face_loss_escalation         | frames=116 | preset_runs=1
+  face_lost_while_closed       | frames=24 | preset_runs=1
+  personal_dashboard_boundary  | frames=12 | preset_runs=1
+EXIT=0
