@@ -773,6 +773,8 @@ Video is processed on the user's device and is not uploaded or stored in the clo
 
 ## 19. Limitations and identified gaps
 
+*Full write-up (checked against the code): [`LIMITATIONS_AND_FUTURE_WORK.md`](LIMITATIONS_AND_FUTURE_WORK.md).*
+
 Daytime/visible-light only; no detection of sunglasses or hidden eyes; head pose used instead of gaze; thresholds not yet validated on a dataset; browser engine behind the latest Python safety rules; limited frame rate for blink-velocity measurement; hardware not built; academic prototype, not a certified automotive safety system.
 
 ## 20. Recommended future improvements

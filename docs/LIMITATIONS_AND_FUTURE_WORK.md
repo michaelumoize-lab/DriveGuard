@@ -1,0 +1,157 @@
+# DriveGuard — Limitations and Future Work
+
+Material for the report's *Limitations* and *Future Work* chapters. Section 4 is a condensed,
+ready-to-paste version. Every statement here was checked against the code on branch
+`feat/evaluation-study` (December 2026). Gap ids (G…, L…) refer to
+[`GRADUATE_REPORT_1_TECHNICAL_AUDIT.md`](GRADUATE_REPORT_1_TECHNICAL_AUDIT.md).
+
+DriveGuard is an academic research prototype. It is not certified to ISO 26262, Euro NCAP or any
+other automotive safety standard, and it must not be relied on to keep a driver safe.
+
+---
+
+## 1. Limitations
+
+### 1.1 Sensing: what the camera can and cannot see
+
+| # | Limitation | Effect | Why it exists |
+|---|---|---|---|
+| G4 | **Daylight / visible-light only.** The system uses an ordinary RGB camera, with no infrared illumination. | No drowsiness detection at night or in a dark cabin. The system correctly reports *degraded* instead of *normal* when it is too dark, but it cannot warn. | Commercial driver-monitoring systems use near-infrared (850/940 nm) cameras. These were outside the project's budget and scope. |
+| G3 | **Hidden eyes are not recognised.** Behind sunglasses, a hand or strong glare, MediaPipe still returns plausible eye landmarks. | Closed eyes behind dark glasses can read as open (missed alarm), and reflections can look like closure (false alarm). | Landmark models predict a face shape even when the eyes are not visible; no check compares the landmarks with what the pixels show. |
+| L5 | **Back-lighting and glare on glasses are not detected.** The brightness and blur checks use the whole frame, not the face. | A dark face against a bright window can pass the quality check while the eyes are poorly measured. | The browser check samples a 160 × 90 version of the whole frame (`optical-quality.ts`) for speed. |
+| L1 | **Head direction stands in for gaze.** "Looking away" is measured from head pose, not eye direction. | Moving only the eyes (to a mirror or a phone held low) is not seen; turning the head while still watching the road can be. | Head pose is robust with an ordinary camera; eye-gaze estimation needs higher resolution and per-user calibration. |
+| G10 | **Approximate camera model, and different head-pose methods per engine.** The Python engine solves head pose with OpenCV `solvePnP` and estimated camera intrinsics; the browser uses MediaPipe's facial transformation matrix. | Absolute angles carry a small bias that differs between engines. | No per-camera checkerboard calibration was done. Angles are used relative to the driver's calibrated zones, which removes most of the bias, and the parity harness checks the downstream logic. |
+| G12 | **Image-quality checks differ between engines.** Python uses the full frame with an adaptive blur limit; the browser uses a 160 × 90 sample with fixed limits. | The same scene can be rated slightly differently by the two engines. | Each engine was tuned for its own performance budget. |
+
+### 1.2 Detection method
+
+| # | Limitation | Effect | Note |
+|---|---|---|---|
+| G11 | **Thresholds are reasoned, not optimised.** EAR closure, the 0.5 / 1.5 s closure limits, PERCLOS 8 / 15 / 30 %, MAR 0.55 / 0.45 and the 3.5 s distraction limit come from the literature and engineering judgement. | Different values could give a better balance of missed alarms and false alarms. | The evaluation tooling includes a threshold sweep (`npm run evaluate -- --sweep`) to show how results change with each value, once recordings exist. |
+| L10 | **Calibration records the driver while awake.** | A drowsy driver's eye opening is not represented in the personal baseline. | The P80 PERCLOS line and fixed time limits partly cover this. |
+| L4 | **The P80 PERCLOS line is an EAR estimate,** not a measurement of how much of the pupil is covered (the original PERCLOS definition). | PERCLOS values are an approximation of the clinical measure. | Described as "PERCLOS (EAR-based approximation)" in the report. |
+| L3 | **PERCLOS reacts slowly** because it uses a 60-second window. | It indicates fatigue that builds over a minute, not a sudden lapse. | Sudden events are handled by the separate closure and nod rules. |
+| L6 | **The 3.5 s distraction limit (STANDARD) is lenient.** Research links glances longer than 2 s to a clearly higher crash risk. | A dangerous glance of 2–3.5 s raises no warning in STANDARD. | Chosen to keep false alarms low during normal mirror and dashboard checks. The HIGH preset uses 2.5 s. |
+| L2 | **Yawn detection relies on mouth opening over time.** | A long laugh or a sung note can count as a yawn; a yawn behind a hand is missed. | Yawns only raise ATTENTION on their own, never a critical alarm. |
+| G7 | **Low frame rate for blink measurement in the browser** (12 FPS, one sample every 83 ms). | Blink duration is coarse; eyelid speed and reopening ratio are unreliable. | 12 FPS keeps MediaPipe WASM from overloading laptop CPUs. These blink-speed values are diagnostic telemetry only and never decide an alert. The Python engine targets 30 FPS. |
+| L7 | **Head roll and several blink statistics are computed but not used** in decisions (roll, eyelid velocity, reopening ratio, blink rate). | — | Kept as diagnostic telemetry, not presented as detection inputs. |
+| G13 | **No handling of baseline drift on long drives.** Lighting and posture change over an hour, but the personal baseline stays fixed until the driver recalibrates. | Thresholds can become less suitable during a long trip. | — |
+| G14 | **Some fatigue cues from research are not used:** a change in blink rate relative to the driver's own baseline, and learned temporal models. | — | Kept out to keep the system explainable and rule-based. |
+
+### 1.3 Evaluation
+
+| # | Limitation | Note |
+|---|---|---|
+| G2 | **Detection accuracy has not yet been measured on real recordings.** The protocol and analysis tools are complete and tested ([`evaluation/EVALUATION_PROTOCOL.md`](evaluation/EVALUATION_PROTOCOL.md)); the participant recordings are still to be made. | Until then, no accuracy, false-alarm or delay figure may be claimed. |
+| — | **The planned study uses acted events** (deliberate eye closures, forced yawns) in a stationary setting. | It shows how the system responds to the signs it targets, not its accuracy on genuinely drowsy drivers in a moving car. |
+| — | **Small, local sample** (target 10 participants). | Results cannot be generalised to all drivers, ages, ethnicities or eyewear. |
+| — | **No public-dataset evaluation yet.** YawDD and UTA-RLDD would add outside evidence, but running the engine on their videos is not built yet. | — |
+
+### 1.4 Hardware and alerts
+
+| # | Limitation | Note |
+|---|---|---|
+| G5 | **No physical alert hardware.** The ESP32 unit (buzzer, display, LED, acknowledgement button) is designed but not built. `/dashboard/hardware` is an on-screen simulation and says so. | Alerts are laptop-only: sound and on-screen status. |
+| — | **No driver acknowledgement or escalation.** The driver cannot confirm a warning, so there is no "not acknowledged → escalate" step. | Planned with the hardware unit. |
+| L8 | **Voice warnings exist only in the Python engine,** as pre-recorded WAV clips generated offline. The browser plays tones without voice. | No speech is synthesised while driving. |
+
+### 1.5 Privacy and deployment
+
+| Limitation | Note |
+|---|---|
+| The Python launchers can save raw video (MP4) to the local disk when recording is switched on (`--record` or the `r` key; off by default). | Local only, but it is video at rest; delete recordings after analysis. |
+| The backend still contains a frame-upload route for research use. | Disabled by default (`REMOTE_FRAME_INGEST_ENABLED=false`). If enabled on a deployed server, frames would leave the device. |
+| The browser engine needs the MediaPipe model and runtime files once (from the app or a version-pinned CDN). | After that, detection works without internet; only session summaries and alert events are synced. |
+
+### 1.6 Issues found and fixed during the project
+
+Reported for transparency; these are **no longer** limitations.
+
+| # | Was | Fixed by |
+|---|---|---|
+| G1 | The browser engine lacked several Python safety rules (P80 PERCLOS, closure bridging, face-loss escalation, mirror-zone dwell limit). | Ported to TypeScript; golden parity re-generated (6,030 / 6,030 assertions). |
+| G6 | Skipped calibration zones were filled with invented baselines and treated as calibrated. | Such zones are marked *estimated* in the profile and the dashboard. |
+| G8 | `riskScore` looked like a computed risk probability. | Now a documented normalised severity level (0 / 0.33 / 0.67 / 1.0). |
+| G9 | The frame-upload route was always on. | Gated behind a flag, off by default. |
+| L9 | The runtime fallback downloaded the *latest* MediaPipe version. | Pinned to 1.2.3. |
+| G15 | Test results came from old commit messages. | Full suite re-run and recorded ([`verification/G15_VERIFICATION_RECORD.md`](verification/G15_VERIFICATION_RECORD.md)). |
+
+---
+
+## 2. Future work
+
+Ordered by value to the project. "Short term" items fit within Graduation Project II.
+
+### 2.1 Short term
+
+1. **Run the evaluation study (G2, G11).** Record 10 participants with the existing protocol, then report false alarms per hour, detection rate with confidence intervals, alert delay, the personalised vs. fixed-threshold comparison and the threshold sweep. Use the sweep to confirm or adjust the default thresholds.
+2. **Build the ESP32 alert unit (G5).** Buzzer, display, LED and an acknowledgement button, connected over USB serial. Define it so it fails safely:
+   - a heartbeat in both directions; if the laptop stops sending, the unit raises its own fault alarm;
+   - if the serial port disappears, the laptop keeps sounding its own alerts and shows "hardware offline";
+   - a warning that is not acknowledged within a few seconds escalates.
+3. **Benchmark the browser frame rate (G7).** Measure 12 / 15 / 20 / 24 FPS on the target laptop (CPU load, smoothness) and raise the default only if it stays stable.
+4. **Face-region quality check (L5).** Measure brightness and contrast on the face and eye area, not the whole frame, to catch back-lighting and glare.
+
+### 2.2 Medium term
+
+5. **Hidden-eye detection (G3).** Combine independent signals: eye-region contrast, agreement between EAR and MediaPipe's `eyeBlink` blendshape, and agreement with the experimental CNN eye classifier. When they disagree, report the eyes as *unmeasurable* rather than open.
+   A simple "sunglasses mode" that switches off the eye rules is **not** recommended: it would remove microsleep detection entirely. If ever added, it must be an explicit "head-pose only (reduced safety)" mode with a permanent warning.
+6. **Second yawn cue (L2).** Turn on MediaPipe blendshapes and require `jawOpen` agreement; validate against YawDD's yawning-vs-talking clips.
+7. **Eye-gaze cue (L1).** Use MediaPipe's iris landmarks to estimate eye direction within the head, so eye-only glances are seen.
+8. **Public-dataset evaluation.** Add a video-file input to the Python engine and evaluate on YawDD and UTA-RLDD (real, self-reported drowsiness).
+9. **Long-drive re-baselining (G13).** Slowly update the personal baseline during periods verified as alert, with limits on how far it can move.
+10. **Align the engines further (G10, G12).** One head-pose method and one image-quality method for both engines, or a camera-calibration step for the Python engine.
+
+### 2.3 Long term / research
+
+11. **Near-infrared camera (G4)** with 850/940 nm illumination for night driving and better performance behind sunglasses.
+12. **Personal blink-rate trend (G14):** compare the driver's blink rate with their own baseline over the drive.
+13. **Learned temporal model as a comparison.** Train a sequence model (for example on UTA-RLDD) and compare it with the rule-based engine — as research, not as a replacement, so the deployed system stays explainable.
+14. **In-vehicle trial** under supervision and with ethics approval, after the stationary study, to measure performance with real vibration, lighting changes and motion.
+15. **Haptic seat or steering-wheel alerts** with the hardware unit.
+
+---
+
+## 3. How to present this in the viva
+
+- Lead with what was **measured** (tests, parity, and the evaluation study once done), then state the limits plainly.
+- Group the limits by cause: *the camera* (no night vision, hidden eyes), *the method* (head pose as gaze, heuristic thresholds), *the evaluation* (acted events, small sample) and *the scope* (hardware planned).
+- For each, say what reduces it today (for example, *degraded* state in darkness; a yawn on its own only raises ATTENTION) and what the future-work fix is.
+- Never describe the simulated hardware console, the experimental CNN, or the synthetic evaluation demo as working features or evidence.
+
+---
+
+## 4. Ready-to-paste version
+
+### Limitations
+
+DriveGuard is an academic prototype and has not been certified as an automotive safety system. It
+uses an ordinary RGB camera, so it cannot detect drowsiness in darkness; it reports a degraded
+state instead. It cannot tell when the eyes are hidden by sunglasses, a hand or glare, because the
+landmark model still returns plausible eye positions. Its quality checks measure the whole frame,
+so a dark face against a bright window can pass. "Looking away" is measured from head direction,
+not eye gaze, so eye-only glances are missed.
+
+The detection thresholds are based on published research and engineering judgement rather than
+optimised on data. PERCLOS is an EAR-based approximation computed over 60 seconds, and personal
+calibration records the driver while alert. In the browser, the 12 FPS processing rate is too
+low to measure blink speed reliably, so blink-speed values are reported as diagnostic telemetry
+only. The baseline is not updated during long drives.
+
+The evaluation protocol and analysis tools are complete, but detection accuracy has not yet been
+measured on participant recordings. The planned study uses acted events in a stationary setting
+with a small sample, so it will show how the system responds to the signs it targets rather than
+its accuracy on genuinely drowsy drivers. The ESP32 alert unit is designed but not built; alerts
+are currently delivered by the laptop only, without driver acknowledgement.
+
+### Future work
+
+The immediate priorities are to run the evaluation study and use its threshold sweep to justify
+the defaults, and to build the ESP32 alert unit with a heartbeat, an acknowledgement button and
+safe behaviour when the connection is lost. Next, hidden-eye detection would combine eye-region
+contrast with MediaPipe blendshapes and the experimental CNN classifier. A second yawn cue would
+use the jaw-opening blendshape, and an eye-gaze estimate would use iris landmarks. Evaluation on
+the public YawDD and UTA-RLDD datasets would add outside evidence. In the longer term, a
+near-infrared camera would enable night operation, and a learned temporal model could be compared
+with the rule-based engine as research. A supervised in-vehicle trial would follow the stationary
+study.
