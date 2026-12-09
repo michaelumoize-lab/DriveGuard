@@ -196,7 +196,7 @@ export class DriverFeatureExtractor {
     const aspectRatio = frameWidth > 0 && frameHeight > 0 ? frameWidth / frameHeight : 16.0 / 9.0;
 
     // 1. Head Pose Estimation (passes _lastZone to enable 1.5° zone hysteresis)
-    let headPose = hasFace
+    const headPose = hasFace
       ? estimateHeadPose(
           landmarks!,
           frameWidth,

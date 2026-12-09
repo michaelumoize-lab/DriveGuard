@@ -48,12 +48,13 @@ export function OpenEmailButton({
 }: OpenEmailButtonProps) {
   const { localization } = useAuth()
 
-  const provider = getEmailProviderLink(email)
-  const loginUrl = provider?.loginUrl
-  const qrCode = useMemo(
-    () => (loginUrl ? createQrCodeSvgData(loginUrl) : null),
-    [loginUrl]
-  )
+  const { provider, qrCode } = useMemo(() => {
+    const resolved = getEmailProviderLink(email)
+    return {
+      provider: resolved,
+      qrCode: resolved?.loginUrl ? createQrCodeSvgData(resolved.loginUrl) : null
+    }
+  }, [email])
 
   if (!provider || !qrCode) return null
 

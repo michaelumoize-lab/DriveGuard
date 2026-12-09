@@ -85,10 +85,17 @@ export function ResetPasswordOtp({ className }: ResetPasswordOtpProps) {
   }>({})
 
   useEffect(() => {
-    const storedEmail =
-      sessionStorage.getItem(RESET_PASSWORD_OTP_STORAGE_KEY) ?? ""
-    setEmail(storedEmail)
-    setHasStoredEmail(Boolean(storedEmail))
+    let active = true
+    queueMicrotask(() => {
+      if (!active) return
+      const storedEmail =
+        sessionStorage.getItem(RESET_PASSWORD_OTP_STORAGE_KEY) ?? ""
+      setEmail(storedEmail)
+      setHasStoredEmail(Boolean(storedEmail))
+    })
+    return () => {
+      active = false
+    }
   }, [])
 
   const { mutate: resetPasswordOtp, isPending } = useResetPasswordOtp(

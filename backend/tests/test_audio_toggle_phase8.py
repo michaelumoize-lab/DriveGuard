@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import time
+from typing import Callable
 import pytest
 
 from backend.app.alerts.alert_dispatcher import AlertDispatcher
@@ -26,6 +27,15 @@ from backend.app.alerts.alert_state_manager import AlertStateManager
 from backend.app.alerts.audio_settings import AudioSettingsStore
 from backend.app.alerts.audio_warning_engine import AudioWarningEngine, MockAudioBackend
 from backend.app.intelligence.reason_codes import ExplainableReason, ReasonCode
+
+
+def _wait_until(predicate: Callable[[], bool], timeout_sec: float = 3.0, step_sec: float = 0.01) -> bool:
+    deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(step_sec)
+    return predicate()
 
 
 def make_transition(
@@ -86,23 +96,21 @@ class TestAudioToggleAndPersistence:
     def test_disabling_audio_stops_active_sound_and_clears_queue(self, tmp_path: Path) -> None:
         settings_file = tmp_path / "settings.json"
         store = AudioSettingsStore(settings_file=settings_file)
-        mock_backend = MockAudioBackend(simulated_play_sec=0.30)
+        mock_backend = MockAudioBackend(simulated_play_sec=2.0)
         audio_engine = AudioWarningEngine(backend=mock_backend, assets_dir=tmp_path)
         dispatcher = AlertDispatcher(audio_engine=audio_engine, settings_store=store)
 
         try:
-            # Trigger warning
+            # Trigger warning and wait until playback is actively running
             t_warn = make_transition(AlertState.NORMAL, AlertState.WARNING, timestamp_ms=1000.0, alert_active=True)
             dispatcher.dispatch(t_warn, current_state=AlertState.WARNING, timestamp_ms=1000.0)
-            time.sleep(0.05)
-            assert mock_backend.is_playing()
+            assert _wait_until(mock_backend.is_playing)
 
-            # Disable audio warnings
+            # Disable audio warnings while playback is active
             dispatcher.toggle_audio()
-            time.sleep(0.05)
 
             # Audio must be immediately stopped
-            assert not mock_backend.is_playing()
+            assert _wait_until(lambda: not mock_backend.is_playing())
             assert mock_backend.stop_calls >= 1
             assert not dispatcher.is_audio_enabled
         finally:
@@ -162,7 +170,10 @@ class TestAudioToggleAndPersistence:
 
             # User re-enables audio warnings
             dispatcher.toggle_audio(active_state=AlertState.CRITICAL, timestamp_ms=1500.0)
-            time.sleep(0.15)
+            assert _wait_until(
+                lambda: len(mock_backend.played_files) >= 2
+                and mock_backend.played_files[-1].name == "critical_voice.wav"
+            )
 
             # Should announce active CRITICAL warning once
             assert len(mock_backend.played_files) > 0

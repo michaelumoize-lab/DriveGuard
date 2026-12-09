@@ -650,7 +650,8 @@ export class DriveGuardAudioEngine {
   public getOutputLatencyEstimateMs(): number | null {
     if (!this.ctx) return null;
     const base = typeof this.ctx.baseLatency === "number" ? this.ctx.baseLatency : 0;
-    const output = typeof (this.ctx as any).outputLatency === "number" ? (this.ctx as any).outputLatency : 0;
+    const ctxWithOutput = this.ctx as AudioContext & { outputLatency?: number };
+    const output = typeof ctxWithOutput.outputLatency === "number" ? ctxWithOutput.outputLatency : 0;
     return Math.round((base + output) * 1000 * 10) / 10;
   }
 

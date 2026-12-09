@@ -148,7 +148,15 @@ export function GuidedCalibrationWizard({
   // Hydrate browserSavedProfile if IndexedDB had a local profile when SSR did not
   useEffect(() => {
     if (browserIsCalibrated && browserActiveProfile && !browserSavedProfile?.isCalibrated) {
-      setBrowserSavedProfile(browserProfileToInitialData(browserActiveProfile));
+      let active = true;
+      queueMicrotask(() => {
+        if (active) {
+          setBrowserSavedProfile(browserProfileToInitialData(browserActiveProfile));
+        }
+      });
+      return () => {
+        active = false;
+      };
     }
   }, [browserIsCalibrated, browserActiveProfile, browserSavedProfile]);
 

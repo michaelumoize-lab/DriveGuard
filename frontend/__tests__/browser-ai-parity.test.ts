@@ -31,6 +31,8 @@ import {
   PoseZone,
   ReasonCode,
   NormalizedLandmark,
+  TemporalMetrics,
+  DetectionTelemetry,
 } from "../lib/ai";
 
 let totalTests = 0;
@@ -221,16 +223,16 @@ async function runTestSuite() {
       perclosCalc.update(t, true, true, true);
     }
     // Next 15s: open (EAR = 0.30)
-    let snap: any = null;
+    let snap: ReturnType<RollingPerclosCalculator["update"]> | null = null;
     for (let t = 20100; t <= 35000; t += 100) {
       snap = perclosCalc.update(t, false, true, true);
     }
 
     // 35s observed out of 60s = 58.3% coverage >= 50% required!
-    assert(snap.isReliable, "Coverage >= 50% satisfies gating requirement");
+    assert(Boolean(snap?.isReliable), "Coverage >= 50% satisfies gating requirement");
     // 10s closed out of 35s observed = 10 / 35 = 28.57%
-    assertCloseTo(snap.perclosPct, 28.57, 3.0, "PERCLOS accurately calculates 80% eye closure percentage over observed window");
-    assert(snap.coveragePct >= 50.0, "Coverage percentage accurately reported");
+    assertCloseTo(snap!.perclosPct, 28.57, 3.0, "PERCLOS accurately calculates 80% eye closure percentage over observed window");
+    assert(snap!.coveragePct >= 50.0, "Coverage percentage accurately reported");
   }
 
   // -------------------------------------------------------------------------
@@ -298,7 +300,7 @@ async function runTestSuite() {
     const engine = new DecisionEngine();
 
     // Normal driver temporal metrics
-    const normalMetrics: any = {
+    const normalMetrics = {
       timestampMs: 1000,
       hasFace: true,
       faceLostDurationMs: 0,
@@ -323,7 +325,7 @@ async function runTestSuite() {
       isEyeClosed: false,
       completedBlink: null,
       downwardDwellMs: 0,
-    };
+    } as unknown as TemporalMetrics;
 
     let decision = engine.evaluate(normalMetrics);
     assert(decision.state === DrowsinessState.NORMAL, "Healthy driver evaluates to NORMAL");
@@ -381,7 +383,7 @@ async function runTestSuite() {
   console.log("\n[8/8] Testing Offline Storage Contracts & Telemetry Adapter...");
   {
     // Test conversion from DetectionTelemetry to FrameTelemetry
-    const mockTelemetry: any = {
+    const mockTelemetry = {
       frameId: 42,
       timestampMs: 1700000000000,
       hasFace: true,
@@ -412,7 +414,7 @@ async function runTestSuite() {
       inferenceLatencyMs: 18.2,
       runtimeMode: "browser",
       persistenceSyncStatus: "synced",
-    };
+    } as unknown as DetectionTelemetry;
 
     const { convertBrowserTelemetryToFrameTelemetry } = await import("../lib/ai/telemetry-adapter");
     const frame = convertBrowserTelemetryToFrameTelemetry(mockTelemetry);

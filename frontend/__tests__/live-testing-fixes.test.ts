@@ -239,20 +239,29 @@ test("7. DriveGuardAudioEngine.resetSilent() cancels active CRITICAL loop withou
     },
   };
 
-  (engine as any).ctx = fakeCtx;
-  (engine as any).masterGain = fakeCtx.createGain();
-  (engine as any).unlocked = true;
+  const engineInternals = engine as unknown as {
+    ctx: typeof fakeCtx;
+    masterGain: ReturnType<typeof fakeCtx.createGain>;
+    unlocked: boolean;
+    criticalTimerId: ReturnType<typeof setInterval> | null;
+    currentRiskState: string;
+    lastStateTimestampMs: number | null;
+    currentTier: string | null;
+  };
+  engineInternals.ctx = fakeCtx;
+  engineInternals.masterGain = fakeCtx.createGain();
+  engineInternals.unlocked = true;
 
   // Enter CRITICAL state — starts repeating criticalTimerId loop
   engine.setRiskState("CRITICAL", "evt_test_crit_1", Date.now());
   const oscAfterCritical = oscillatorsCreated;
   assert.ok(oscAfterCritical > 0, "CRITICAL state should synthesize alert oscillators");
   assert.notEqual(
-    (engine as any).criticalTimerId,
+    engineInternals.criticalTimerId,
     null,
     "CRITICAL state should arm repeating criticalTimerId"
   );
-  assert.equal((engine as any).currentRiskState, "CRITICAL");
+  assert.equal(engineInternals.currentRiskState, "CRITICAL");
 
   // Silent reset must stop loop & reset state WITHOUT synthesizing a recovery chime
   engine.resetSilent();
@@ -261,10 +270,10 @@ test("7. DriveGuardAudioEngine.resetSilent() cancels active CRITICAL loop withou
     oscAfterCritical,
     "resetSilent() must NOT synthesize a recovery chime"
   );
-  assert.equal((engine as any).criticalTimerId, null, "criticalTimerId must be cleared");
-  assert.equal((engine as any).currentRiskState, "NORMAL", "currentRiskState must reset to NORMAL");
-  assert.equal((engine as any).lastStateTimestampMs, null, "lastStateTimestampMs must reset");
-  assert.equal((engine as any).currentTier, null, "currentTier must reset");
+  assert.equal(engineInternals.criticalTimerId, null, "criticalTimerId must be cleared");
+  assert.equal(engineInternals.currentRiskState, "NORMAL", "currentRiskState must reset to NORMAL");
+  assert.equal(engineInternals.lastStateTimestampMs, null, "lastStateTimestampMs must reset");
+  assert.equal(engineInternals.currentTier, null, "currentTier must reset");
 });
 
 test("8. UnifiedLiveMonitor gates audio behind isMonitoringAudioAllowedRef and calls resetSilent() on teardown", () => {

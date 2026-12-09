@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
+from typing import Callable
 import pytest
 
 from backend.app.alerts.alert_state import AlertState
@@ -25,6 +26,15 @@ from backend.app.alerts.audio_warning_engine import (
     MockAudioBackend,
     SoundDeviceAudioBackend,
 )
+
+
+def _wait_until(predicate: Callable[[], bool], timeout_sec: float = 3.0, step_sec: float = 0.01) -> bool:
+    deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(step_sec)
+    return predicate()
 
 
 class TestAudioWarningEngine:
@@ -41,7 +51,7 @@ class TestAudioWarningEngine:
                 play_voice=True,
             )
             assert ok
-            time.sleep(0.15)
+            assert _wait_until(lambda: len(mock.played_files) == 2)
             # Both tone and voice were requested for playback
             assert len(mock.played_files) == 2
             assert mock.played_files[0].name == "warning_tone.wav"
@@ -61,7 +71,7 @@ class TestAudioWarningEngine:
                 play_voice=True,
             )
             assert ok
-            time.sleep(0.10)
+            assert _wait_until(lambda: not engine.audio_available)
             # Engine worker processed the item without raising unhandled exception
             assert not engine.is_playing
         finally:
@@ -77,21 +87,20 @@ class TestAudioWarningEngine:
 
     def test_preemption_of_active_lower_priority_audio(self, tmp_path: Path) -> None:
         """A CRITICAL alert immediately interrupts active WARNING playback."""
-        mock = MockAudioBackend(simulated_play_sec=0.30)
+        mock = MockAudioBackend(simulated_play_sec=2.0)
         engine = AudioWarningEngine(backend=mock, assets_dir=tmp_path)
         try:
             engine.enqueue_alert(state=AlertState.WARNING, timestamp_ms=1000.0)
-            time.sleep(0.05)
-            assert mock.is_playing()
-            assert engine.current_playing_state == AlertState.WARNING
+            assert _wait_until(lambda: mock.is_playing() and engine.current_playing_state == AlertState.WARNING)
 
             # Enqueue CRITICAL while WARNING is playing
             engine.enqueue_alert(state=AlertState.CRITICAL, timestamp_ms=1050.0)
-            time.sleep(0.05)
+            assert _wait_until(
+                lambda: mock.stop_calls >= 1 and engine.current_playing_state == AlertState.CRITICAL
+            )
 
-            # Backend stop must have been invoked
+            # Backend stop must have been invoked and state switched to CRITICAL
             assert mock.stop_calls >= 1
-            # Current playing state must have switched to CRITICAL
             assert engine.current_playing_state == AlertState.CRITICAL
         finally:
             engine.shutdown()
@@ -99,16 +108,15 @@ class TestAudioWarningEngine:
     def test_audio_disabled_stops_playback_and_clears_queue(self, tmp_path: Path) -> None:
         """Hard-mute mode: disabling audio stops current sound, drains queue, and rejects new audio.
         (Default mode keeps CRITICAL audible - see test_audio_safety_fixes.py.)"""
-        mock = MockAudioBackend(simulated_play_sec=0.30)
+        mock = MockAudioBackend(simulated_play_sec=2.0)
         engine = AudioWarningEngine(backend=mock, assets_dir=tmp_path, critical_bypasses_mute=False)
         try:
             engine.enqueue_alert(state=AlertState.WARNING, timestamp_ms=1000.0)
-            time.sleep(0.05)
-            assert mock.is_playing()
+            assert _wait_until(mock.is_playing)
 
-            # User disables audio
+            # User disables audio while playback is active
             engine.set_enabled(False)
-            time.sleep(0.05)
+            assert _wait_until(lambda: not mock.is_playing())
 
             # Audio stopped immediately
             assert not mock.is_playing()
@@ -141,7 +149,7 @@ class TestAudioWarningEngine:
             # New subsequent alert plays normally
             ok = engine.enqueue_alert(state=AlertState.ATTENTION, timestamp_ms=2000.0)
             assert ok
-            time.sleep(0.15)
+            assert _wait_until(lambda: len(mock.played_files) > 0)
             assert len(mock.played_files) > 0
         finally:
             engine.shutdown()

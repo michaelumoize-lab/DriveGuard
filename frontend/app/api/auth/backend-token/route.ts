@@ -4,7 +4,7 @@ import { createBackendAccessToken } from "@/lib/backend-auth";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
   try {
     const session = await getServerSession();
     const userId = session?.user?.id;
@@ -15,7 +15,8 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const role = (session?.user as any)?.role || "USER";
+    const userWithRole = session?.user as { role?: string } | undefined;
+    const role = userWithRole?.role || "USER";
     const token = createBackendAccessToken({ userId, role }, 300); // 5 min TTL
 
     return NextResponse.json({
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
       userId,
       expiresIn: 300,
     });
-  } catch (error) {
+  } catch (_error) {
     return NextResponse.json(
       { error: "Failed to generate backend token" },
       { status: 500 }

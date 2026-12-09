@@ -1,0 +1,109 @@
+
+> driveguard@0.1.0 lint
+> eslint
+
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\__tests__\camera-webcam.test.ts
+  24:10  warning  'CameraDevice' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\__tests__\phase1-browser-safety.test.ts
+  33:3  warning  'RIGID_SOLVEPNP_INDICES' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\app\dashboard\hardware\page.tsx
+  17:3  warning  'Volume2' is defined but never used. Allowed unused vars must match /^_/u    @typescript-eslint/no-unused-vars
+  18:3  warning  'Sliders' is defined but never used. Allowed unused vars must match /^_/u    @typescript-eslint/no-unused-vars
+  22:3  warning  'Flame' is defined but never used. Allowed unused vars must match /^_/u      @typescript-eslint/no-unused-vars
+  24:3  warning  'Play' is defined but never used. Allowed unused vars must match /^_/u       @typescript-eslint/no-unused-vars
+  25:3  warning  'RotateCcw' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  26:3  warning  'Sparkles' is defined but never used. Allowed unused vars must match /^_/u   @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\app\dashboard\help\page.tsx
+   4:8   warning  'Link' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                             @typescript-eslint/no-unused-vars
+   7:3   warning  'Sparkles' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                         @typescript-eslint/no-unused-vars
+   8:3   warning  'Server' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                           @typescript-eslint/no-unused-vars
+   9:3   warning  'Camera' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                           @typescript-eslint/no-unused-vars
+  11:3   warning  'CheckCircle2' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                     @typescript-eslint/no-unused-vars
+  12:3   warning  'AlertTriangle' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                    @typescript-eslint/no-unused-vars
+  13:3   warning  'ShieldCheck' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                      @typescript-eslint/no-unused-vars
+  14:3   warning  'ShieldAlert' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                      @typescript-eslint/no-unused-vars
+  15:3   warning  'Activity' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                         @typescript-eslint/no-unused-vars
+  16:3   warning  'Cpu' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                              @typescript-eslint/no-unused-vars
+  17:3   warning  'Layers' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                           @typescript-eslint/no-unused-vars
+  18:3   warning  'ArrowRight' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                       @typescript-eslint/no-unused-vars
+  20:3   warning  'Eye' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                              @typescript-eslint/no-unused-vars
+  21:3   warning  'Sliders' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                          @typescript-eslint/no-unused-vars
+  26:29  warning  'CardDescription' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                  @typescript-eslint/no-unused-vars
+  26:46  warning  'CardHeader' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                       @typescript-eslint/no-unused-vars
+  26:58  warning  'CardTitle' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                        @typescript-eslint/no-unused-vars
+  27:16  warning  'TabsContent' is defined but never used. Allowed unused vars must match /^_/u                                                                                                                                      @typescript-eslint/no-unused-vars
+  46:9   warning  The 'topics' array makes the dependencies of useMemo Hook (at line 307) change on every render. Move it inside the useMemo callback. Alternatively, wrap the initialization of 'topics' in its own useMemo() Hook  react-hooks/exhaustive-deps
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\app\dashboard\layout.tsx
+   2:8   warning  'Link' is defined but never used. Allowed unused vars must match /^_/u         @typescript-eslint/no-unused-vars
+  10:10  warning  'Button' is defined but never used. Allowed unused vars must match /^_/u       @typescript-eslint/no-unused-vars
+  11:10  warning  'ThemeToggle' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\app\dashboard\project-overview\page.tsx
+   7:3  warning  'Sparkles' is defined but never used. Allowed unused vars must match /^_/u       @typescript-eslint/no-unused-vars
+   8:3  warning  'ShieldCheck' is defined but never used. Allowed unused vars must match /^_/u    @typescript-eslint/no-unused-vars
+  14:3  warning  'ArrowRight' is defined but never used. Allowed unused vars must match /^_/u     @typescript-eslint/no-unused-vars
+  15:3  warning  'Terminal' is defined but never used. Allowed unused vars must match /^_/u       @typescript-eslint/no-unused-vars
+  17:3  warning  'HardDrive' is defined but never used. Allowed unused vars must match /^_/u      @typescript-eslint/no-unused-vars
+  18:3  warning  'Users' is defined but never used. Allowed unused vars must match /^_/u          @typescript-eslint/no-unused-vars
+  19:3  warning  'CheckCircle2' is defined but never used. Allowed unused vars must match /^_/u   @typescript-eslint/no-unused-vars
+  20:3  warning  'AlertTriangle' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  21:3  warning  'Radio' is defined but never used. Allowed unused vars must match /^_/u          @typescript-eslint/no-unused-vars
+  22:3  warning  'FileCode' is defined but never used. Allowed unused vars must match /^_/u       @typescript-eslint/no-unused-vars
+  23:3  warning  'ShieldAlert' is defined but never used. Allowed unused vars must match /^_/u    @typescript-eslint/no-unused-vars
+  24:3  warning  'Sliders' is defined but never used. Allowed unused vars must match /^_/u        @typescript-eslint/no-unused-vars
+  25:3  warning  'ExternalLink' is defined but never used. Allowed unused vars must match /^_/u   @typescript-eslint/no-unused-vars
+  27:3  warning  'Car' is defined but never used. Allowed unused vars must match /^_/u            @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\app\onboarding\layout.tsx
+  2:8  warning  'Link' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\components\auth\email\organization-invitation.tsx
+  129:3  warning  'email' is defined but never used. Allowed unused args must match /^_/u  @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\components\camera\camera-selector.tsx
+  5:29  warning  'Smartphone' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  5:41  warning  'Usb' is defined but never used. Allowed unused vars must match /^_/u         @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\components\camera\camera-snapshot-preview.tsx
+  14:10  warning  'Badge' is defined but never used. Allowed unused vars must match /^_/u     @typescript-eslint/no-unused-vars
+  16:31  warning  'Sparkles' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  16:41  warning  'Trash2' is defined but never used. Allowed unused vars must match /^_/u    @typescript-eslint/no-unused-vars
+  17:8   warning  'Image' is defined but never used. Allowed unused vars must match /^_/u     @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\components\command-palette.tsx
+  14:3  warning  'CommandShortcut' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\components\dashboard\dashboard-live-refresh.tsx
+  5:20  warning  'Activity' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  5:30  warning  'Pause' is defined but never used. Allowed unused vars must match /^_/u     @typescript-eslint/no-unused-vars
+  5:37  warning  'Play' is defined but never used. Allowed unused vars must match /^_/u      @typescript-eslint/no-unused-vars
+  5:43  warning  'Check' is defined but never used. Allowed unused vars must match /^_/u     @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\components\dashboard\data-export-button.tsx
+  5:10  warning  'Download' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\components\dashboard\export-logs-button.tsx
+  5:20  warning  'FileSpreadsheet' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\components\dashboard\system-health-panel.tsx
+  4:43  warning  'Cloud' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\components\monitor\live-telemetry-hud.tsx
+  63:3  warning  'isAudioUnlocked' is assigned a value but never used. Allowed unused args must match /^_/u  @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\components\monitor\unified-live-monitor.tsx
+  566:6  warning  React Hook useEffect has missing dependencies: 'activeSessionCodeRef' and 'sessionStartWallMsRef'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\hooks\use-camera.ts
+  7:3  warning  'CameraFacingMode' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\scripts\analyze-browser-recording.ts
+  39:3  warning  'DrowsinessState' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+✖ 64 problems (0 errors, 64 warnings)
+

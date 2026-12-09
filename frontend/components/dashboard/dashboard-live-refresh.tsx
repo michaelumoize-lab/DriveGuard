@@ -24,13 +24,20 @@ export function DashboardLiveRefresh({ initialTimestamp }: DashboardLiveRefreshP
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string>("--:--");
 
   useEffect(() => {
-    setLastRefreshedAt(
-      new Date(initialTimestamp || Date.now()).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })
-    );
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setLastRefreshedAt(
+        new Date(initialTimestamp || Date.now()).toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        })
+      );
+    });
+    return () => {
+      active = false;
+    };
   }, [initialTimestamp]);
 
   const remainingRef = React.useRef(selectedInterval);
@@ -51,7 +58,6 @@ export function DashboardLiveRefresh({ initialTimestamp }: DashboardLiveRefreshP
   // Countdown timer effect cleanly decoupled from state updater
   useEffect(() => {
     remainingRef.current = selectedInterval;
-    setSecondsRemaining(selectedInterval);
 
     if (selectedInterval === 0) return;
 

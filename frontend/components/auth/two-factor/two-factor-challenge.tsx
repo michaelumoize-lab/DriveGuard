@@ -91,9 +91,16 @@ export function TwoFactorChallenge({ className }: TwoFactorChallengeProps) {
   const { cooldown, isCoolingDown, startCooldown } = useResendCooldown()
 
   useEffect(() => {
-    const stored = readTwoFactorMethods()
-    setMethods(stored)
-    setMethod(stored[0] ?? "totp")
+    let active = true
+    queueMicrotask(() => {
+      if (!active) return
+      const stored = readTwoFactorMethods()
+      setMethods(stored)
+      setMethod(stored[0] ?? "totp")
+    })
+    return () => {
+      active = false
+    }
   }, [])
 
   const onVerified = () => {

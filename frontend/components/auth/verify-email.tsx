@@ -49,7 +49,14 @@ export function VerifyEmail({ className }: VerifyEmailProps) {
   const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS)
 
   useEffect(() => {
-    setEmail(sessionStorage.getItem("better-auth-ui.verify-email") ?? "")
+    let active = true
+    queueMicrotask(() => {
+      if (!active) return
+      setEmail(sessionStorage.getItem("better-auth-ui.verify-email") ?? "")
+    })
+    return () => {
+      active = false
+    }
   }, [])
 
   useEffect(() => {

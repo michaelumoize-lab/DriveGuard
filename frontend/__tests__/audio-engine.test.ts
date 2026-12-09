@@ -13,7 +13,7 @@
  * 9. Resource cleanup and disposal
  */
 
-import { DriveGuardAudioEngine, AlertTier } from "../lib/audio/audio-engine";
+import { DriveGuardAudioEngine } from "../lib/audio/audio-engine";
 
 // ---------------------------------------------------------------------------
 // Mock Web Audio API
@@ -21,7 +21,7 @@ import { DriveGuardAudioEngine, AlertTier } from "../lib/audio/audio-engine";
 
 class MockAudioParam {
   value: number;
-  calls: Array<{ method: string; args: any[] }> = [];
+  calls: Array<{ method: string; args: unknown[] }> = [];
 
   constructor(defaultValue: number = 0) {
     this.value = defaultValue;
@@ -44,10 +44,10 @@ class MockAudioParam {
 }
 
 class MockAudioNode {
-  connectedTo: any[] = [];
+  connectedTo: unknown[] = [];
   disconnected: boolean = false;
 
-  connect(dest: any) {
+  connect<T>(dest: T): T {
     this.connectedTo.push(dest);
     return dest;
   }
@@ -131,7 +131,7 @@ class MockAudioContext {
 let mockCtxInstance: MockAudioContext | null = null;
 function setupMockWindow() {
   mockCtxInstance = null;
-  (global as any).window = {
+  (global as unknown as { window: { AudioContext: () => MockAudioContext } }).window = {
     AudioContext: function () {
       mockCtxInstance = new MockAudioContext();
       return mockCtxInstance;
@@ -161,18 +161,18 @@ function it(desc: string, fn: () => void | Promise<void>) {
     });
 }
 
-function expect(val: any) {
+function expect(val: unknown) {
   return {
-    toBe(expected: any) {
+    toBe(expected: unknown) {
       if (val !== expected) throw new Error(`Expected ${val} to be ${expected}`);
     },
-    toEqual(expected: any) {
+    toEqual(expected: unknown) {
       if (JSON.stringify(val) !== JSON.stringify(expected)) {
         throw new Error(`Expected ${JSON.stringify(val)} to equal ${JSON.stringify(expected)}`);
       }
     },
     toBeGreaterThan(expected: number) {
-      if (val <= expected) throw new Error(`Expected ${val} > ${expected}`);
+      if (typeof val !== "number" || val <= expected) throw new Error(`Expected ${val} > ${expected}`);
     },
     toBeTruthy() {
       if (!val) throw new Error(`Expected ${val} to be truthy`);

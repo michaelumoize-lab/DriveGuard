@@ -80,12 +80,12 @@ async function main() {
   // Mandatory Test C: Dual-Engine Profile Isolation & Conflict-Aware Reconciliation
   await runTest("Mandatory Test C: BROWSER and PYTHON profiles stay strictly isolated online, offline, and across conflict reconciliation", async () => {
     // Simulated PostgreSQL dual-engine table keyed by (userId, engineType)
-    const pgRows = new Map<string, Record<string, any>>();
-    const pgHistory: Record<string, any>[] = [];
+    const pgRows = new Map<string, Record<string, unknown>>();
+    const pgHistory: Record<string, unknown>[] = [];
     let isNetworkOffline = false;
 
     // Simulated Python local ProfileStore on 127.0.0.1:8000
-    let pythonLocalStoredProfile: Record<string, any> | null = {
+    let pythonLocalStoredProfile: Record<string, unknown> | null = {
       driver_id: "driver_dual_c",
       engine_type: "PYTHON",
       profile_uuid: "python-uuid-aaaa-4bbb-8ccc-dddddddddddd",
@@ -164,7 +164,7 @@ async function main() {
         if (
           existing &&
           typeof body.baseServerVersion === "number" &&
-          body.baseServerVersion < existing.profileVersion
+          body.baseServerVersion < Number(existing.profileVersion ?? 0)
         ) {
           const histId = `hist_${pgHistory.length + 1}`;
           pgHistory.push({ id: histId, engineType: eng, superseded: body });
@@ -178,7 +178,7 @@ async function main() {
           );
         }
 
-        const nextVer = existing ? existing.profileVersion + 1 : 1;
+        const nextVer = existing ? Number(existing.profileVersion ?? 0) + 1 : 1;
         const saved = { ...body, engineType: eng, isCalibrated: true, profileVersion: nextVer };
         pgRows.set(key, saved);
         return new Response(JSON.stringify({ status: "SYNCED", profile: saved }), { status: 200 });

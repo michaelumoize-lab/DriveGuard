@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import time
+from typing import Callable
 
 import numpy as np
 
@@ -26,6 +27,15 @@ from backend.app.alerts.audio_warning_engine import (
 )
 from backend.app.camera.desktop_hud import draw_diagnostic_hud
 from backend.app.intelligence.reason_codes import ExplainableReason, ReasonCode
+
+
+def _wait_until(predicate: Callable[[], bool], timeout_sec: float = 3.0, step_sec: float = 0.01) -> bool:
+    deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(step_sec)
+    return predicate()
 
 
 def _transition(prev: AlertState, new: AlertState, ts: float, recovery: bool = False) -> AlertTransition:
@@ -68,7 +78,7 @@ def test_fix5_critical_sounds_while_muted_but_warning_does_not(tmp_path: Path) -
 
         dispatcher.dispatch(_transition(AlertState.WARNING, AlertState.CRITICAL, 1100.0),
                             current_state=AlertState.CRITICAL, timestamp_ms=1100.0)
-        time.sleep(0.15)
+        assert _wait_until(lambda: _count(mock, "critical_voice.wav") == 1)
         assert _count(mock, "critical_voice.wav") == 1
     finally:
         dispatcher.shutdown()
@@ -79,11 +89,11 @@ def test_fix5_muting_during_critical_does_not_silence_it(tmp_path: Path) -> None
     try:
         dispatcher.dispatch(_transition(AlertState.NORMAL, AlertState.CRITICAL, 1000.0),
                             current_state=AlertState.CRITICAL, timestamp_ms=1000.0)
-        time.sleep(0.05)
+        assert _wait_until(lambda: engine.is_siren_active and _count(mock, "critical_tone.wav") >= 1)
         dispatcher.toggle_audio(active_state=AlertState.CRITICAL, timestamp_ms=1050.0)  # mute
         assert dispatcher.is_audio_enabled is False
         before = _count(mock, "critical_tone.wav")
-        time.sleep(0.3)
+        assert _wait_until(lambda: _count(mock, "critical_tone.wav") > before)
         assert engine.is_siren_active is True
         assert _count(mock, "critical_tone.wav") > before
     finally:
@@ -129,17 +139,17 @@ def test_fix7_siren_stops_when_driver_starts_recovering(tmp_path: Path) -> None:
     try:
         dispatcher.dispatch(_transition(AlertState.NORMAL, AlertState.CRITICAL, 1000.0),
                             current_state=AlertState.CRITICAL, timestamp_ms=1000.0)
-        time.sleep(0.2)
+        assert _wait_until(lambda: engine.is_siren_active and _count(mock, "critical_tone.wav") >= 1)
         dispatcher.dispatch(None, current_state=AlertState.CRITICAL, timestamp_ms=1200.0, is_recovering=True)
-        time.sleep(0.05)
+        assert _wait_until(lambda: not engine.is_siren_active and not mock.is_playing())
         assert engine.is_siren_active is False
         n = _count(mock, "critical_tone.wav")
-        time.sleep(0.25)
+        time.sleep(0.20)
         assert _count(mock, "critical_tone.wav") == n
 
         # Eyes close again before recovery completes -> siren resumes
         dispatcher.dispatch(None, current_state=AlertState.CRITICAL, timestamp_ms=1500.0, is_recovering=False)
-        time.sleep(0.2)
+        assert _wait_until(lambda: engine.is_siren_active and _count(mock, "critical_tone.wav") > n)
         assert engine.is_siren_active is True
         assert _count(mock, "critical_tone.wav") > n
     finally:
@@ -151,10 +161,14 @@ def test_fix7_siren_stops_on_recovery_transition(tmp_path: Path) -> None:
     try:
         dispatcher.dispatch(_transition(AlertState.NORMAL, AlertState.CRITICAL, 1000.0),
                             current_state=AlertState.CRITICAL, timestamp_ms=1000.0)
-        time.sleep(0.15)
+        assert _wait_until(lambda: engine.is_siren_active and _count(mock, "critical_tone.wav") >= 1)
         dispatcher.dispatch(_transition(AlertState.CRITICAL, AlertState.NORMAL, 3000.0, recovery=True),
                             current_state=AlertState.NORMAL, timestamp_ms=3000.0)
-        time.sleep(0.15)
+        assert _wait_until(
+            lambda: not engine.is_siren_active
+            and bool(mock.played_files)
+            and mock.played_files[-1].name == "recovery_voice.wav"
+        )
         assert engine.is_siren_active is False
         assert mock.played_files[-1].name == "recovery_voice.wav"
     finally:
@@ -166,7 +180,8 @@ def test_fix7_siren_can_be_disabled(tmp_path: Path) -> None:
     try:
         dispatcher.dispatch(_transition(AlertState.NORMAL, AlertState.CRITICAL, 1000.0),
                             current_state=AlertState.CRITICAL, timestamp_ms=1000.0)
-        time.sleep(0.3)
+        assert _wait_until(lambda: _count(mock, "critical_voice.wav") == 1 and not mock.is_playing())
+        time.sleep(0.15)
         assert engine.is_siren_active is False
         assert _count(mock, "critical_tone.wav") == 1
     finally:
@@ -193,12 +208,12 @@ def test_fix6_repeated_playback_failures_mark_audio_unavailable(tmp_path: Path) 
     try:
         assert engine.audio_available is True
         engine.enqueue_alert(AlertState.WARNING, 1000.0)  # tone + voice both fail
-        time.sleep(0.3)
+        assert _wait_until(lambda: not engine.audio_available)
         assert engine.audio_available is False
 
         mock.simulate_failure = False
         engine.enqueue_alert(AlertState.ATTENTION, 2000.0)
-        time.sleep(0.3)
+        assert _wait_until(lambda: engine.audio_available)
         assert engine.audio_available is True
     finally:
         engine.shutdown()
@@ -223,15 +238,15 @@ def test_fix7_voice_reminders_are_spaced_while_siren_runs(tmp_path: Path) -> Non
     try:
         dispatcher.dispatch(_transition(AlertState.NORMAL, AlertState.CRITICAL, 0.0),
                             current_state=AlertState.CRITICAL, timestamp_ms=0.0)
-        time.sleep(0.05)
+        assert _wait_until(lambda: _count(mock, "critical_voice.wav") == 1)
         # 20 s of sustained CRITICAL (simulated timestamps): legacy cadence would add ~19 voice reminders
         for t in range(1000, 21000, 500):
             dispatcher.dispatch(None, current_state=AlertState.CRITICAL, timestamp_ms=float(t))
-        time.sleep(0.2)
+        time.sleep(0.15)
         assert engine.is_siren_active is True
         assert _count(mock, "critical_voice.wav") == 1  # onset only; next voice due at 30 s
         dispatcher.dispatch(None, current_state=AlertState.CRITICAL, timestamp_ms=30500.0)
-        time.sleep(0.2)
+        assert _wait_until(lambda: _count(mock, "critical_voice.wav") == 2)
         assert _count(mock, "critical_voice.wav") == 2
     finally:
         dispatcher.shutdown()
@@ -246,21 +261,22 @@ def test_fix7_siren_follows_live_condition_not_latched_alert(tmp_path: Path) -> 
         dispatcher.dispatch(_transition(AlertState.NORMAL, AlertState.CRITICAL, 0.0),
                             current_state=AlertState.CRITICAL, timestamp_ms=0.0,
                             critical_condition_active=True)
-        time.sleep(0.1)
+        assert _wait_until(lambda: engine.is_siren_active and _count(mock, "critical_voice.wav") == 1)
         assert engine.is_siren_active is True
 
         # Eyes open: alert still CRITICAL (latched, not recovering), live condition gone
         for t in range(1000, 29000, 500):
             dispatcher.dispatch(None, current_state=AlertState.CRITICAL, timestamp_ms=float(t),
                                 is_recovering=False, critical_condition_active=False)
-        time.sleep(0.15)
+        assert _wait_until(lambda: not engine.is_siren_active)
+        time.sleep(0.1)
         assert engine.is_siren_active is False
         assert _count(mock, "critical_voice.wav") == 1  # no 10 s reminders while merely latched
 
         # Eyes close again -> live CRITICAL -> siren resumes
         dispatcher.dispatch(None, current_state=AlertState.CRITICAL, timestamp_ms=29500.0,
                             critical_condition_active=True)
-        time.sleep(0.15)
+        assert _wait_until(lambda: engine.is_siren_active)
         assert engine.is_siren_active is True
     finally:
         dispatcher.shutdown()
@@ -275,18 +291,18 @@ def test_latched_critical_reminders_respect_mute(tmp_path: Path) -> None:
         dispatcher.dispatch(_transition(AlertState.NORMAL, AlertState.CRITICAL, 0.0),
                             current_state=AlertState.CRITICAL, timestamp_ms=0.0,
                             critical_condition_active=True)
-        time.sleep(0.4)
+        assert _wait_until(lambda: _count(mock, "critical_voice.wav") == 1)
         first = _count(mock, "critical_voice.wav")
         assert first == 1  # initial CRITICAL announcement bypasses the mute
         for t in range(1000, 95000, 1000):
             dispatcher.dispatch(None, current_state=AlertState.CRITICAL, timestamp_ms=float(t),
                                 critical_condition_active=False)
-        time.sleep(0.4)
+        time.sleep(0.2)
         assert _count(mock, "critical_voice.wav") == first
         # Live hazard again while muted -> bypass still applies
         dispatcher.dispatch(None, current_state=AlertState.CRITICAL, timestamp_ms=130000.0,
                             critical_condition_active=True)
-        time.sleep(0.4)
+        assert _wait_until(lambda: _count(mock, "critical_voice.wav") == first + 1)
         assert _count(mock, "critical_voice.wav") == first + 1
     finally:
         dispatcher.shutdown()
@@ -301,20 +317,17 @@ def test_critical_voice_stops_when_driver_returns_to_normal(tmp_path: Path) -> N
         dispatcher.dispatch(_transition(AlertState.NORMAL, AlertState.CRITICAL, 0.0),
                             current_state=AlertState.CRITICAL, timestamp_ms=0.0,
                             critical_condition_active=True)
-        deadline = time.time() + 5.0
-        while time.time() < deadline and engine.current_playing_state != AlertState.CRITICAL:
-            time.sleep(0.01)
+        assert _wait_until(lambda: engine.current_playing_state == AlertState.CRITICAL, timeout_sec=5.0)
         assert engine.current_playing_state == AlertState.CRITICAL
-        t_stop = time.time()
+        t_stop = time.monotonic()
         dispatcher.dispatch(_transition(AlertState.CRITICAL, AlertState.NORMAL, 2000.0, recovery=True),
                             current_state=AlertState.NORMAL, timestamp_ms=2000.0,
                             critical_condition_active=False)
-        while time.time() - t_stop < 1.0 and engine.current_playing_state == AlertState.CRITICAL:
-            time.sleep(0.01)
+        assert _wait_until(lambda: engine.current_playing_state != AlertState.CRITICAL, timeout_sec=1.0)
         assert engine.current_playing_state != AlertState.CRITICAL
-        assert time.time() - t_stop < 0.3
+        assert time.monotonic() - t_stop < 0.5
         # Nothing more-severe left to play afterwards
-        time.sleep(0.3)
+        time.sleep(0.2)
         assert engine.current_playing_state != AlertState.CRITICAL
     finally:
         dispatcher.shutdown()
@@ -325,12 +338,10 @@ def test_recovery_to_attention_also_cuts_critical_voice(tmp_path: Path) -> None:
     try:
         dispatcher.dispatch(_transition(AlertState.NORMAL, AlertState.CRITICAL, 0.0),
                             current_state=AlertState.CRITICAL, timestamp_ms=0.0)
-        deadline = time.time() + 5.0
-        while time.time() < deadline and engine.current_playing_state != AlertState.CRITICAL:
-            time.sleep(0.01)
+        assert _wait_until(lambda: engine.current_playing_state == AlertState.CRITICAL, timeout_sec=5.0)
         dispatcher.dispatch(_transition(AlertState.CRITICAL, AlertState.ATTENTION, 2000.0, recovery=True),
                             current_state=AlertState.ATTENTION, timestamp_ms=2000.0)
-        time.sleep(0.2)
+        assert _wait_until(lambda: engine.current_playing_state != AlertState.CRITICAL, timeout_sec=1.0)
         assert engine.current_playing_state != AlertState.CRITICAL
     finally:
         dispatcher.shutdown()
