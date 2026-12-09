@@ -25,27 +25,27 @@ from backend.app.features.head_pose import PoseZone, is_valid_rotation_matrix
 from backend.app.ai.pdbp_models import (
     BlinkEventLike,
     DriverBehaviourProfile,
-    ImmutableProfileSnapshot,
-    ImmutableZoneBaseline,
+    ImmutableProfileSnapshot as ImmutableProfileSnapshot,
+    ImmutableZoneBaseline as ImmutableZoneBaseline,
     ZoneBaseline,
-    _pack_bool,
-    _pack_float,
-    _pack_int,
-    _pack_matrix,
-    _pack_str,
-    compute_canonical_profile_fingerprint,
+    _pack_bool as _pack_bool,
+    _pack_float as _pack_float,
+    _pack_int as _pack_int,
+    _pack_matrix as _pack_matrix,
+    _pack_str as _pack_str,
+    compute_canonical_profile_fingerprint as compute_canonical_profile_fingerprint,
     compute_median_and_scaled_mad,
-    compute_robust_z,
-    create_immutable_profile_snapshot,
+    compute_robust_z as compute_robust_z,
+    create_immutable_profile_snapshot as create_immutable_profile_snapshot,
 )
 from backend.app.features.profile_validation import (
     compute_perclos_p80_threshold,
     estimate_closed_fraction,
 )
 from backend.app.ai.so3_calibration import (
-    NeutralRotationResult,
+    NeutralRotationResult as NeutralRotationResult,
     aggregate_neutral_rotation_matrix,
-    project_onto_so3,
+    project_onto_so3 as project_onto_so3,
 )
 
 

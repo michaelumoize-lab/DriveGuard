@@ -20,7 +20,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import importlib.util
 import logging
-import os
 from pathlib import Path
 import queue
 import threading
@@ -561,10 +560,10 @@ class AudioWarningEngine:
                 self._current_item = item
                 self._interrupt_active_playback.clear()
 
-            def should_interrupt() -> bool:
+            def should_interrupt(priority: int = item.priority) -> bool:
                 return (
                     not self._running
-                    or not self._is_priority_audible_locked(item.priority)
+                    or not self._is_priority_audible_locked(priority)
                     or self._interrupt_active_playback.is_set()
                 )
 

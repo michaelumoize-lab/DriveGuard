@@ -26,7 +26,7 @@ from backend.app.ai.pdbp_calibration import (
     DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG,
     DEFAULT_INITIAL_CENTER_MAX_YAW_DEG,
 )
-from backend.app.camera.frame_quality import FrameQualityResult, QualityStatus
+from backend.app.camera.frame_quality import FrameQualityResult
 from backend.app.features.head_pose import HeadPoseResult
 from backend.app.vision.face_landmarker import FaceLandmarkResult
 
@@ -177,8 +177,6 @@ def evaluate_camera_position(
             else:
                 xs = landmarks[:, 0]
                 ys = landmarks[:, 1]
-            nose_x = float(landmarks[1, 0])
-            nose_y = float(landmarks[1, 1])
             chin_y = float(landmarks[152, 1])
             top_y = float(landmarks[10, 1])
         else:
@@ -189,14 +187,12 @@ def evaluate_camera_position(
             else:
                 xs = [lm.x for lm in landmarks]
                 ys = [lm.y for lm in landmarks]
-            nose_x = float(landmarks[1].x)
-            nose_y = float(landmarks[1].y)
             chin_y = float(landmarks[152].y)
             top_y = float(landmarks[10].y)
         min_x, max_x = float(np.min(xs)), float(np.max(xs))
         min_y, max_y = float(np.min(ys)), float(np.max(ys))
     except (IndexError, AttributeError):
-        nose_x, nose_y, chin_y, top_y = 0.5, 0.5, 0.7, 0.3
+        chin_y, top_y = 0.7, 0.3
         min_x, max_x, min_y, max_y = 0.35, 0.65, 0.25, 0.75
 
     face_h_ratio = abs(chin_y - top_y)

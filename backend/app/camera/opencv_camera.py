@@ -41,7 +41,6 @@ import time
 from typing import Optional, Tuple
 
 import cv2
-import numpy as np
 
 from backend.app.camera.base import BaseCamera, FramePacket
 from backend.app.camera.camera_config import CameraBackend, CameraConfig
