@@ -495,14 +495,18 @@ class DriveGuardFaceLandmarker:
             if elapsed_lost_sec < self._config.face_loss_grace_timeout_sec:
                 status = FaceLandmarkStatus.FACE_LOST_GRACE
                 reasons = (
-                    f"Face momentarily lost ({elapsed_lost_sec * 1000:.0f}ms < "
-                    f"{self._config.face_loss_grace_timeout_sec * 1000:.0f}ms grace).",
+                    (
+                        f"Face momentarily lost ({elapsed_lost_sec * 1000:.0f}ms < "
+                        f"{self._config.face_loss_grace_timeout_sec * 1000:.0f}ms grace)."
+                    ),
                 )
             else:
                 status = FaceLandmarkStatus.INSUFFICIENT_DATA
                 reasons = (
-                    f"Driver face not detected for {elapsed_lost_sec:.1f}s "
-                    f"(exceeds {self._config.face_loss_grace_timeout_sec:.1f}s threshold).",
+                    (
+                        f"Driver face not detected for {elapsed_lost_sec:.1f}s "
+                        f"(exceeds {self._config.face_loss_grace_timeout_sec:.1f}s threshold)."
+                    ),
                 )
 
             return FaceLandmarkResult(

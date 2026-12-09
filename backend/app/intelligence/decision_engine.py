@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
-from typing import Dict, List, Optional, Tuple
+from typing import ClassVar, Dict, List, Optional, Tuple
 
 from backend.app.features.blink_detector import BlinkClassification
 from backend.app.intelligence.confidence import ConfidenceAssessment
@@ -118,7 +118,7 @@ class DecisionEngine:
         ReasonCode.MILD_PERCLOS,
     })
 
-    SEVERITY_MAP = {
+    SEVERITY_MAP: ClassVar[Dict[DrowsinessState, int]] = {
         DrowsinessState.NORMAL: 0,
         DrowsinessState.ATTENTION: 1,
         DrowsinessState.DROWSINESS_WARNING: 2,

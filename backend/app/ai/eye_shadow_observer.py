@@ -36,7 +36,7 @@ from pathlib import Path
 import queue
 import threading
 import time
-from typing import Any, Deque, Dict, List, Optional, Tuple
+from typing import Any, Deque, Dict, Optional, Tuple
 
 import cv2
 import numpy as np

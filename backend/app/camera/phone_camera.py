@@ -40,7 +40,6 @@ from typing import Optional, Tuple
 from urllib.parse import urlparse
 
 import cv2
-import numpy as np
 
 from backend.app.camera.base import BaseCamera, FramePacket
 from backend.app.camera.camera_config import sanitize_source_identifier

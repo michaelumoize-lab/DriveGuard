@@ -28,7 +28,7 @@ from backend.app.alerts import AlertState, map_drowsiness_state_to_alert_state
 from backend.app.camera.frame_quality import FrameQualityResult, QualityStatus
 from backend.app.features import DriverFeatures
 from backend.app.intelligence import DrowsinessAssessment
-from backend.app.vision.face_landmarker import FaceLandmarkResult, FaceLandmarkStatus
+from backend.app.vision.face_landmarker import FaceLandmarkResult
 
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 

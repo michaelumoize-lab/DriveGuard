@@ -46,7 +46,11 @@ export const auth = betterAuth({
   secret: BETTER_AUTH_SECRET,
   baseURL: {
     allowedHosts,
-    protocol: process.env.NODE_ENV === "production" ? "https" : "auto",
+    // Force https only on the Vercel deployment (Vercel sets VERCEL=1 at build and runtime).
+    // `next start` on a laptop also runs with NODE_ENV=production but serves plain http, so keying
+    // on NODE_ENV sent OAuth providers https://localhost:3000/... callbacks (redirect_uri_mismatch).
+    // "auto" follows the actual request (including x-forwarded-proto behind a proxy).
+    protocol: process.env.VERCEL ? "https" : "auto",
     fallback: APP_URL,
   },
 

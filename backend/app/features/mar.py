@@ -409,7 +409,7 @@ class YawnDetector:
                 is_mouth_open = False
                 # Closed/stable mouth: update resting baseline
                 # Exclude active head turns if is_looking_away is provided
-                if mar <= self.closed_baseline_threshold and not (is_looking_away is True):
+                if mar <= self.closed_baseline_threshold and is_looking_away is not True:
                     self._baseline_mar = (
                         (1.0 - self.baseline_alpha) * self._baseline_mar
                         + self.baseline_alpha * mar

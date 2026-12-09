@@ -26,11 +26,9 @@ DriveGuard — Unified Driver Feature Extractor with PDBP Personalization (Phase
 from __future__ import annotations
 
 import dataclasses
-from enum import Enum
 import logging
-import math
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, Mapping, Optional, Tuple, Union, TYPE_CHECKING
+from typing import Any, Callable, Dict, Optional, Tuple, Union, TYPE_CHECKING
 
 import numpy as np
 
@@ -38,8 +36,6 @@ if TYPE_CHECKING:
     from backend.app.ai.pdbp_calibration import (
         DriverBehaviourProfile,
         ImmutableProfileSnapshot,
-        ImmutableZoneBaseline,
-        ZoneBaseline,
     )
 
 from backend.app.features.blink_detector import (
@@ -71,7 +67,7 @@ from backend.app.features.profile_validation import (
     ActivationStatus,
     RuntimeSnapshot,
     compute_perclos_p80_threshold,
-    compute_zone_thresholds,
+    compute_zone_thresholds as compute_zone_thresholds,
     estimate_closed_fraction,
     evaluate_profile_feasibility,
     validate_profile_structure,
@@ -788,7 +784,6 @@ class DriverFeatureExtractor:
         Returns True if a valid and feasible profile was activated or queued, False otherwise.
         """
         from backend.app.ai.pdbp_calibration import (
-            DriverBehaviourProfile,
             ImmutableProfileSnapshot,
             create_immutable_profile_snapshot,
         )

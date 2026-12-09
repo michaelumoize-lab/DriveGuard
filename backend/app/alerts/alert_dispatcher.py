@@ -18,7 +18,7 @@ Enforces:
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 from backend.app.alerts.alert_state import AlertState, AlertTransition
 from backend.app.alerts.audio_settings import AudioSettingsStore, audio_settings_store
