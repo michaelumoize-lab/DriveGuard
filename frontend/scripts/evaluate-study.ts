@@ -11,6 +11,7 @@
  *   <study>/P01/session_A/labels.csv
  *   <study>/P02/session_A/browser_export.jsonl   (Browser AI "Export .jsonl")
  *   <study>/P02/session_A/labels.csv
+ *   <study>/<participant>/<clip>/{telemetry.jsonl,labels.csv,run_manifest.json}   (scripts/run_video_eval.py)
  *
  * The first folder level below the study root is the participant id.
  *
@@ -27,10 +28,22 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { ManagedAlertState } from "../lib/ai/alert-state-manager";
+import { DrowsinessState } from "../lib/ai/types";
 import { loadTelemetryFile } from "./analyze-browser-recording";
-import { computeSync, LabelSegment, loadLabels, POSITIVE_LABELS, shiftLabels, SyncResult } from "./evaluation/labels";
-import { aggregate, AggregateScore, RateSummary, scoreSession, SessionScore } from "./evaluation/metrics";
-import { replaySession, ReplayConfig, ReplayInputRow } from "./evaluation/replay";
+import { computeSync, isState, LabelSegment, loadLabels, POSITIVE_LABELS, shiftLabels, SyncResult } from "./evaluation/labels";
+import {
+  aggregate,
+  AggregateScore,
+  aggregateStates,
+  RateSummary,
+  scoreSession,
+  scoreStateSegments,
+  SessionScore,
+  StateAggregate,
+  StateSegmentScore,
+} from "./evaluation/metrics";
+import { replaySession, ReplayConfig, ReplayFrame, ReplayInputRow } from "./evaluation/replay";
 import {
   generateSyntheticSession,
   labelsToCsv,
@@ -47,6 +60,74 @@ export interface NamedConfig {
   group: "main" | "sweep";
   description: string;
   config: ReplayConfig;
+  /**
+   * "replay" (default): re-run the recorded features through the Browser AI decision pipeline.
+   * "recorded": score the alert states the recording engine itself produced (no replay). For
+   * Python launcher / scripts/run_video_eval.py recordings this is the Python engine's own output.
+   */
+  source?: "replay" | "recorded";
+}
+
+export const RECORDED_CONFIG_ID = "recorded_engine";
+export const DEFAULT_CONFIG_ID = "calibrated_STANDARD";
+
+/** Scores what the recording engine decided live; included when every session recorded alert states. */
+export function recordedConfig(): NamedConfig {
+  return {
+    id: RECORDED_CONFIG_ID,
+    group: "main",
+    description: "Engine output as recorded, no replay (Python engine for launcher / video runs)",
+    config: { sensitivity: "STANDARD", thresholdMode: "calibrated" },
+    source: "recorded",
+  };
+}
+
+const ALERT_STATES = new Set<string>(Object.values(ManagedAlertState));
+const DECISION_STATES = new Set<string>(Object.values(DrowsinessState));
+
+export function hasRecordedAlerts(rows: ReplayInputRow[]): boolean {
+  return rows.length > 0 && rows.every((r) => ALERT_STATES.has(String((r as RecordedRow).alert_state ?? "")));
+}
+
+interface RecordedRow extends ReplayInputRow {
+  alert_state?: string | null;
+  drowsiness_state?: string | null;
+  primary_reason?: string | null;
+  is_eye_closed?: boolean | null;
+  perclos_pct?: number | null;
+  perclos_is_reliable?: boolean | null;
+}
+
+function reasonCodeOf(reason?: string | null): string | null {
+  if (!reason || reason === "Normal") return null;
+  const match = reason.match(/^\[([A-Z0-9_]+)\]/);
+  return match ? match[1] : reason.trim();
+}
+
+/** Recorded engine output as ReplayFrames, so it is scored by exactly the same metrics. */
+export function recordedFrames(rows: ReplayInputRow[]): { frames: ReplayFrame[]; uncalibratedFrames: number } {
+  let uncalibratedFrames = 0;
+  const frames = (rows as RecordedRow[]).map((r) => {
+    const thr = Number(r.ear_closure_threshold ?? 0);
+    const calibrated = Number.isFinite(thr) && thr > 0;
+    if (r.face_detected && !calibrated) uncalibratedFrames++;
+    const decision = String(r.drowsiness_state ?? "");
+    return {
+      timestampMs: r.timestamp_ms,
+      hasFace: Boolean(r.face_detected),
+      isCalibratedFrame: calibrated,
+      closureThreshold: calibrated ? thr : 0,
+      isClosed: Boolean(r.is_eye_closed),
+      activeClosureMs: 0,
+      perclosPct: Number(r.perclos_pct ?? 0),
+      perclosReliable: Boolean(r.perclos_is_reliable),
+      poseZone: String(r.pose_zone ?? "UNKNOWN"),
+      decisionState: (DECISION_STATES.has(decision) ? decision : DrowsinessState.INSUFFICIENT_DATA) as DrowsinessState,
+      alertState: String(r.alert_state) as ManagedAlertState,
+      reasonCode: reasonCodeOf(r.primary_reason),
+    } satisfies ReplayFrame;
+  });
+  return { frames, uncalibratedFrames };
 }
 
 export function mainConfigs(): NamedConfig[] {
@@ -102,6 +183,16 @@ export function sweepConfigs(): NamedConfig[] {
 // Session discovery & loading
 // ---------------------------------------------------------------------------
 
+/** Subset of scripts/run_video_eval.py's run_manifest.json used by the report. */
+export interface VideoRunManifest {
+  engine?: string;
+  completed?: boolean;
+  dataset?: { name?: string; subset?: string; class?: number; clip_type?: string };
+  calibration?: { mode?: string; completed?: boolean; center_only?: boolean; failure_reason?: string | null };
+  config?: { sample_fps?: number | null; sensitivity?: string };
+  source?: { name?: string };
+}
+
 export interface StudySession {
   participant: string;
   session: string;
@@ -110,6 +201,18 @@ export interface StudySession {
   rows: ReplayInputRow[];
   labels: LabelSegment[];
   sync: SyncResult;
+  /** Present for offline video runs (scripts/run_video_eval.py). */
+  manifest?: VideoRunManifest | null;
+}
+
+function loadManifest(dir: string): VideoRunManifest | null {
+  const p = path.join(dir, "run_manifest.json");
+  if (!fs.existsSync(p)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(p, "utf-8")) as VideoRunManifest;
+  } catch {
+    throw new Error(`${p}: not valid JSON`);
+  }
 }
 
 function findTelemetry(dir: string): string | null {
@@ -144,6 +247,7 @@ export function discoverSessions(studyRoot: string): StudySession[] {
         rows: rows as unknown as ReplayInputRow[],
         labels: shiftLabels(labels, sync.offsetS),
         sync,
+        manifest: loadManifest(dir),
       });
       return;
     }
@@ -158,24 +262,77 @@ export function discoverSessions(studyRoot: string): StudySession[] {
 // Evaluation
 // ---------------------------------------------------------------------------
 
+export interface SessionResult {
+  session: StudySession;
+  score: SessionScore;
+  states: StateSegmentScore[];
+  uncalibratedFrames: number;
+  perclosLineSource: string;
+  /** Managed alert severity per frame; kept only for the recorded and default configs (agreement check). */
+  alertSeverity?: Uint8Array;
+}
+
 export interface ConfigResult {
   named: NamedConfig;
-  perSession: { session: StudySession; score: SessionScore; uncalibratedFrames: number; perclosLineSource: string }[];
+  perSession: SessionResult[];
   aggregate: AggregateScore;
+  states: StateAggregate;
 }
+
+const SEVERITY_OF: Record<string, number> = { NORMAL: 0, ATTENTION: 1, WARNING: 2, CRITICAL: 3 };
 
 export function evaluateStudy(sessions: StudySession[], configs: NamedConfig[]): ConfigResult[] {
   return configs.map((named) => {
-    const perSession = sessions.map((session) => {
-      const replay = replaySession(session.rows, named.config);
+    const keepSeverity = named.id === RECORDED_CONFIG_ID || named.id === DEFAULT_CONFIG_ID;
+    const perSession = sessions.map((session): SessionResult => {
+      let frames: ReplayFrame[];
+      let uncalibratedFrames: number;
+      let perclosLineSource: string;
+      if (named.source === "recorded") {
+        const rec = recordedFrames(session.rows);
+        frames = rec.frames;
+        uncalibratedFrames = rec.uncalibratedFrames;
+        perclosLineSource = "recorded (engine)";
+      } else {
+        const replay = replaySession(session.rows, named.config);
+        frames = replay.frames;
+        uncalibratedFrames = replay.uncalibratedFrames;
+        perclosLineSource = replay.perclosLineSource;
+      }
       return {
         session,
-        score: scoreSession(replay.frames, session.labels),
-        uncalibratedFrames: replay.uncalibratedFrames,
-        perclosLineSource: replay.perclosLineSource,
+        score: scoreSession(frames, session.labels),
+        states: scoreStateSegments(frames, session.labels),
+        uncalibratedFrames,
+        perclosLineSource,
+        alertSeverity: keepSeverity ? Uint8Array.from(frames, (f) => SEVERITY_OF[f.alertState] ?? 0) : undefined,
       };
     });
-    return { named, perSession, aggregate: aggregate(perSession.map((p) => p.score)) };
+    return {
+      named,
+      perSession,
+      aggregate: aggregate(perSession.map((p) => p.score)),
+      states: aggregateStates(perSession.map((p) => ({ participant: p.session.participant, states: p.states }))),
+    };
+  });
+}
+
+/**
+ * Per-session agreement between the recorded engine output and the Browser AI replay of the same
+ * features (default configuration): % of frames with the same managed alert level. For Python
+ * recordings this is a cross-engine parity check on real data.
+ */
+export function recordedReplayAgreement(results: ConfigResult[]): { session: StudySession; agreePct: number; frames: number }[] {
+  const rec = results.find((r) => r.named.id === RECORDED_CONFIG_ID);
+  const rep = results.find((r) => r.named.id === DEFAULT_CONFIG_ID);
+  if (!rec || !rep) return [];
+  return rec.perSession.map((p, i) => {
+    const a = p.alertSeverity ?? new Uint8Array();
+    const b = rep.perSession[i].alertSeverity ?? new Uint8Array();
+    const n = Math.min(a.length, b.length);
+    let same = 0;
+    for (let k = 0; k < n; k++) if (a[k] === b[k]) same++;
+    return { session: p.session, agreePct: n > 0 ? (100 * same) / n : 0, frames: n };
   });
 }
 
@@ -273,8 +430,23 @@ export function buildReport(results: ConfigResult[], sessions: StudySession[], o
   const totalH = sessions.reduce((a, s) => a + (s.rows[s.rows.length - 1].timestamp_ms - s.rows[0].timestamp_ms) / 3.6e6, 0);
   L.push(`**Data:** ${sessions.length} session(s), ${participants.size} participant(s), ${totalH.toFixed(2)} h recorded.`);
   L.push("");
+  const datasetNames = [...new Set(sessions.map((s) => s.manifest?.dataset?.name).filter((x): x is string => !!x))];
+  const ownSessions = sessions.filter((s) => !s.manifest).length;
+  const videoRuns = sessions.filter((s) => s.manifest).length;
+  if (videoRuns > 0) {
+    const calibrated = sessions.filter((s) => s.manifest?.calibration?.completed).length;
+    L.push(
+      `**Sources:** ${datasetNames.length > 0 ? datasetNames.join(", ") : "video files"} — ${videoRuns} offline video run(s) of the ` +
+        `Python engine (\`scripts/run_video_eval.py\`; real MediaPipe landmarks, center-only calibration, ${calibrated}/${videoRuns} calibrated)` +
+        `${ownSessions > 0 ? `, plus ${ownSessions} own recording(s)` : ""}.`
+    );
+    L.push("");
+  }
+  const hasEventLabels = sessions.some((s) => s.labels.some((l) => !isState(l.label) && l.label !== "EXCLUDE" && l.label !== "SYNC_RIGHT_MIRROR"));
+  const hasStateLabels = sessions.some((s) => s.labels.some((l) => isState(l.label)));
   L.push("**Method:** each recording is replayed frame by frame through the Browser AI decision pipeline");
-  L.push("(feature-level replay; see `frontend/scripts/evaluation/replay.ts`). Detection: the managed alert");
+  L.push("(feature-level replay; see `frontend/scripts/evaluation/replay.ts`). When every recording carries the");
+  L.push("engine's own alert states, \"Engine output as recorded\" scores those directly instead. Detection: the managed alert");
   L.push("reaches the level within [start − 0.5 s, end + 2 s] of a labelled event. Events that start while the");
   L.push("alert is already at that level are *pre-alerted* and excluded from the rate. False alarms: alert");
   L.push("onsets inside normal-driving, mirror, dashboard or talking segments (5 s after an event excluded).");
@@ -283,15 +455,34 @@ export function buildReport(results: ConfigResult[], sessions: StudySession[], o
 
   L.push("## Sessions");
   L.push("");
-  L.push("| Participant | Session | Duration | Label sync | Frames without calibration | P80 line |");
-  L.push("|---|---|---|---|---|---|");
-  const main = results.find((r) => r.named.id === "calibrated_STANDARD") ?? results[0];
+  L.push("| Participant | Session | Source | Duration | Label sync | Frames without calibration | P80 line |");
+  L.push("|---|---|---|---|---|---|---|");
+  const main = results.find((r) => r.named.id === DEFAULT_CONFIG_ID) ?? results[0];
   for (const s of sessions) {
     const p = main.perSession.find((x) => x.session === s);
     const dur = (s.rows[s.rows.length - 1].timestamp_ms - s.rows[0].timestamp_ms) / 60000;
-    L.push(`| ${s.participant} | ${s.session} | ${dur.toFixed(1)} min | ${s.sync.method === "none" ? "none" : `${s.sync.offsetS >= 0 ? "+" : ""}${s.sync.offsetS.toFixed(2)} s`} | ${p?.uncalibratedFrames ?? 0} | ${p?.perclosLineSource ?? "—"} |`);
+    const m = s.manifest;
+    const source = m
+      ? `${m.dataset?.name ?? "video"}${m.dataset?.clip_type ? ` ${m.dataset.clip_type}` : ""}${m.calibration?.completed ? "" : " (uncalibrated)"}`
+      : "own recording";
+    L.push(`| ${s.participant} | ${s.session} | ${source} | ${dur.toFixed(1)} min | ${s.sync.method === "none" ? "none" : `${s.sync.offsetS >= 0 ? "+" : ""}${s.sync.offsetS.toFixed(2)} s`} | ${p?.uncalibratedFrames ?? 0} | ${p?.perclosLineSource ?? "—"} |`);
   }
   L.push("");
+
+  const agreement = recordedReplayAgreement(results);
+  if (agreement.length > 0) {
+    L.push("### Recorded engine vs. Browser AI replay");
+    L.push("");
+    L.push("Share of frames where the alert level the recording engine produced live equals the level the Browser AI");
+    L.push("decision pipeline produces when replaying the same recorded features (default configuration). For Python");
+    L.push("recordings this is a cross-engine parity check on real data; differences come from engine state the");
+    L.push("telemetry does not carry (e.g. blink-latching timing) as well as genuine divergence.");
+    L.push("");
+    L.push("| Participant | Session | Frames | Same alert level |");
+    L.push("|---|---|---|---|");
+    for (const a of agreement) L.push(`| ${a.session.participant} | ${a.session.session} | ${a.frames} | ${a.agreePct.toFixed(1)} % |`);
+    L.push("");
+  }
 
   const table = (rs: ConfigResult[]) => {
     L.push("| Configuration | False alarms / h (≥ ATTENTION) | False alarms / h (≥ WARNING) | Eye closure ≥ ATTENTION | Eye closure ≥ WARNING | Head nod ≥ WARNING | Look-away ≥ WARNING | Yawn ≥ ATTENTION |");
@@ -303,52 +494,92 @@ export function buildReport(results: ConfigResult[], sessions: StudySession[], o
     L.push("");
   };
 
-  L.push("## Main results (G2)");
-  L.push("");
-  table(results.filter((r) => r.named.group === "main"));
-  L.push(`Negative (normal-driving) time scored: ${(main.aggregate.negativeHours * 60).toFixed(1)} min.`);
-  L.push("");
-
-  L.push("### Eye closure by duration — default configuration");
-  L.push("");
-  L.push("| Nominal duration | ≥ ATTENTION | median delay | ≥ WARNING | median delay |");
-  L.push("|---|---|---|---|---|");
-  for (const b of main.aggregate.closureByDuration) {
-    L.push(`| ${b.binS} s | ${rateCell(b.summary.ATTENTION)} | ${sec(b.summary.ATTENTION.medianLatencyS)} | ${rateCell(b.summary.WARNING)} | ${sec(b.summary.WARNING.medianLatencyS)} |`);
-  }
-  L.push("");
-
-  L.push("### Alert delay — default configuration");
-  L.push("");
-  L.push("| Event | Median delay to ≥ ATTENTION | 90th pct | Median delay to ≥ WARNING | 90th pct |");
-  L.push("|---|---|---|---|---|");
-  for (const t of POSITIVE_LABELS) {
-    const s = main.aggregate.byType[t];
-    L.push(`| ${t} | ${sec(s.ATTENTION.medianLatencyS)} | ${sec(s.ATTENTION.p90LatencyS)} | ${sec(s.WARNING.medianLatencyS)} | ${sec(s.WARNING.p90LatencyS)} |`);
-  }
-  L.push("");
-
-  L.push("### False-alarm causes — default configuration");
-  L.push("");
-  const reasons = Object.entries(main.aggregate.falseAlarmReasons).sort((a, b) => b[1] - a[1]);
-  if (reasons.length === 0) L.push("No false alarms.");
-  else {
-    L.push("| Rule | Count |");
-    L.push("|---|---|");
-    for (const [k, v] of reasons) L.push(`| ${k} | ${v} |`);
-  }
-  L.push("");
-
-  if (participants.size > 1) {
-    L.push("### Per participant — default configuration");
+  if (hasEventLabels) {
+    L.push("## Main results (G2)");
     L.push("");
-    L.push("| Participant | False alarms (≥ WARNING) | Eye closures ≥ ATTENTION | Eye closures ≥ WARNING |");
-    L.push("|---|---|---|---|");
-    for (const pid of [...participants].sort()) {
-      const agg = aggregate(main.perSession.filter((p) => p.session.participant === pid).map((p) => p.score));
-      L.push(`| ${pid} | ${agg.falseAlarmCounts.WARNING} | ${rateCell(agg.byType.EYE_CLOSURE.ATTENTION)} | ${rateCell(agg.byType.EYE_CLOSURE.WARNING)} |`);
+    table(results.filter((r) => r.named.group === "main"));
+    L.push(`Negative (normal-driving) time scored: ${(main.aggregate.negativeHours * 60).toFixed(1)} min.`);
+    L.push("");
+
+    L.push("### Eye closure by duration — default configuration");
+    L.push("");
+    L.push("| Nominal duration | ≥ ATTENTION | median delay | ≥ WARNING | median delay |");
+    L.push("|---|---|---|---|---|");
+    for (const b of main.aggregate.closureByDuration) {
+      L.push(`| ${b.binS} s | ${rateCell(b.summary.ATTENTION)} | ${sec(b.summary.ATTENTION.medianLatencyS)} | ${rateCell(b.summary.WARNING)} | ${sec(b.summary.WARNING.medianLatencyS)} |`);
     }
     L.push("");
+
+    L.push("### Alert delay — default configuration");
+    L.push("");
+    L.push("| Event | Median delay to ≥ ATTENTION | 90th pct | Median delay to ≥ WARNING | 90th pct |");
+    L.push("|---|---|---|---|---|");
+    for (const t of POSITIVE_LABELS) {
+      const s = main.aggregate.byType[t];
+      L.push(`| ${t} | ${sec(s.ATTENTION.medianLatencyS)} | ${sec(s.ATTENTION.p90LatencyS)} | ${sec(s.WARNING.medianLatencyS)} | ${sec(s.WARNING.p90LatencyS)} |`);
+    }
+    L.push("");
+
+    L.push("### False-alarm causes — default configuration");
+    L.push("");
+    const reasons = Object.entries(main.aggregate.falseAlarmReasons).sort((a, b) => b[1] - a[1]);
+    if (reasons.length === 0) L.push("No false alarms.");
+    else {
+      L.push("| Rule | Count |");
+      L.push("|---|---|");
+      for (const [k, v] of reasons) L.push(`| ${k} | ${v} |`);
+    }
+    L.push("");
+
+    if (participants.size > 1) {
+      L.push("### Per participant — default configuration");
+      L.push("");
+      L.push("| Participant | False alarms (≥ WARNING) | Eye closures ≥ ATTENTION | Eye closures ≥ WARNING |");
+      L.push("|---|---|---|---|");
+      for (const pid of [...participants].sort()) {
+        const agg = aggregate(main.perSession.filter((p) => p.session.participant === pid).map((p) => p.score));
+        L.push(`| ${pid} | ${agg.falseAlarmCounts.WARNING} | ${rateCell(agg.byType.EYE_CLOSURE.ATTENTION)} | ${rateCell(agg.byType.EYE_CLOSURE.WARNING)} |`);
+      }
+      L.push("");
+    }
+  }
+
+  const stateTable = (rs: ConfigResult[]) => {
+    L.push("| Configuration | State | Hours | Alerts / h (≥ ATTENTION) | Alerts / h (≥ WARNING) | Time ≥ ATTENTION | Time ≥ WARNING | Segments with a WARNING | Median time to first WARNING |");
+    L.push("|---|---|---|---|---|---|---|---|---|");
+    for (const r of rs) {
+      for (const s of r.states.byState) {
+        L.push(
+          `| ${r.named.description} | ${s.label} | ${s.hours.toFixed(2)} | ${f1(s.alertsPerHour.ATTENTION)} | ${f1(s.alertsPerHour.WARNING)} | ` +
+            `${s.timeAtPct.ATTENTION === null ? "—" : `${s.timeAtPct.ATTENTION.toFixed(1)} %`} | ${s.timeAtPct.WARNING === null ? "—" : `${s.timeAtPct.WARNING.toFixed(1)} %`} | ` +
+            `${s.segmentsAlerted.WARNING}/${s.segments} | ${sec(s.medianFirstAlertS.WARNING)} |`
+        );
+      }
+    }
+    L.push("");
+  };
+
+  if (hasStateLabels) {
+    L.push("## Real drowsiness — state level");
+    L.push("");
+    L.push("Whole recordings labelled by the participant's condition (e.g. UTA-RLDD: alert / low vigilance / drowsy, self-reported).");
+    L.push("There are no event times, so this measures how often and how long the system alerts in each state, not");
+    L.push("event detection. A useful system alerts more in the drowsy state than in the alert state of the same person.");
+    L.push("");
+    stateTable(results.filter((r) => r.named.group === "main"));
+    const pw = main.states.pairwise;
+    if (pw.length > 0) {
+      L.push("### Within-participant comparison — default configuration");
+      L.push("");
+      L.push("| Comparison | Level | Participants | More alerts / h in the first state | Ties |");
+      L.push("|---|---|---|---|---|");
+      for (const p of pw) {
+        const ci = wilson95(p.higherWins, p.participants);
+        const ciTxt = ci ? ` [${(100 * ci[0]).toFixed(0)}–${(100 * ci[1]).toFixed(0)}]` : "";
+        L.push(`| ${p.higher} vs ${p.lower} | ≥ ${p.level} | ${p.participants} | ${p.higherWins}/${p.participants} = ${pct(p.higherWins / p.participants)}${ciTxt} | ${p.ties} |`);
+      }
+      L.push("");
+    }
   }
 
   const sweep = results.filter((r) => r.named.group === "sweep");
@@ -357,17 +588,36 @@ export function buildReport(results: ConfigResult[], sessions: StudySession[], o
     L.push("");
     L.push("One parameter changed at a time around the default (personalised thresholds, STANDARD).");
     L.push("");
-    table([main, ...sweep]);
+    if (hasEventLabels) table([main, ...sweep]);
+    if (hasStateLabels) stateTable([main, ...sweep]);
   }
 
   L.push("## Limitations of this analysis");
   L.push("");
-  L.push("- Scripted, acted events (deliberate closures, forced yawns) are not real drowsiness. The results show how the");
-  L.push("  system responds to the *signs* it is designed to detect, not its accuracy on genuinely drowsy drivers.");
+  if (ownSessions > 0) {
+    L.push("- Scripted, acted events (deliberate closures, forced yawns) are not real drowsiness. The results show how the");
+    L.push("  system responds to the *signs* it is designed to detect, not its accuracy on genuinely drowsy drivers.");
+  }
   L.push("- Feature-level replay: EAR, head pose and MAR are taken from the recording, so landmark-detection errors are");
   L.push("  included as recorded, but configurations cannot change the landmark stage.");
-  L.push("- Label times come from the session script (aligned with the right-mirror cue) and may be off by a fraction");
-  L.push("  of a second; the 0.5 s tolerance absorbs most of this.");
+  if (ownSessions > 0) {
+    L.push("- Label times come from the session script (aligned with the right-mirror cue) and may be off by a fraction");
+    L.push("  of a second; the 0.5 s tolerance absorbs most of this.");
+  }
+  if (videoRuns > 0) {
+    L.push("- Offline video runs calibrate on the CENTER zone only (the opening of the participant's alert / normal clip);");
+    L.push("  mirror and dashboard baselines are derived from it, not measured. That window is excluded from scoring.");
+    L.push("- Landmarks come from the Python MediaPipe Face Landmarker, not the browser WASM build. Camera position,");
+    L.push("  resolution and frame rate are the dataset's, not DriveGuard's recommended mount.");
+  }
+  if (datasetNames.includes("YawDD")) {
+    L.push("- YawDD yawns are performed on request, and yawn start/end times come from a human annotation file, not the");
+    L.push("  dataset. Talking clips measure false alarms from speech; their mouth movement is natural but scripted.");
+  }
+  if (datasetNames.includes("UTA-RLDD")) {
+    L.push("- UTA-RLDD states are self-reported per video (one label for ~10 minutes), so a drowsy video contains alert");
+    L.push("  moments and vice versa. The state-level figures are association measures, not detection accuracy.");
+  }
   L.push("");
   return L.join("\n");
 }
@@ -378,6 +628,29 @@ export function writeOutputs(outDir: string, results: ConfigResult[], sessions: 
   fs.writeFileSync(path.join(outDir, "summary.csv"), summaryCsv(results), "utf-8");
   fs.writeFileSync(path.join(outDir, "events.csv"), eventsCsv(results), "utf-8");
   fs.writeFileSync(path.join(outDir, "false_alarms.csv"), falseAlarmsCsv(results), "utf-8");
+  if (results.some((r) => r.perSession.some((p) => p.states.length > 0))) {
+    fs.writeFileSync(path.join(outDir, "state_segments.csv"), stateSegmentsCsv(results), "utf-8");
+  }
+}
+
+export function stateSegmentsCsv(results: ConfigResult[]): string {
+  const lines = ["config,participant,session,label,start_s,seconds,attention_onsets,warning_onsets,time_attention_pct,time_warning_pct,first_attention_s,first_warning_s"];
+  for (const r of results) {
+    for (const p of r.perSession) {
+      for (const s of p.states) {
+        lines.push(
+          [
+            r.named.id, p.session.participant, p.session.session, s.label, s.startS.toFixed(2), s.seconds.toFixed(2),
+            s.onsets.ATTENTION, s.onsets.WARNING, s.timeAtPct.ATTENTION?.toFixed(3) ?? "", s.timeAtPct.WARNING?.toFixed(3) ?? "",
+            s.firstAlertS.ATTENTION?.toFixed(2) ?? "", s.firstAlertS.WARNING?.toFixed(2) ?? "",
+          ]
+            .map(csvEscape)
+            .join(",")
+        );
+      }
+    }
+  }
+  return lines.join("\n") + "\n";
 }
 
 /** Printable operator script (mm:ss cues) generated from the same timeline as the label template. */
@@ -464,7 +737,8 @@ function main(): void {
   if (sessions.length === 0) {
     throw new Error(`No labelled sessions under ${studyRoot} (each session folder needs labels.csv + a recording)`);
   }
-  const configs = [...mainConfigs(), ...(args.includes("--sweep") ? sweepConfigs() : [])];
+  const recorded = sessions.every((s) => hasRecordedAlerts(s.rows)) ? [recordedConfig()] : [];
+  const configs = [...recorded, ...mainConfigs(), ...(args.includes("--sweep") ? sweepConfigs() : [])];
   console.log(`[*] ${sessions.length} session(s), ${configs.length} configuration(s)`);
   for (const s of sessions) console.log(`    ${s.participant}/${s.session}: ${s.rows.length} frames, sync ${s.sync.detail}`);
 

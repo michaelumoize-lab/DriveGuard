@@ -188,10 +188,78 @@ only change what happens after it.
 
 ## 10. Optional: public datasets
 
-YawDD (yawning vs. talking) and UTA-RLDD (real drowsiness, self-reported) would add outside
-evidence. Both are video datasets with their own licences and request forms. Using them needs a
-run of the Python engine on video files to produce telemetry; that path is not part of this
-tooling yet and should be verified before relying on it.
+YawDD (yawning vs. talking) and UTA-RLDD (real drowsiness, self-reported) add outside evidence.
+Both are video datasets with their own licences and request forms: request them yourself, keep
+them under `data/external/` (git-ignored) and never commit videos or derived telemetry.
+
+`scripts/run_video_eval.py` runs the real Python engine (`LocalMonitoringService`: frame quality,
+MediaPipe Face Landmarker, feature extraction, decision engine, alert manager) on video files and
+writes a study folder that `evaluate-study.ts` scores unchanged:
+
+```
+<out>/<participant>/<clip>/telemetry.jsonl     same rows as the desktop launcher's recorder
+<out>/<participant>/<clip>/labels.csv          from the dataset's own labels or your annotations
+<out>/<participant>/<clip>/run_manifest.json   source hash, settings, calibration, git commit
+<out>/<participant>/_profiles/<participant>.json
+```
+
+```powershell
+.\.venv311\Scripts\python.exe scripts/run_video_eval.py --dataset uta-rldd --root data/external/UTA-RLDD --out data/evaluation/datasets/uta_rldd --workers 4
+.\.venv311\Scripts\python.exe scripts/run_video_eval.py --dataset yawdd --root data/external/YawDD --out data/evaluation/datasets/yawdd --annotations data/external/yawdd_annotations.csv
+cd frontend; npx tsx scripts/evaluate-study.ts --study ../data/evaluation/datasets/uta_rldd --out ../data/evaluation/results_uta_rldd
+```
+
+Score each dataset separately (one `--study` folder each) so the reports don't mix.
+
+**How it works**
+
+- **Time** comes from the video (decoder position, else frame index / fps), starting at 0 and kept
+  strictly increasing. The wall clock is never used, so a run gives the same telemetry with or
+  without the preview. Frames are processed at `--sample-fps` (default 15, close to live rates)
+  and downscaled to `--max-width` (default 960).
+- **Calibration.** Public videos have no guided four-zone calibration. Each participant is
+  calibrated with the existing CENTER-only plan (20 s of steady straight-ahead collection) at the
+  start of their alert / normal clip. That span is labelled `EXCLUDE`, and the participant's
+  other clips reuse the saved profile. If calibration doesn't finish within
+  `--calibration-window` (60 s) the clip runs uncalibrated; the manifest records why, and only the
+  fixed-threshold rows in the report are meaningful for it.
+- **Isolation.** No audio, no alert-event log, no CNN shadow worker. Your real profile store is
+  never touched. Only processed telemetry is written: no frames, no landmarks.
+- **Labels.**
+  - *UTA-RLDD:* the `0`, `5` and `10` videos become `ALERT_STATE`, `LOW_VIGILANCE` and
+    `DROWSY_STATE` for the whole video. These are *state* labels, scored in the report's
+    "Real drowsiness — state level" section: alerts per hour, time at alert, time to first
+    alert, and a within-participant check of whether the drowsy video alerts more than the alert one.
+  - *YawDD mirror:* `*-Normal` becomes `NORMAL_DRIVING` and `*-Talking` becomes `TALKING` (the
+    false alarms from speech). YawDD has no yawn times, so `*-Yawning` and the dash clips are only
+    scored from a human annotation file (`video,start_s,end_s,label[,note]`, seconds from the first
+    frame); time you don't annotate is `EXCLUDE`. Without annotations those clips get
+    `labels.todo.csv`, which the analysis ignores. Never generate yawn labels from the system's
+    own MAR output.
+  - Short YawDD Normal clips can be used up entirely by the 20 s calibration window, leaving no
+    `NORMAL_DRIVING` time. The Talking clips still provide the false-alarm measurement.
+- **Engine output vs. replay.** Because these recordings carry the Python engine's own alert
+  states, the report adds an "Engine output as recorded" row (the Python engine's actual
+  decisions) and a table of how often it agrees, frame by frame, with the Browser AI replay of the
+  same features.
+- **Assumptions to check per dataset:** `--mirrored` if the videos are selfie-mirrored (this swaps
+  left and right yaw); YawDD mirror clips use the `angled` mount, dash clips and UTA-RLDD use
+  `webcam`. YawDD participant ids come from file names; check that they match the dataset's
+  subject list before reporting per-participant figures.
+
+**Watching a run.** `--preview` shows the same HUD as the webcam launcher (landmarks, EAR,
+thresholds, head pose, MAR, PERCLOS, alert state, calibration progress), plus a strip with the
+video position. `--realtime` plays at the video's own speed. Keys: space pauses, q / Esc stops
+(the run is marked incomplete), and d / w / e / p toggle the HUD view, mesh, eye contours and
+positioning guide. Preview runs one video at a time.
+
+```powershell
+.\.venv311\Scripts\python.exe scripts/run_video_eval.py --video clip.mp4 --out data/evaluation/video/clip --calibrate --label NORMAL_DRIVING --preview --realtime
+```
+
+Status: the runner, labels and report path are covered by tests, using generated videos and a
+scripted face (`backend/tests/test_video_eval_runner.py`, `frontend/__tests__/evaluation-study.test.ts`).
+Run one real clip from each dataset with `--preview` before relying on the numbers.
 
 ## 11. What to put in the report
 
