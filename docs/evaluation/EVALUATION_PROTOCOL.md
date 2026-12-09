@@ -35,7 +35,14 @@ State these limits in the report next to the results.
 - The laptop and camera you will use in the demo. Camera at eye height, centred (webcam) or on the
   A-pillar (phone, angled mount), about 50–80 cm from the face.
 - Even lighting on the face; avoid a bright window behind the participant.
-- A stopwatch (phone) for the operator, and a printout of [`SESSION_SCRIPT.md`](SESSION_SCRIPT.md).
+- The **spoken cue track** (recommended), or a stopwatch (phone) for the operator and a printout of
+  [`SESSION_SCRIPT.md`](SESSION_SCRIPT.md). Generate the track once with
+  `.\.venv311\Scripts\python.exe scripts/make_cue_track.py` (offline Windows speech, built from
+  `labels_template.csv`; writes `data/evaluation/cue_track.wav`, about 14.6 min, plus
+  `cue_track_timeline.csv`). Each action is announced, a **high tone** marks its exact start and a
+  **low tone** its exact end, so nobody has to count seconds and every session has identical timing.
+  Normal-driving stretches are silent. Play it from a phone or speaker, not from the recording
+  laptop, so no audio player competes with the camera.
 - Mark four look targets: the road (straight ahead), left mirror, right mirror, speedometer.
 
 Recording route — choose one per participant and note it:
@@ -55,9 +62,11 @@ replay matches the live engine exactly. Older recordings still work with an esti
 2. **Calibrate** (about 35 s): follow the on-screen 4-zone calibration and do not skip a zone. If a
    zone was skipped or timed out, calibrate again. (In the web dashboard such a zone is marked
    *estimated*; the Python launcher records it as an `ESTIMATED_ZONES` warning in the profile.)
-3. **Session A (about 14 min).** Start recording, start the stopwatch **at the same moment**, and read
-   each cue from `SESSION_SCRIPT.md` at the time shown. The participant holds each action until the
-   next cue. The first cue is the **sync cue**: hold a look at the right mirror for 3 s. The
+3. **Session A (about 14 min).** *With the cue track:* start the track; during its spoken
+   introduction (about 30 s) press `r` to start recording, then follow the announcements, starting
+   each action at the high tone and stopping at the low tone. *Without it:* start recording, start the
+   stopwatch **at the same moment**, and read each cue from `SESSION_SCRIPT.md` at the time shown;
+   the participant holds each action until the next cue. The first cue is the **sync cue**: hold a look at the right mirror for 3 s. The
    analysis uses it to line the labels up with the recording automatically.
 4. **Break** (3–5 min).
 5. **Session B:** repeat step 3 with the same script.
