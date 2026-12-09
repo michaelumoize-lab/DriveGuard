@@ -52,6 +52,8 @@ export class DriverFeatureExtractor {
   private _p80Cache: Map<PoseZone, number> = new Map();
   private _dashboardPitchBoundaryDeg: number = DEFAULT_DASHBOARD_PITCH_DEG;
   public currentPerclosThreshold: number | null = null;
+  /** Reopen threshold used on the last extracted frame (recorded so sessions can be replayed exactly). */
+  public lastReopenThreshold: number = 0.23;
 
   constructor(options?: {
     profile?: DriverBehaviourProfileData | unknown | null;
@@ -264,6 +266,7 @@ export class DriverFeatureExtractor {
     const effectiveReopenThreshold = this._latchedThresholds
       ? this._latchedThresholds.reopenThreshold
       : this._currentActiveThresholds.reopenThreshold;
+    this.lastReopenThreshold = effectiveReopenThreshold;
 
     // 3. EAR Feature Extraction (uses relative pitch headPose.relPitchDeg for pitch compensation)
     const rawEarResult =

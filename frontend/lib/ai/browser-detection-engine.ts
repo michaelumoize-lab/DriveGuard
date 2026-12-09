@@ -99,6 +99,10 @@ export interface BrowserTelemetryRecordingRow {
   ear_weighted: number;
   ear_compensated: number;
   ear_closure_threshold: number;
+  /** Reopen threshold for this frame (evaluation replay). */
+  ear_reopen_threshold: number;
+  /** P80 PERCLOS line for this frame, or null when uncalibrated (evaluation replay). */
+  perclos_threshold: number | null;
   is_eye_closed: boolean;
   is_geometric_valid: boolean;
   mar: number;
@@ -706,6 +710,11 @@ export class BrowserDetectionEngine {
       ear_weighted: Number(features.ear.weightedEar.toFixed(5)),
       ear_compensated: Number(features.ear.compensatedEar.toFixed(5)),
       ear_closure_threshold: Number(features.ear.closureThreshold.toFixed(5)),
+      ear_reopen_threshold: Number(this._featureExtractor.lastReopenThreshold.toFixed(5)),
+      perclos_threshold:
+        this._featureExtractor.currentPerclosThreshold === null
+          ? null
+          : Number(this._featureExtractor.currentPerclosThreshold.toFixed(5)),
       is_eye_closed: Boolean(features.blink.isEyeClosed),
       is_geometric_valid: Boolean(features.ear.isGeometricValid ?? features.ear.isValid),
       mar: Number(features.mar.mar.toFixed(5)),
