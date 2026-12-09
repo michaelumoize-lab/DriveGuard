@@ -22,6 +22,17 @@ import numpy as np
 
 logger = logging.getLogger("driveguard.recorder")
 
+# stream.mp4 is written at a constant frame rate but frames arrive at the (lower, variable)
+# processing rate. Each frame is repeated until the next one arrives, so the video plays in real
+# time; telemetry row -> video frame is video_frame_index(timestamp_ms, first_timestamp_ms, fps).
+VIDEO_TIMING_TIMESTAMP_PACED = "timestamp_paced"
+
+
+def video_frame_index(timestamp_ms: float, first_timestamp_ms: float, fps: float) -> int:
+    """0-based stream.mp4 frame showing the telemetry row captured at ``timestamp_ms``."""
+    return max(0, int((float(timestamp_ms) - float(first_timestamp_ms)) / 1000.0 * float(fps)))
+
+
 CSV_COLUMNS = [
     "frame_id",
     "timestamp_ms",
@@ -96,6 +107,9 @@ class SessionRecorder:
         self._start_iso: str = ""
 
         self._video_writer: Optional[cv2.VideoWriter] = None
+        self._video_frames_written: int = 0
+        self._last_video_frame: Optional[np.ndarray] = None
+        self._first_timestamp_ms: Optional[float] = None
         self._csv_file = None
         self._csv_writer = None
         self._jsonl_file = None
@@ -125,6 +139,9 @@ class SessionRecorder:
             self._start_iso = datetime.now(timezone.utc).isoformat()
             self._start_time = time.monotonic()
             self._frame_count = 0
+            self._video_frames_written = 0
+            self._first_timestamp_ms = None
+            self._last_video_frame = None
 
             # 1. Initialize Video Writer
             fourcc = cv2.VideoWriter_fourcc(*"mp4v")
@@ -166,6 +183,8 @@ class SessionRecorder:
                 "created_at": self._start_iso,
                 "target_resolution": [self.frame_width, self.frame_height],
                 "target_fps": self.fps,
+                "video_fps": self.fps,
+                "video_timing": VIDEO_TIMING_TIMESTAMP_PACED,
                 "status": "RECORDING",
                 "profile_metadata": self.profile_metadata,
             }
@@ -194,14 +213,26 @@ class SessionRecorder:
         self._frame_count += 1
         frame_id = self._frame_count
 
-        # 1. Write video frame
+        # 1. Write video frame, repeated up to its timestamp so the video keeps real time
+        if self._first_timestamp_ms is None:
+            self._first_timestamp_ms = float(timestamp_ms)
         if self._video_writer is not None:
             # Ensure frame size matches video writer dimensions
             if (frame.shape[1], frame.shape[0]) != (self.frame_width, self.frame_height):
-                f_resized = cv2.resize(frame, (self.frame_width, self.frame_height), interpolation=cv2.INTER_LINEAR)
-                self._video_writer.write(f_resized)
-            else:
-                self._video_writer.write(frame)
+                frame = cv2.resize(frame, (self.frame_width, self.frame_height), interpolation=cv2.INTER_LINEAR)
+            target_index = video_frame_index(timestamp_ms, self._first_timestamp_ms, self.fps)
+            # Frames between the previous write and this one show the previous frame; this frame
+            # occupies target_index. A frame arriving faster than the video rate is still written
+            # once, so every telemetry row has a video frame.
+            gap = target_index - self._video_frames_written
+            if gap > 0 and self._last_video_frame is not None:
+                for _ in range(gap):
+                    self._video_writer.write(self._last_video_frame)
+            self._video_frames_written = max(self._video_frames_written, target_index)
+            self._video_writer.write(frame)
+            self._video_frames_written += 1
+            # Copy: the caller may reuse its frame buffer before the next frame arrives.
+            self._last_video_frame = frame.copy()
 
         # 2. Write CSV row
         if self._csv_writer is not None and self._csv_file is not None:
@@ -244,6 +275,7 @@ class SessionRecorder:
             except Exception as e:
                 logger.warning("Error releasing VideoWriter: %s", e)
             self._video_writer = None
+        self._last_video_frame = None
 
         # Close CSV File
         if self._csv_file is not None:
@@ -275,6 +307,10 @@ class SessionRecorder:
             "total_frames": self._frame_count,
             "average_fps": round(actual_fps, 2),
             "video_file": self.video_path.name,
+            "video_fps": self.fps,
+            "video_frames": self._video_frames_written,
+            "video_timing": VIDEO_TIMING_TIMESTAMP_PACED,
+            "first_timestamp_ms": self._first_timestamp_ms,
             "csv_file": self.csv_path.name,
             "jsonl_file": self.jsonl_path.name,
             "status": "COMPLETED",

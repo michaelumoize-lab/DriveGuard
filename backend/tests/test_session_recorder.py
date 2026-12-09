@@ -105,6 +105,44 @@ class TestSessionRecorder(unittest.TestCase):
             self.assertEqual(len(lines), 10)
             self.assertEqual(lines[9]["frame_id"], 10)
 
+    def test_video_keeps_real_time_when_processing_is_slower_than_video_fps(self) -> None:
+        """Frames arriving at ~14 FPS into a 30 FPS video are repeated, so playback is real time."""
+        import cv2
+
+        from backend.app.camera.session_recorder import VIDEO_TIMING_TIMESTAMP_PACED, video_frame_index
+
+        recorder = SessionRecorder(
+            base_dir=self.base_path, session_id="paced", frame_width=160, frame_height=120, fps=30.0
+        )
+        self.assertTrue(recorder.start())
+        t0 = 5000.0
+        n = 42  # 3 s at 14 FPS
+        timestamps = [t0 + i * (1000.0 / 14.0) for i in range(n)]
+        for i, ts in enumerate(timestamps):
+            frame = np.full((120, 160, 3), (i * 6) % 256, dtype=np.uint8)  # brightness encodes the row
+            recorder.record_frame(frame, timestamp_ms=ts, telemetry={})
+        summary = recorder.stop()
+
+        expected_frames = video_frame_index(timestamps[-1], t0, 30.0) + 1
+        self.assertEqual(summary["video_frames"], expected_frames)
+        self.assertEqual(summary["video_timing"], VIDEO_TIMING_TIMESTAMP_PACED)
+        self.assertEqual(summary["first_timestamp_ms"], t0)
+
+        cap = cv2.VideoCapture(str(recorder.video_path))
+        video_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        duration_s = video_frames / cap.get(cv2.CAP_PROP_FPS)
+        self.assertEqual(video_frames, expected_frames)
+        # Video duration matches the recorded time span (within one video frame).
+        self.assertAlmostEqual(duration_s, (timestamps[-1] - t0) / 1000.0 + 1 / 30.0, delta=1 / 30.0)
+
+        # Each telemetry row maps to a video frame that shows that row's image.
+        for i in (0, 1, 7, 20, n - 1):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, video_frame_index(timestamps[i], t0, 30.0))
+            ok, img = cap.read()
+            self.assertTrue(ok)
+            self.assertAlmostEqual(float(img.mean()), (i * 6) % 256, delta=4)
+        cap.release()
+
 
 if __name__ == "__main__":
     unittest.main()
