@@ -125,7 +125,7 @@ const engineeringNavItems: NavItem[] = [
         icon: Sparkles,
       },
       {
-        title: "Ablation Benchmarks",
+        title: "Historical Benchmarks",
         href: "/dashboard/benchmarks",
         icon: BarChart3,
       },

@@ -137,7 +137,7 @@ export function CommandPalette() {
               className="gap-2.5 cursor-pointer"
             >
               <BarChart3 className="w-4 h-4 text-muted-foreground" />
-              <span>Ablation Benchmarks</span>
+              <span>Historical Benchmarks</span>
             </CommandItem>
             <CommandItem
               onSelect={() => runCommand(() => router.push("/dashboard/hardware"))}

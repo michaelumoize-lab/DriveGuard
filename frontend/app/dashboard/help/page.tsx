@@ -170,7 +170,7 @@ export default function HelpPage() {
           </p>
           <ul className="list-disc pl-5 space-y-1.5 text-xs">
             <li>
-              <strong>Ablation Benchmarks (`/dashboard/benchmarks`):</strong> Displays offline historical quantitative evaluation tables for RQ1/RQ2/RQ3, false alarm reductions, and an interactive sensitivity slider with one-click LaTeX table exports for your thesis.
+              <strong>Historical Benchmarks (`/dashboard/benchmarks`):</strong> Shows results from an earlier offline research pipeline, kept for reference only. They have not been reproduced on the current engine, so do not quote them; measured results come from the evaluation study and the Frame-Rate Benchmark.
             </li>
             <li>
               <strong>Synthetic Testbench (`/dashboard/synthetic-testbench`):</strong> Isolated in-memory fault-injection sandbox for previewing mirror glance, sluggish reopen, glare defocus, and watchdog scenarios without touching live sessions or the database.
@@ -212,7 +212,7 @@ export default function HelpPage() {
             <div className="p-3 rounded-lg border border-border bg-card">
               <div className="font-semibold text-foreground text-xs">Exp C: Adaptive Cascade (Offline Research)</div>
               <p className="text-[11px] text-muted-foreground mt-1">
-                Evaluates geometric analysis first and gates MobileNetV3 on ambiguous frames, reducing neural invocations by 61.1% in offline benchmarks.
+                Evaluates geometric analysis first and gates MobileNetV3 on ambiguous frames, reducing neural invocations in an earlier offline experiment (historical figure, not verified on the current engine).
               </p>
             </div>
           </div>
