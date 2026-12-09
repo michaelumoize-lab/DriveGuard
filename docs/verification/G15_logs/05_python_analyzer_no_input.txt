@@ -1,2 +1,3 @@
+commit: 53f720e047652699adac8b3fe4fa3e3c998f545b
 [ERROR] No valid recording session found to analyze.
 EXIT=1

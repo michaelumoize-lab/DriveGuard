@@ -661,7 +661,7 @@ MediaPipe Face Landmarker gives 478 3D landmarks, optional 52 blendshapes, and a
 
 ### G15 — Verification not repeated in this audit (ESSENTIAL before submission)
 - Re-run `pytest backend/tests`, both parity scripts, the frontend regression suites, `tsc --noEmit`, `npm run build` and the recording analyzers, and quote only results you have run yourself.
-- **Done (9 Dec 2026):** see [`docs/verification/G15_VERIFICATION_RECORD.md`](verification/G15_VERIFICATION_RECORD.md). Backend 740 passed / 6 skipped, parity 6,030/6,030, frontend 163/163, `tsc` and build clean. Two timing-flaky backend tests were made robust (test-only). The recording analyzers could not be run on real data because no recordings exist yet (G2).
+- **Done (9 Dec 2026, refreshed on `53f720e`):** see [`docs/verification/G15_VERIFICATION_RECORD.md`](verification/G15_VERIFICATION_RECORD.md). Backend 742 passed / 7 skipped (clean checkout), parity 6,030/6,030, frontend 178/178 across 15 suites, `tsc` and 26-page build clean. Two timing-flaky backend tests were made robust during the initial `2347273` run (test-only). The recording analyzers exit cleanly without input and could not be run on real data because no recordings exist yet (G2).
 
 ### Priorities and execution order (revised after review)
 

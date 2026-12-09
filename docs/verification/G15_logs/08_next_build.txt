@@ -1,66 +1,67 @@
-commit: 2347273a0ba9579f59e1f9351c2259d916f39a2e
+commit: 53f720e047652699adac8b3fe4fa3e3c998f545b
 
 > driveguard@0.1.0 build
 > next build
 
-▲ Next.js 16.3.0 (Turbopack)
+â–² Next.js 16.3.0 (Turbopack)
 - Environments: .env
-✓ Running next.config.ts took 1003ms
+âœ“ Running next.config.ts took 70ms
 
   Creating an optimized production build ...
-✓ Compiled successfully in 38.4s
+âœ“ Compiled successfully in 12.6s
   Running TypeScript ...
-  Finished TypeScript in 64s ...
+  Finished TypeScript in 18.6s ...
   Collecting page data using 7 workers ...
-  Generating static pages using 7 workers (0/25) ...
-  Generating static pages using 7 workers (6/25) 
-  Generating static pages using 7 workers (12/25) 
-  Generating static pages using 7 workers (18/25) 
-✓ Generating static pages using 7 workers (25/25) in 2000ms
+  Generating static pages using 7 workers (0/26) ...
+  Generating static pages using 7 workers (6/26) 
+  Generating static pages using 7 workers (12/26) 
+  Generating static pages using 7 workers (19/26) 
+âœ“ Generating static pages using 7 workers (26/26) in 2.3s
   Finalizing page optimization ...
 
 Route (app)
-┌ ƒ /
-├ ○ /_not-found
-├ ƒ /api/alerts
-├ ƒ /api/alerts/log
-├ ƒ /api/auth/[...all]
-├ ƒ /api/auth/backend-token
-├ ƒ /api/calibration/profile
-├ ƒ /api/calibration/promote
-├ ƒ /api/calibration/save
-├ ƒ /api/dashboard/health
-├ ƒ /api/onboarding
-├ ƒ /api/sessions/end
-├ ƒ /api/sessions/start
-├ ƒ /api/v1/[...path]
-├ ○ /apple-icon.png
-├ ƒ /auth/[path]
-├ ƒ /dashboard
-├ ƒ /dashboard/alerts
-├ ƒ /dashboard/benchmarks
-├ ƒ /dashboard/calibration
-├ ƒ /dashboard/camera-simulation
-├ ƒ /dashboard/defense-guide
-├ ƒ /dashboard/hardware
-├ ƒ /dashboard/help
-├ ƒ /dashboard/live-monitor
-├ ƒ /dashboard/project-overview
-├ ƒ /dashboard/sessions
-├ ƒ /dashboard/sessions/[id]
-├ ƒ /dashboard/synthetic-testbench
-├ ƒ /help
-├ ○ /icon0.svg
-├ ○ /icon1.png
-├ ○ /local-monitor
-├ ○ /manifest.webmanifest
-├ ○ /offline
-├ ƒ /onboarding
-├ ƒ /settings
-└ ƒ /settings/[path]
+â”Œ Æ’ /
+â”œ â—‹ /_not-found
+â”œ Æ’ /api/alerts
+â”œ Æ’ /api/alerts/log
+â”œ Æ’ /api/auth/[...all]
+â”œ Æ’ /api/auth/backend-token
+â”œ Æ’ /api/calibration/profile
+â”œ Æ’ /api/calibration/promote
+â”œ Æ’ /api/calibration/save
+â”œ Æ’ /api/dashboard/health
+â”œ Æ’ /api/onboarding
+â”œ Æ’ /api/sessions/end
+â”œ Æ’ /api/sessions/start
+â”œ Æ’ /api/v1/[...path]
+â”œ â—‹ /apple-icon.png
+â”œ Æ’ /auth/[path]
+â”œ Æ’ /dashboard
+â”œ Æ’ /dashboard/alerts
+â”œ Æ’ /dashboard/benchmarks
+â”œ Æ’ /dashboard/calibration
+â”œ Æ’ /dashboard/camera-simulation
+â”œ Æ’ /dashboard/defense-guide
+â”œ Æ’ /dashboard/fps-benchmark
+â”œ Æ’ /dashboard/hardware
+â”œ Æ’ /dashboard/help
+â”œ Æ’ /dashboard/live-monitor
+â”œ Æ’ /dashboard/project-overview
+â”œ Æ’ /dashboard/sessions
+â”œ Æ’ /dashboard/sessions/[id]
+â”œ Æ’ /dashboard/synthetic-testbench
+â”œ Æ’ /help
+â”œ â—‹ /icon0.svg
+â”œ â—‹ /icon1.png
+â”œ â—‹ /local-monitor
+â”œ â—‹ /manifest.webmanifest
+â”œ â—‹ /offline
+â”œ Æ’ /onboarding
+â”œ Æ’ /settings
+â”” Æ’ /settings/[path]
 
 
-○  (Static)   prerendered as static content
-ƒ  (Dynamic)  server-rendered on demand
+â—‹  (Static)   prerendered as static content
+Æ’  (Dynamic)  server-rendered on demand
 
 EXIT=0
