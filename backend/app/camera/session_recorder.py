@@ -2,7 +2,8 @@
 DriveGuard — Session Recorder Subsystem.
 
 Provides synchronized dual-stream session recording:
-1. Native .mp4 video stream (ground truth at camera native resolution and FPS).
+1. .mp4 review video (downscaled, constant rate, real-time pacing; encoded on a background thread
+   so recording never slows the detection loop).
 2. Millisecond-accurate per-frame physiological telemetry (.csv and .jsonl).
 3. Session metadata JSON capturing configuration, driver profile, and performance metrics.
 """
@@ -14,6 +15,8 @@ from datetime import datetime, timezone
 import json
 import logging
 from pathlib import Path
+import queue
+import threading
 import time
 from typing import Any, Dict, Optional
 
@@ -26,6 +29,14 @@ logger = logging.getLogger("driveguard.recorder")
 # processing rate. Each frame is repeated until the next one arrives, so the video plays in real
 # time; telemetry row -> video frame is video_frame_index(timestamp_ms, first_timestamp_ms, fps).
 VIDEO_TIMING_TIMESTAMP_PACED = "timestamp_paced"
+
+# The video is for checking labels, not for analysis: a small, low-rate video keeps encoding cheap.
+# Encoding 1280x720 at 30 FPS on the detection loop cost ~12 ms per written frame and dragged the
+# engine from ~14 to 4-10 FPS (pilot recording, 9 Dec 2026).
+DEFAULT_VIDEO_FPS = 15.0
+DEFAULT_VIDEO_MAX_WIDTH = 640
+# Frames waiting for the writer thread (640x360 BGR is ~0.7 MB each).
+VIDEO_QUEUE_MAX = 90
 
 
 def video_frame_index(timestamp_ms: float, first_timestamp_ms: float, fps: float) -> int:
@@ -85,6 +96,8 @@ class SessionRecorder:
         fps: float = 30.0,
         profile_metadata: Optional[Dict[str, Any]] = None,
         source_identifier: str = "default",
+        video_fps: float = DEFAULT_VIDEO_FPS,
+        video_max_width: int = DEFAULT_VIDEO_MAX_WIDTH,
     ) -> None:
         self.base_dir = Path(base_dir)
         self.session_id = session_id or datetime.now(timezone.utc).strftime("session_%Y%m%d_%H%M%S")
@@ -92,6 +105,11 @@ class SessionRecorder:
         self.frame_width = int(frame_width)
         self.frame_height = int(frame_height)
         self.fps = max(1.0, float(fps))
+        # Video rate never exceeds the camera rate; frame size keeps the aspect ratio (even dims).
+        self.video_fps = max(1.0, min(float(video_fps), self.fps))
+        scale = min(1.0, float(video_max_width) / max(1, self.frame_width)) if video_max_width > 0 else 1.0
+        self.video_width = max(2, int(round(self.frame_width * scale / 2.0)) * 2)
+        self.video_height = max(2, int(round(self.frame_height * scale / 2.0)) * 2)
         self.profile_metadata = profile_metadata or {}
         self.source_identifier = str(source_identifier)
 
@@ -107,9 +125,16 @@ class SessionRecorder:
         self._start_iso: str = ""
 
         self._video_writer: Optional[cv2.VideoWriter] = None
-        self._video_frames_written: int = 0
-        self._last_video_frame: Optional[np.ndarray] = None
         self._first_timestamp_ms: Optional[float] = None
+        # Pacing state (detection thread): the newest frame is held until the next one arrives,
+        # because only then is it known how many video frames it must fill.
+        self._pending_frame: Optional[np.ndarray] = None
+        self._pending_start_index: int = 0
+        self._carry_repeats: int = 0  # slots of a frame dropped on a full queue (show previous)
+        self._video_frames_written: int = 0  # frames committed to the video (queued)
+        self._video_frames_dropped: int = 0
+        self._video_queue: Optional["queue.Queue"] = None
+        self._video_thread: Optional[threading.Thread] = None
         self._csv_file = None
         self._csv_writer = None
         self._jsonl_file = None
@@ -140,16 +165,19 @@ class SessionRecorder:
             self._start_time = time.monotonic()
             self._frame_count = 0
             self._video_frames_written = 0
+            self._video_frames_dropped = 0
             self._first_timestamp_ms = None
-            self._last_video_frame = None
+            self._pending_frame = None
+            self._pending_start_index = 0
+            self._carry_repeats = 0
 
             # 1. Initialize Video Writer
             fourcc = cv2.VideoWriter_fourcc(*"mp4v")
             self._video_writer = cv2.VideoWriter(
                 str(self.video_path),
                 fourcc,
-                self.fps,
-                (self.frame_width, self.frame_height),
+                self.video_fps,
+                (self.video_width, self.video_height),
             )
             if not self._video_writer.isOpened():
                 # Fallback to AVI with XVID if mp4v fails
@@ -159,8 +187,8 @@ class SessionRecorder:
                 self._video_writer = cv2.VideoWriter(
                     str(self.video_path),
                     fourcc_avi,
-                    self.fps,
-                    (self.frame_width, self.frame_height),
+                    self.video_fps,
+                    (self.video_width, self.video_height),
                 )
                 if not self._video_writer.isOpened():
                     logger.error("Could not initialize VideoWriter for session %s", self.session_id)
@@ -183,13 +211,20 @@ class SessionRecorder:
                 "created_at": self._start_iso,
                 "target_resolution": [self.frame_width, self.frame_height],
                 "target_fps": self.fps,
-                "video_fps": self.fps,
+                "video_fps": self.video_fps,
+                "video_resolution": [self.video_width, self.video_height],
                 "video_timing": VIDEO_TIMING_TIMESTAMP_PACED,
                 "status": "RECORDING",
                 "profile_metadata": self.profile_metadata,
             }
             with open(self.meta_path, "w", encoding="utf-8") as f:
                 json.dump(meta, f, indent=2)
+
+            self._video_queue = queue.Queue(maxsize=VIDEO_QUEUE_MAX)
+            self._video_thread = threading.Thread(
+                target=self._video_worker, args=(self._video_writer, self._video_queue), name="dg-video-writer", daemon=True
+            )
+            self._video_thread.start()
 
             self._is_recording = True
             logger.info("Started session recording in: %s", self.session_dir)
@@ -213,26 +248,22 @@ class SessionRecorder:
         self._frame_count += 1
         frame_id = self._frame_count
 
-        # 1. Write video frame, repeated up to its timestamp so the video keeps real time
+        # 1. Queue the video frame (encoded on the writer thread), paced to its timestamp
         if self._first_timestamp_ms is None:
             self._first_timestamp_ms = float(timestamp_ms)
-        if self._video_writer is not None:
-            # Ensure frame size matches video writer dimensions
-            if (frame.shape[1], frame.shape[0]) != (self.frame_width, self.frame_height):
-                frame = cv2.resize(frame, (self.frame_width, self.frame_height), interpolation=cv2.INTER_LINEAR)
-            target_index = video_frame_index(timestamp_ms, self._first_timestamp_ms, self.fps)
-            # Frames between the previous write and this one show the previous frame; this frame
-            # occupies target_index. A frame arriving faster than the video rate is still written
-            # once, so every telemetry row has a video frame.
-            gap = target_index - self._video_frames_written
-            if gap > 0 and self._last_video_frame is not None:
-                for _ in range(gap):
-                    self._video_writer.write(self._last_video_frame)
-            self._video_frames_written = max(self._video_frames_written, target_index)
-            self._video_writer.write(frame)
-            self._video_frames_written += 1
-            # Copy: the caller may reuse its frame buffer before the next frame arrives.
-            self._last_video_frame = frame.copy()
+        if self._video_queue is not None:
+            target_index = video_frame_index(timestamp_ms, self._first_timestamp_ms, self.video_fps)
+            if self._pending_frame is not None:
+                # The held frame fills every slot up to this frame's slot (at least one, so every
+                # telemetry row has a video frame even when frames arrive faster than the video rate).
+                self._commit_pending(max(1, target_index - self._pending_start_index))
+            # resize() returns a new array, so the held frame is never the caller's reused buffer.
+            if (frame.shape[1], frame.shape[0]) != (self.video_width, self.video_height):
+                small = cv2.resize(frame, (self.video_width, self.video_height), interpolation=cv2.INTER_AREA)
+            else:
+                small = frame.copy()
+            self._pending_frame = small
+            self._pending_start_index = self._video_frames_written
 
         # 2. Write CSV row
         if self._csv_writer is not None and self._csv_file is not None:
@@ -258,6 +289,56 @@ class SessionRecorder:
             if frame_id % 30 == 0:
                 self._jsonl_file.flush()
 
+    def _commit_pending(self, count: int) -> None:
+        """Hand the held frame to the writer thread, to be written ``count`` times."""
+        lead = self._carry_repeats
+        try:
+            self._video_queue.put_nowait((self._pending_frame, lead, count))
+            self._carry_repeats = 0
+        except queue.Full:
+            # Writer behind: show the previous frame in these slots instead of blocking detection.
+            self._carry_repeats += count
+            self._video_frames_dropped += 1
+            if self._video_frames_dropped == 1:
+                logger.warning("Video writer is behind; repeating the previous frame instead of blocking.")
+        self._video_frames_written += count
+        self._pending_frame = None
+
+    @staticmethod
+    def _video_worker(writer: cv2.VideoWriter, q: "queue.Queue") -> None:
+        last: Optional[np.ndarray] = None
+        while True:
+            item = q.get()
+            if item is None:
+                break
+            frame, lead, count = item  # frame None: only repeat the last frame `lead` times
+            try:
+                if lead and last is not None:
+                    for _ in range(lead):
+                        writer.write(last)
+                for _ in range(count):
+                    writer.write(frame)
+            except Exception as e:  # never let the writer thread die silently mid-session
+                logger.warning("Video write failed: %s", e)
+            if frame is not None:
+                last = frame
+
+    def _finish_video(self) -> None:
+        if self._video_queue is not None:
+            if self._pending_frame is not None:
+                self._commit_pending(1)
+            if self._carry_repeats:
+                # Trailing dropped slots: repeat the last written frame so the frame count holds.
+                self._video_queue.put((None, self._carry_repeats, 0))
+                self._carry_repeats = 0
+            self._video_queue.put(None)
+            if self._video_thread is not None:
+                self._video_thread.join(timeout=30.0)
+                if self._video_thread.is_alive():
+                    logger.warning("Video writer did not finish within 30 s; video may be truncated.")
+        self._video_queue = None
+        self._video_thread = None
+
     def stop(self) -> Dict[str, Any]:
         """Finalizes and closes all file handles, updating session metadata."""
         if not self._is_recording and self._video_writer is None:
@@ -268,14 +349,15 @@ class SessionRecorder:
         actual_fps = (self._frame_count / elapsed) if elapsed > 0 else 0.0
         end_iso = datetime.now(timezone.utc).isoformat()
 
-        # Close Video Writer
+        # Drain the writer thread, then close the video
+        self._finish_video()
         if self._video_writer is not None:
             try:
                 self._video_writer.release()
             except Exception as e:
                 logger.warning("Error releasing VideoWriter: %s", e)
             self._video_writer = None
-        self._last_video_frame = None
+        self._pending_frame = None
 
         # Close CSV File
         if self._csv_file is not None:
@@ -307,8 +389,10 @@ class SessionRecorder:
             "total_frames": self._frame_count,
             "average_fps": round(actual_fps, 2),
             "video_file": self.video_path.name,
-            "video_fps": self.fps,
+            "video_fps": self.video_fps,
+            "video_resolution": [self.video_width, self.video_height],
             "video_frames": self._video_frames_written,
+            "video_frames_dropped": self._video_frames_dropped,
             "video_timing": VIDEO_TIMING_TIMESTAMP_PACED,
             "first_timestamp_ms": self._first_timestamp_ms,
             "csv_file": self.csv_path.name,

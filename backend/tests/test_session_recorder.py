@@ -112,7 +112,7 @@ class TestSessionRecorder(unittest.TestCase):
         from backend.app.camera.session_recorder import VIDEO_TIMING_TIMESTAMP_PACED, video_frame_index
 
         recorder = SessionRecorder(
-            base_dir=self.base_path, session_id="paced", frame_width=160, frame_height=120, fps=30.0
+            base_dir=self.base_path, session_id="paced", frame_width=160, frame_height=120, fps=30.0, video_fps=30.0
         )
         self.assertTrue(recorder.start())
         t0 = 5000.0
@@ -141,6 +141,69 @@ class TestSessionRecorder(unittest.TestCase):
             ok, img = cap.read()
             self.assertTrue(ok)
             self.assertAlmostEqual(float(img.mean()), (i * 6) % 256, delta=4)
+        cap.release()
+
+    def test_default_video_is_small_and_15_fps(self) -> None:
+        import cv2
+
+        from backend.app.camera.session_recorder import video_frame_index
+
+        recorder = SessionRecorder(base_dir=self.base_path, session_id="small", frame_width=1280, frame_height=720, fps=30.0)
+        self.assertEqual((recorder.video_width, recorder.video_height, recorder.video_fps), (640, 360, 15.0))
+        self.assertTrue(recorder.start())
+        t0 = 0.0
+        timestamps = [t0 + i * 100.0 for i in range(31)]  # 3 s at 10 FPS
+        for i, ts in enumerate(timestamps):
+            recorder.record_frame(np.full((720, 1280, 3), (i * 8) % 256, dtype=np.uint8), timestamp_ms=ts, telemetry={})
+        summary = recorder.stop()
+        self.assertEqual(summary["video_resolution"], [640, 360])
+        self.assertEqual(summary["video_frames"], video_frame_index(timestamps[-1], t0, 15.0) + 1)
+        cap = cv2.VideoCapture(str(recorder.video_path))
+        self.assertEqual((int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))), (640, 360))
+        self.assertEqual(int(cap.get(cv2.CAP_PROP_FRAME_COUNT)), summary["video_frames"])
+        for i in (0, 10, 30):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, video_frame_index(timestamps[i], t0, 15.0))
+            ok, img = cap.read()
+            self.assertTrue(ok)
+            self.assertAlmostEqual(float(img.mean()), (i * 8) % 256, delta=4)
+        cap.release()
+
+    def test_slow_writer_never_blocks_and_keeps_frame_count(self) -> None:
+        """A writer that falls behind drops frames (previous frame repeated) instead of stalling detection."""
+        import threading
+        import time
+        from unittest import mock
+
+        import cv2
+
+        from backend.app.camera import session_recorder as sr
+
+        gate = threading.Event()
+        real_worker = sr.SessionRecorder._video_worker
+
+        def slow_worker(writer, q):
+            gate.wait(5.0)  # writer stuck until the frames have been recorded
+            real_worker(writer, q)
+
+        with mock.patch.object(sr, "VIDEO_QUEUE_MAX", 3), mock.patch.object(
+            sr.SessionRecorder, "_video_worker", staticmethod(slow_worker)
+        ):
+            recorder = sr.SessionRecorder(base_dir=self.base_path, session_id="slow", frame_width=160, frame_height=120, fps=30.0)
+            self.assertTrue(recorder.start())
+            start = time.perf_counter()
+            timestamps = [i * 100.0 for i in range(20)]
+            for i, ts in enumerate(timestamps):
+                recorder.record_frame(np.full((120, 160, 3), i * 10, dtype=np.uint8), timestamp_ms=ts, telemetry={})
+            elapsed = time.perf_counter() - start
+            gate.set()
+            summary = recorder.stop()
+
+        self.assertLess(elapsed, 1.0)  # recording 20 frames did not wait for the stuck writer
+        self.assertGreater(summary["video_frames_dropped"], 0)
+        expected = sr.video_frame_index(timestamps[-1], 0.0, recorder.video_fps) + 1
+        self.assertEqual(summary["video_frames"], expected)
+        cap = cv2.VideoCapture(str(recorder.video_path))
+        self.assertEqual(int(cap.get(cv2.CAP_PROP_FRAME_COUNT)), expected)
         cap.release()
 
 
