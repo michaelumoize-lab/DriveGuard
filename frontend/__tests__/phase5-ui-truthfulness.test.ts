@@ -171,6 +171,10 @@ test("8. Benchmarks, Defense Guide, and Help have zero raw unrendered LaTeX and 
   const benchmarksJsx = benchmarks.replace(/const latexTableSnippet = `[\s\S]*?`;/, "");
   assert.equal(/\$[^$\n]+\$/.test(benchmarksJsx), false, "benchmarks/page.tsx JSX must not contain raw unrendered $...$ LaTeX");
   assert.ok(benchmarks.includes("GEOMETRIC_AUTHORITATIVE"), "benchmarks/page.tsx must clarify production GEOMETRIC_AUTHORITATIVE mode");
+  // Historical, unreproduced figures must be labelled as such and never offered for copy into a report.
+  assert.ok(benchmarks.includes("Do not quote these numbers as results"), "benchmarks/page.tsx must warn that its figures are unverified");
+  assert.equal(/latex|clipboard|thesis report/i.test(benchmarks), false, "benchmarks/page.tsx must not offer LaTeX/clipboard export of unverified figures");
+  assert.equal(benchmarks.includes("calculatedFaPerHour"), false, "benchmarks/page.tsx must not show a made-up false-alarm estimate slider");
 
   assert.equal(/\$[^$\n]+\$/.test(defense), false, "defense-guide/page.tsx must not contain raw unrendered $...$ LaTeX");
   assert.ok(defense.includes("GEOMETRIC_AUTHORITATIVE"), "defense-guide/page.tsx must clarify production GEOMETRIC_AUTHORITATIVE mode");

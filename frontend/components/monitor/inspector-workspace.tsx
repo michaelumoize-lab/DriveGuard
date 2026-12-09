@@ -468,7 +468,7 @@ export function InspectorWorkspace({
               <p className="text-[11px] text-muted-foreground leading-relaxed pt-1">
                 Production alerts are driven deterministically by 4-zone calibrated EAR, sub-frame blink kinematics, rolling PERCLOS, MAR yawns, and 6-DoF head pose. Offline historical ablation experiments live under{" "}
                 <Link href="/dashboard/benchmarks" className="text-primary hover:underline">
-                  Ablation Benchmarks
+                  Historical Benchmarks
                 </Link>
                 .
               </p>

@@ -31,7 +31,7 @@ import {
   timelineToLabels,
   TimelineStep,
 } from "../scripts/evaluation/synthetic";
-import { wilson95 } from "../scripts/evaluate-study";
+import { sweepConfigs, wilson95 } from "../scripts/evaluate-study";
 
 type TestFn = () => void;
 const tests: { name: string; fn: TestFn }[] = [];
@@ -163,6 +163,23 @@ test("8. Committed label template matches the session script", () => {
   assert.equal(fs.readFileSync(templatePath, "utf-8").replace(/\r\n/g, "\n"), expected);
   const parsed = parseLabelsCsv(expected);
   assert.equal(parsed.filter((l) => l.label === "EYE_CLOSURE").length, 5);
+});
+
+test("9. Sweep: look-away limit changes when the look-away warning fires", () => {
+  const ids = sweepConfigs().map((c) => c.id);
+  for (const id of ["lookAway2000ms", "lookAway2500ms", "lookAway3000ms", "lookAway4000ms"]) assert.ok(ids.includes(id), id);
+  const latency = (ms: number) => {
+    const res = replaySession(session.rows, {
+      sensitivity: "STANDARD",
+      thresholdMode: "calibrated",
+      decisionOverrides: { offRoadDistractionLimitMs: ms },
+    });
+    return scoreSession(res.frames, labels).events.find((e) => e.label === "LOOK_AWAY")!.latencyS.WARNING as number;
+  };
+  const l2 = latency(2000);
+  const l4 = latency(4000);
+  assert.ok(Math.abs(l2 - 2.0) < 0.3, `2.0 s limit -> ${l2}`);
+  assert.ok(Math.abs(l4 - 4.0) < 0.3, `4.0 s limit -> ${l4}`);
 });
 
 let passed = 0;

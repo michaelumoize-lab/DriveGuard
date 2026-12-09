@@ -74,11 +74,27 @@ export interface DetectionEngineConfig {
     telemetry: DetectionTelemetry
   ) => void;
   onCalibrationProgress?: (progress: CalibrationProgress) => void;
+  /**
+   * Optional per-frame timing hook (used by the FPS benchmark). Called after each processed
+   * frame with the MediaPipe detection time and the total main-thread time for the frame.
+   * Diagnostic only: it never affects detection.
+   */
+  onFrameTiming?: (timing: FrameTimingSample) => void;
   onCalibrationCompleted?: (
     profile: DriverBehaviourProfileData,
     syncOutcome?: ProfileSyncOutcome
   ) => void;
   onError?: (err: Error) => void;
+}
+
+export interface FrameTimingSample {
+  /** performance.now() at the start of the frame. */
+  timestampMs: number;
+  /** MediaPipe Face Landmarker time (ms). */
+  detectMs: number;
+  /** Whole frame: detection + features + decision + alert state (ms). */
+  totalMs: number;
+  hasFace: boolean;
 }
 
 export interface BrowserTelemetryRecordingRow {
@@ -874,6 +890,14 @@ export class BrowserDetectionEngine {
 
       if (this._config.onTelemetry) {
         this._config.onTelemetry(telemetry);
+      }
+      if (this._config.onFrameTiming) {
+        this._config.onFrameTiming({
+          timestampMs: tStart,
+          detectMs: this._lastLatencyMs,
+          totalMs: performance.now() - tStart,
+          hasFace,
+        });
       }
     } catch (err) {
       console.warn("[BrowserDetectionEngine] Process frame error:", err);

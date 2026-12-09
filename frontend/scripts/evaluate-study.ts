@@ -77,6 +77,16 @@ export function sweepConfigs(): NamedConfig[] {
       config: { sensitivity: "STANDARD", thresholdMode: "calibrated", decisionOverrides: { sustainedClosureThresholdMs: ms } },
     });
   }
+  // Look-away (off-road head orientation) limit; research links glances > 2 s to higher crash risk.
+  // The mirror-zone limit stays at its preset value (5000 ms) or this limit, whichever is longer.
+  for (const ms of [2000, 2500, 3000, 4000]) {
+    out.push({
+      id: `lookAway${ms}ms`,
+      group: "sweep",
+      description: `Look-away warning limit ${(ms / 1000).toFixed(1)} s (default 3.5)`,
+      config: { sensitivity: "STANDARD", thresholdMode: "calibrated", decisionOverrides: { offRoadDistractionLimitMs: ms } },
+    });
+  }
   for (const thr of [0.16, 0.18, 0.22, 0.24]) {
     out.push({
       id: `fixed${thr.toFixed(2)}`,

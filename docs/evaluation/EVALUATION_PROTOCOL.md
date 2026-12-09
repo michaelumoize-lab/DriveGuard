@@ -147,9 +147,36 @@ levels: **≥ ATTENTION** (any prompt) and **≥ WARNING** (a warning or critica
 Configurations compared (G2): personalised thresholds with the RELAXED, STANDARD and HIGH presets,
 and a **non-personalised baseline** (fixed EAR 0.20, no P80 line) on the same recordings.
 Threshold sweep (G11, `--sweep`): closure threshold ×0.85 to ×1.15, the CRITICAL closure limit from
-1000 to 2000 ms, and fixed thresholds from 0.16 to 0.24.
+1000 to 2000 ms, the look-away warning limit from 2.0 to 4.0 s (default 3.5 s), and fixed thresholds
+from 0.16 to 0.24. For the look-away limit, compare look-away detection against false alarms during
+mirror and dashboard glances to choose the value.
 
-## 8. How the replay works (for the method section)
+## 8. Frame-rate benchmark (G7)
+
+Run once on the laptop used for the demo and the study, before recording:
+
+1. Build and start the production app from `frontend/` (development mode adds overhead and would
+   understate what the laptop can do):
+   ```powershell
+   npm run build
+   ```
+   ```powershell
+   npm start
+   ```
+2. Plug the laptop in, close other heavy apps, stop the Python launcher and the Live Monitor.
+3. Sign in, open **Engineering & Viva → Frame-Rate Benchmark** (`/dashboard/fps-benchmark`), start the
+   camera, sit in view and start the benchmark. Keep the tab visible for the whole run (about 1.5 min).
+4. Download the report (.md and .json) and keep it with the study results.
+
+It runs the real Browser AI engine at 12, 15, 20 and 24 FPS and reports the achieved rate, the time
+per frame, how busy the page gets and whether the screen stays smooth, with a recommended rate. It
+changes no setting: the default (12 FPS) is changed in code only after reviewing the result, and
+before the study recordings so that the study measures the final setting.
+
+The engine starts frames on screen refreshes, so on a 60 Hz screen a requested 24 FPS is delivered as
+20 FPS. The report marks such rows as *scheduler-limited*.
+
+## 9. How the replay works (for the method section)
 
 Each recording stores per-frame features: EAR for each eye, head pose, MAR, the pose zone and the
 active thresholds. `frontend/scripts/evaluation/replay.ts` feeds these frame by frame through the
@@ -159,14 +186,14 @@ rules and alert management. This lets every configuration be compared on identic
 landmark stage itself is not re-run, so landmark errors stay as recorded, and configurations can
 only change what happens after it.
 
-## 9. Optional: public datasets
+## 10. Optional: public datasets
 
 YawDD (yawning vs. talking) and UTA-RLDD (real drowsiness, self-reported) would add outside
 evidence. Both are video datasets with their own licences and request forms. Using them needs a
 run of the Python engine on video files to produce telemetry; that path is not part of this
 tooling yet and should be verified before relying on it.
 
-## 10. What to put in the report
+## 11. What to put in the report
 
 - The main results table, the closure-by-duration table and the false-alarm rate, with confidence
   intervals and the number of participants and hours.
