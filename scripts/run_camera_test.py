@@ -52,6 +52,11 @@ from backend.app.camera.desktop_hud import (
     truncate_middle,
 )
 from backend.app.camera.frame_quality import FrameQualityResult, QualityStatus
+from backend.app.camera.monitor_view import (
+    MonitorViewOptions,
+    MonitorViewSourceInfo,
+    render_monitor_frame,
+)
 from backend.app.camera.positioning_guide import (
     CAMERA_MOUNT_ANGLED,
     CAMERA_MOUNT_WEBCAM,
@@ -302,70 +307,34 @@ def run_benchmark(
                 audio_feedback_banner_text = None
 
             if not headless:
-                # 1. Render facial landmarks onto a non-mutating copy of the frame
-                if monitoring_service.landmarker is not None:
-                    rendered_frame = monitoring_service.landmarker.draw_landmarks(
-                        frame=packet.frame,
-                        result=latest_landmark,
+                # Landmarks, positioning guide and diagnostic HUD via the shared monitor view
+                # (the same renderer run_video_eval.py uses for its live preview).
+                hud_frame = render_monitor_frame(
+                    frame=packet.frame,
+                    frame_res=frame_res,
+                    service=monitoring_service,
+                    source=MonitorViewSourceInfo(
+                        source_id=packet.source_id,
+                        actual_res=camera.get_actual_resolution(),
+                        ingestion_fps=camera.get_actual_fps(),
+                        display_fps=display_fps,
+                        frame_age_ms=frame_age,
+                        buffer_stats=camera.get_buffer_stats(),
+                    ),
+                    options=MonitorViewOptions(
                         draw_mesh=draw_mesh,
                         draw_eyes=draw_eyes,
-                        draw_irises=True,
-                    )
-                else:
-                    rendered_frame = packet.frame.copy()
-
-                # Optional Camera Positioning & Framing Guide Overlay
-                if show_position_guide and not monitoring_service.is_calibrating:
-                    curr_h, curr_w = packet.frame.shape[:2]
-                    pos_res = evaluate_camera_position(
-                        landmark_result=latest_landmark,
-                        head_pose=latest_features.head_pose if latest_features else None,
-                        quality=latest_quality,
-                        frame_width=curr_w,
-                        frame_height=curr_h,
-                        camera_mount=monitoring_service.camera_mount,
-                    )
-                    rendered_frame = draw_positioning_guide(
-                        canvas=rendered_frame,
-                        guide_res=pos_res,
-                        is_calibrating=False,
-                    )
-
-                # 2. Render diagnostic HUD cleanly on top of landmarks with zero overlap
-                hud_frame = draw_diagnostic_hud(
-                    frame=rendered_frame,
-                    source_id=packet.source_id,
-                    actual_res=camera.get_actual_resolution(),
-                    ingestion_fps=camera.get_actual_fps(),
-                    display_fps=display_fps,
-                    frame_age_ms=frame_age,
-                    buffer_stats=camera.get_buffer_stats(),
-                    quality=latest_quality,
-                    landmark_result=latest_landmark,
-                    driver_features=latest_features,
-                    assessment=latest_assessment,
-                    draw_mesh=draw_mesh,
-                    draw_eyes=draw_eyes,
-                    calibration_info=calib_info,
-                    calibration_banner=calibration_banner_text,
-                    calibrated_profile_name=calibrated_label,
-                    recording_info=(
-                        session_recorder.is_recording,
-                        session_recorder.elapsed_sec,
-                        session_recorder.frame_count,
-                    ) if session_recorder is not None else None,
-                    show_position_guide=show_position_guide,
-                    alert_state=frame_res.alert_state,
-                    is_recovering=frame_res.is_recovering,
-                    audio_warnings_enabled=monitoring_service.alert_dispatcher.is_audio_enabled,
-                    audio_available=monitoring_service.audio_available,
-                    audio_feedback_banner=audio_feedback_banner_text,
-                    shadow_telemetry=latest_shadow_obs,
-                    shadow_enabled=monitoring_service.shadow_policy.enabled,
-                    active_reason_text=frame_res.active_reason_text,
-                    hud_mode=current_hud_mode,
-                    ear_history=ear_history,
-                    camera_mount=monitoring_service.camera_mount,
+                        show_position_guide=show_position_guide,
+                        hud_mode=current_hud_mode,
+                        calibration_banner=calibration_banner_text,
+                        audio_feedback_banner=audio_feedback_banner_text,
+                        recording_info=(
+                            session_recorder.is_recording,
+                            session_recorder.elapsed_sec,
+                            session_recorder.frame_count,
+                        ) if session_recorder is not None else None,
+                        ear_history=ear_history,
+                    ),
                 )
                 cv2.imshow(window_name, hud_frame)
 

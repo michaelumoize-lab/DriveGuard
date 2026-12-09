@@ -13,7 +13,17 @@
  */
 
 import { ManagedAlertState } from "../../lib/ai/alert-state-manager";
-import { isNegative, isPositive, LabelSegment, NEGATIVE_LABELS, POSITIVE_LABELS, PositiveLabel } from "./labels";
+import {
+  isNegative,
+  isPositive,
+  isState,
+  LabelSegment,
+  NEGATIVE_LABELS,
+  POSITIVE_LABELS,
+  PositiveLabel,
+  STATE_LABELS,
+  StateLabel,
+} from "./labels";
 import type { ReplayFrame } from "./replay";
 
 export const LEVELS = ["ATTENTION", "WARNING"] as const;
@@ -291,4 +301,162 @@ export function aggregate(scores: SessionScore[]): AggregateScore {
   };
 }
 
-export { NEGATIVE_LABELS, POSITIVE_LABELS };
+// ---------------------------------------------------------------------------
+// State-level scoring (whole segments labelled by driver condition, e.g. UTA-RLDD)
+// ---------------------------------------------------------------------------
+
+export interface StateSegmentScore {
+  label: StateLabel;
+  startS: number;
+  seconds: number;
+  /** Alert onsets that rise through the level inside the segment. */
+  onsets: Record<ScoredLevel, number>;
+  /** Share of the segment's time spent at >= level (%). */
+  timeAtPct: Record<ScoredLevel, number | null>;
+  /** Seconds from the segment start to the first frame at >= level. */
+  firstAlertS: Record<ScoredLevel, number | null>;
+}
+
+export function scoreStateSegments(frames: ReplayFrame[], labels: LabelSegment[]): StateSegmentScore[] {
+  const t = relTimes(frames);
+  const out: StateSegmentScore[] = [];
+  for (const l of labels) {
+    if (!isState(l.label)) continue;
+    const onsets: Record<ScoredLevel, number> = { ATTENTION: 0, WARNING: 0 };
+    const atSeconds: Record<ScoredLevel, number> = { ATTENTION: 0, WARNING: 0 };
+    const firstAlertS: Record<ScoredLevel, number | null> = { ATTENTION: null, WARNING: null };
+    let prevSev: number | null = null;
+    let covered = 0;
+    for (let i = 0; i < frames.length; i++) {
+      if (t[i] < l.startS || t[i] >= l.endS) continue;
+      const sev = severity(frames[i].alertState);
+      const dt = i + 1 < frames.length ? Math.min(t[i + 1] - t[i], 0.5) : 0; // ignore long recording gaps
+      covered += dt;
+      for (const lv of LEVELS) {
+        const need = LEVEL_SEVERITY[lv];
+        if (sev >= need) {
+          atSeconds[lv] += dt;
+          if (firstAlertS[lv] === null) firstAlertS[lv] = t[i] - l.startS;
+          if (prevSev !== null && prevSev < need) onsets[lv] += 1;
+        }
+      }
+      prevSev = sev;
+    }
+    out.push({
+      label: l.label,
+      startS: l.startS,
+      seconds: covered,
+      onsets,
+      timeAtPct: {
+        ATTENTION: covered > 0 ? (100 * atSeconds.ATTENTION) / covered : null,
+        WARNING: covered > 0 ? (100 * atSeconds.WARNING) / covered : null,
+      },
+      firstAlertS,
+    });
+  }
+  return out;
+}
+
+export interface StateSummary {
+  label: StateLabel;
+  segments: number;
+  hours: number;
+  alertsPerHour: Record<ScoredLevel, number | null>;
+  timeAtPct: Record<ScoredLevel, number | null>;
+  /** Segments with at least one frame at >= level. */
+  segmentsAlerted: Record<ScoredLevel, number>;
+  medianFirstAlertS: Record<ScoredLevel, number | null>;
+}
+
+export interface StatePairwise {
+  /** The state expected to produce more alerts (e.g. DROWSY_STATE) ... */
+  higher: StateLabel;
+  /** ... compared with this one (e.g. ALERT_STATE), within the same participant. */
+  lower: StateLabel;
+  level: ScoredLevel;
+  /** Participants with both states recorded. */
+  participants: number;
+  /** Participants whose alerts per hour in `higher` exceed those in `lower`. */
+  higherWins: number;
+  ties: number;
+}
+
+export interface StateAggregate {
+  byState: StateSummary[];
+  pairwise: StatePairwise[];
+}
+
+export const STATE_PAIRS: [StateLabel, StateLabel][] = [
+  ["DROWSY_STATE", "ALERT_STATE"],
+  ["LOW_VIGILANCE", "ALERT_STATE"],
+  ["DROWSY_STATE", "LOW_VIGILANCE"],
+];
+
+export function aggregateStates(perSession: { participant: string; states: StateSegmentScore[] }[]): StateAggregate {
+  const all = perSession.flatMap((p) => p.states);
+  const byState: StateSummary[] = [];
+  for (const label of STATE_LABELS) {
+    const segs = all.filter((s) => s.label === label);
+    if (segs.length === 0) continue;
+    const seconds = segs.reduce((a, s) => a + s.seconds, 0);
+    const hours = seconds / 3600;
+    const perLevel = (lv: ScoredLevel) => {
+      const secondsAt = segs.reduce((a, s) => a + ((s.timeAtPct[lv] ?? 0) * s.seconds) / 100, 0);
+      const firsts = segs.map((s) => s.firstAlertS[lv]).filter((x): x is number => x !== null);
+      return {
+        rate: hours > 0 ? segs.reduce((a, s) => a + s.onsets[lv], 0) / hours : null,
+        pct: seconds > 0 ? (100 * secondsAt) / seconds : null,
+        alerted: firsts.length,
+        first: quantile(firsts, 0.5),
+      };
+    };
+    const att = perLevel("ATTENTION");
+    const warn = perLevel("WARNING");
+    byState.push({
+      label,
+      segments: segs.length,
+      hours,
+      alertsPerHour: { ATTENTION: att.rate, WARNING: warn.rate },
+      timeAtPct: { ATTENTION: att.pct, WARNING: warn.pct },
+      segmentsAlerted: { ATTENTION: att.alerted, WARNING: warn.alerted },
+      medianFirstAlertS: { ATTENTION: att.first, WARNING: warn.first },
+    });
+  }
+
+  // Within-participant comparison: does the more drowsy state produce more alerts per hour?
+  type Totals = { onsets: Record<ScoredLevel, number>; seconds: number };
+  const byParticipant = new Map<string, Map<StateLabel, Totals>>();
+  for (const p of perSession) {
+    const m = byParticipant.get(p.participant) ?? new Map<StateLabel, Totals>();
+    for (const s of p.states) {
+      const cur = m.get(s.label) ?? { onsets: { ATTENTION: 0, WARNING: 0 }, seconds: 0 };
+      cur.onsets.ATTENTION += s.onsets.ATTENTION;
+      cur.onsets.WARNING += s.onsets.WARNING;
+      cur.seconds += s.seconds;
+      m.set(s.label, cur);
+    }
+    byParticipant.set(p.participant, m);
+  }
+  const pairwise: StatePairwise[] = [];
+  for (const [higher, lower] of STATE_PAIRS) {
+    for (const level of LEVELS) {
+      let participants = 0;
+      let higherWins = 0;
+      let ties = 0;
+      for (const m of byParticipant.values()) {
+        const hi = m.get(higher);
+        const lo = m.get(lower);
+        if (!hi || !lo || hi.seconds <= 0 || lo.seconds <= 0) continue;
+        participants++;
+        const rateHi = hi.onsets[level] / hi.seconds;
+        const rateLo = lo.onsets[level] / lo.seconds;
+        if (Math.abs(rateHi - rateLo) < 1e-12) ties++;
+        else if (rateHi > rateLo) higherWins++;
+      }
+      if (participants > 0) pairwise.push({ higher, lower, level, participants, higherWins, ties });
+    }
+  }
+  return { byState, pairwise };
+}
+
+export { NEGATIVE_LABELS, POSITIVE_LABELS, STATE_LABELS };

@@ -10,6 +10,10 @@
  *
  * Labels describe what the participant actually did (ground truth), never what the system
  * is expected to output. See docs/evaluation/EVALUATION_PROTOCOL.md.
+ *
+ * STATE labels describe a whole stretch of recording by the participant's condition rather than
+ * a discrete event (UTA-RLDD videos: alert / low vigilance / drowsy, self-reported). They are
+ * scored separately (alert rate and time at alert per state), never as events or false alarms.
  */
 
 import fs from "node:fs";
@@ -18,12 +22,15 @@ import fs from "node:fs";
 export const NEGATIVE_LABELS = ["NORMAL_DRIVING", "MIRROR_CHECK", "DASHBOARD_GLANCE", "TALKING"] as const;
 /** Events the system should respond to. */
 export const POSITIVE_LABELS = ["EYE_CLOSURE", "HEAD_NOD", "LOOK_AWAY", "YAWN"] as const;
+/** Whole-segment driver condition (public datasets such as UTA-RLDD); scored per state. */
+export const STATE_LABELS = ["ALERT_STATE", "LOW_VIGILANCE", "DROWSY_STATE"] as const;
 /** Ignored by scoring (setup, calibration, the sync cue, anything off-script). */
 export const IGNORED_LABELS = ["SYNC_RIGHT_MIRROR", "EXCLUDE"] as const;
 
 export type NegativeLabel = (typeof NEGATIVE_LABELS)[number];
 export type PositiveLabel = (typeof POSITIVE_LABELS)[number];
-export type LabelName = NegativeLabel | PositiveLabel | (typeof IGNORED_LABELS)[number];
+export type StateLabel = (typeof STATE_LABELS)[number];
+export type LabelName = NegativeLabel | PositiveLabel | StateLabel | (typeof IGNORED_LABELS)[number];
 
 export interface LabelSegment {
   startS: number;
@@ -32,7 +39,7 @@ export interface LabelSegment {
   note: string;
 }
 
-const ALL_LABELS = new Set<string>([...NEGATIVE_LABELS, ...POSITIVE_LABELS, ...IGNORED_LABELS]);
+const ALL_LABELS = new Set<string>([...NEGATIVE_LABELS, ...POSITIVE_LABELS, ...STATE_LABELS, ...IGNORED_LABELS]);
 
 export function isNegative(l: LabelName): l is NegativeLabel {
   return (NEGATIVE_LABELS as readonly string[]).includes(l);
@@ -40,6 +47,10 @@ export function isNegative(l: LabelName): l is NegativeLabel {
 
 export function isPositive(l: LabelName): l is PositiveLabel {
   return (POSITIVE_LABELS as readonly string[]).includes(l);
+}
+
+export function isState(l: LabelName): l is StateLabel {
+  return (STATE_LABELS as readonly string[]).includes(l);
 }
 
 export function parseLabelsCsv(text: string, sourceName = "labels.csv"): LabelSegment[] {
