@@ -34,7 +34,7 @@ const ALERT_STAGES: AlertStage[] = [
     bgTint: "color-mix(in srgb, var(--safe) 10%, transparent)",
     borderTint: "color-mix(in srgb, var(--safe) 36%, transparent)",
     icon: ShieldCheck,
-    riskScore: 12,
+    riskScore: 0,
     responseAction: "Silent passive telemetry · Mirror checks suppressed",
     description:
       "Eye closure duration and blink reopening velocity remain well within your 4-zone personalized baseline.",
@@ -47,7 +47,7 @@ const ALERT_STAGES: AlertStage[] = [
     bgTint: "color-mix(in srgb, var(--warning) 11%, transparent)",
     borderTint: "color-mix(in srgb, var(--warning) 44%, transparent)",
     icon: AlertTriangle,
-    riskScore: 58,
+    riskScore: 67,
     responseAction: "Visual HUD highlight · Gentle pre-alert chime",
     description:
       "Rising 60s rolling PERCLOS and sluggish blink recovery persist beyond transient noise, cueing an early non-startling warning.",
@@ -60,7 +60,7 @@ const ALERT_STAGES: AlertStage[] = [
     bgTint: "color-mix(in srgb, var(--critical) 12%, transparent)",
     borderTint: "color-mix(in srgb, var(--critical) 48%, transparent)",
     icon: BellRing,
-    riskScore: 92,
+    riskScore: 100,
     responseAction: "Priority acoustic alarm · Reliable ACK & event log",
     description:
       "Prolonged eye closure (≥ 1.1s microsleep override) or sustained high fatigue triggers immediate multi-tier acoustic intervention.",
@@ -226,7 +226,7 @@ export function AlertProgressionSection() {
             {/* Composite Fatigue Gauge */}
             <div className="shrink-0 w-full lg:w-56 space-y-2 rounded-xl border border-border bg-background/90 p-4">
               <div className="flex items-center justify-between text-[11px] font-mono">
-                <span className="text-muted-foreground">RISK INDEX</span>
+                <span className="text-muted-foreground">ALERT SEVERITY</span>
                 <span
                   className="font-bold tabular-nums"
                   style={{ color: current.color }}

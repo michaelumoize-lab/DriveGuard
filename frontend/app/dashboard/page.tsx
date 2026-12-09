@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { formatSeverity } from "@/lib/ai/severity";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { FormattedTimestamp } from "@/components/ui/formatted-timestamp";
 import {
@@ -501,7 +502,7 @@ export default async function DashboardPage() {
                           </Badge>
                         </td>
                         <td className="py-2.5 px-3 font-mono tabular-nums font-medium">
-                          {(alert.riskScore * 100).toFixed(0)}%
+                          {formatSeverity(alert.riskScore).step}
                         </td>
                         <td className="py-2.5 px-3">
                           <Badge variant="outline" className="text-[10px] font-mono">

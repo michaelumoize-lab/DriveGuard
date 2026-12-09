@@ -25,6 +25,53 @@ interface ObservationInterval {
   isClosed: boolean;
 }
 
+// PERCLOS P80 line (port of profile_validation.py, Fix 10). P80 counts time the eyelid is
+// >= 80 % closed. With open EAR `o` and fully-closed EAR `c`, the P80 line is
+// EAR_P80 = o - 0.8 * (o - c) = o * (1 - 0.8 * f), where f = (o - c) / o is the fraction of
+// the open EAR lost at full closure. f is estimated from the driver's measured blink
+// amplitude (>= 3 blinks); otherwise a population value is used. Blink minima sampled at
+// ~15-30 fps under-read full closure, so the measured fraction is clamped.
+export const POPULATION_CLOSED_FRACTION = 0.75;
+export const MIN_CLOSED_FRACTION = 0.55;
+export const MAX_CLOSED_FRACTION = 0.9;
+export const MIN_BLINKS_FOR_MEASURED_AMPLITUDE = 3;
+
+/** Fraction of the open EAR lost at full closure. */
+export function estimateClosedFraction(
+  blinkAmplitude: number | null | undefined,
+  blinksSampled: number,
+  centerOpenEar: number | null | undefined
+): number {
+  if (
+    blinkAmplitude !== null &&
+    blinkAmplitude !== undefined &&
+    blinksSampled >= MIN_BLINKS_FOR_MEASURED_AMPLITUDE &&
+    centerOpenEar !== null &&
+    centerOpenEar !== undefined &&
+    centerOpenEar > 0.0 &&
+    Number.isFinite(blinkAmplitude)
+  ) {
+    return Math.min(MAX_CLOSED_FRACTION, Math.max(MIN_CLOSED_FRACTION, blinkAmplitude / centerOpenEar));
+  }
+  return POPULATION_CLOSED_FRACTION;
+}
+
+/**
+ * EAR below which the eye counts as >= 80 % closed for PERCLOS (P80).
+ * Never above the blink/closure threshold, so P80 is always the stricter test.
+ */
+export function computePerclosP80Threshold(
+  openEar: number,
+  closureThreshold: number,
+  closedFraction: number = POPULATION_CLOSED_FRACTION
+): number {
+  if (!(Number.isFinite(openEar) && openEar > 0.0)) {
+    return closureThreshold;
+  }
+  const p80 = openEar * (1.0 - 0.8 * closedFraction);
+  return Math.min(closureThreshold, Math.max(0.0, p80));
+}
+
 export class PerclosCalculator {
   public windowSec: number;
   public minCoveragePct: number;

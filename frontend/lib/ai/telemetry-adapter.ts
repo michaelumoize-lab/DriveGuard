@@ -11,6 +11,7 @@ import {
   OperationalState as TelemetryOperationalState,
 } from "@/types/telemetry";
 import { DetectionTelemetry, DrowsinessState, OperationalState } from "./types";
+import { severityScoreForState } from "./severity";
 
 export function convertBrowserTelemetryToFrameTelemetry(
   t: DetectionTelemetry,
@@ -54,16 +55,10 @@ export function convertBrowserTelemetryToFrameTelemetry(
       ? "MONITORING_ACTIVE"
       : "MONITORING_UNAVAILABLE";
 
+  // G8: `risk_score` is the normalised severity level (NORMAL 0, ATTENTION 0.33, WARNING 0.67,
+  // CRITICAL 1.0), not a risk probability. Same scale as backend/app/ai/severity.py.
   const riskScore =
-    displayState === "MONITORING_UNAVAILABLE"
-      ? 0.0
-      : displayState === "CRITICAL"
-        ? 0.95
-        : displayState === "WARNING"
-          ? authAlertState === "WARNING"
-            ? 0.65
-            : 0.45
-          : 0.05;
+    displayState === "MONITORING_UNAVAILABLE" ? 0.0 : severityScoreForState(authAlertState);
 
   const closureThreshold = t.earClosureThreshold ?? 0.20;
   const blinkRatePerMin = t.blinkCount60s ?? 0;

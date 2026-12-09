@@ -1,0 +1,45 @@
+start_s,end_s,label,note
+0,3,SYNC_RIGHT_MIRROR,sync cue: hold a look at the RIGHT mirror for 3 s
+3,63,NORMAL_DRIVING,look at the road; blink naturally
+63,64.5,MIRROR_CHECK,left mirror glance (round 1)
+64.5,72.5,NORMAL_DRIVING,look at the road; blink naturally
+72.5,74,MIRROR_CHECK,right mirror glance (round 1)
+74,82,NORMAL_DRIVING,look at the road; blink naturally
+82,83.5,DASHBOARD_GLANCE,speedometer glance (round 1)
+83.5,91.5,NORMAL_DRIVING,look at the road; blink naturally
+91.5,93,MIRROR_CHECK,left mirror glance (round 2)
+93,101,NORMAL_DRIVING,look at the road; blink naturally
+101,102.5,MIRROR_CHECK,right mirror glance (round 2)
+102.5,110.5,NORMAL_DRIVING,look at the road; blink naturally
+110.5,112,DASHBOARD_GLANCE,speedometer glance (round 2)
+112,120,NORMAL_DRIVING,look at the road; blink naturally
+120,121.5,MIRROR_CHECK,left mirror glance (round 3)
+121.5,129.5,NORMAL_DRIVING,look at the road; blink naturally
+129.5,131,MIRROR_CHECK,right mirror glance (round 3)
+131,139,NORMAL_DRIVING,look at the road; blink naturally
+139,140.5,DASHBOARD_GLANCE,speedometer glance (round 3)
+140.5,148.5,NORMAL_DRIVING,look at the road; blink naturally
+148.5,178.5,TALKING,talk continuously (answer questions / read aloud)
+178.5,208.5,NORMAL_DRIVING,look at the road; blink naturally
+208.5,209,EYE_CLOSURE,close both eyes for 0.5 s
+209,274,NORMAL_DRIVING,look at the road; blink naturally
+274,275,EYE_CLOSURE,close both eyes for 1 s
+275,340,NORMAL_DRIVING,look at the road; blink naturally
+340,341.5,EYE_CLOSURE,close both eyes for 1.5 s
+341.5,406.5,NORMAL_DRIVING,look at the road; blink naturally
+406.5,408.5,EYE_CLOSURE,close both eyes for 2 s
+408.5,473.5,NORMAL_DRIVING,look at the road; blink naturally
+473.5,476.5,EYE_CLOSURE,close both eyes for 3 s
+476.5,541.5,NORMAL_DRIVING,look at the road; blink naturally
+541.5,543,HEAD_NOD,slow nod down with eyes closed; then recover (rep 1)
+543,608,NORMAL_DRIVING,look at the road; blink naturally
+608,609.5,HEAD_NOD,slow nod down with eyes closed; then recover (rep 2)
+609.5,674.5,NORMAL_DRIVING,look at the road; blink naturally
+674.5,679.5,LOOK_AWAY,look down at the phone / passenger footwell for 5 s (rep 1)
+679.5,709.5,NORMAL_DRIVING,look at the road; blink naturally
+709.5,714.5,LOOK_AWAY,look down at the phone / passenger footwell for 5 s (rep 2)
+714.5,744.5,NORMAL_DRIVING,look at the road; blink naturally
+744.5,748.5,YAWN,yawn (rep 1)
+748.5,788.5,NORMAL_DRIVING,look at the road; blink naturally
+788.5,792.5,YAWN,yawn (rep 2)
+792.5,832.5,NORMAL_DRIVING,look at the road; blink naturally

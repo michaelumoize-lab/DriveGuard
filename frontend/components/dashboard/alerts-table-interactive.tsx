@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { formatSeverity } from "@/lib/ai/severity";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
@@ -118,12 +119,12 @@ export function AlertsTableInteractive({
               <tr>
                 <th scope="col" className="py-2.5 px-3 font-medium">Timestamp</th>
                 <th scope="col" className="py-2.5 px-3 font-medium">Severity</th>
-                <th scope="col" className="py-2.5 px-3 font-medium">Risk Score</th>
+                <th scope="col" className="py-2.5 px-3 font-medium" title="Alert severity level (1 = attention, 2 = warning, 3 = critical). Not a risk probability.">Severity Level</th>
                 <th scope="col" className="py-2.5 px-3 font-medium">EAR</th>
                 <th scope="col" className="py-2.5 px-3 font-medium">PERCLOS (60s)</th>
                 <th scope="col" className="py-2.5 px-3 font-medium">Gaze Zone</th>
                 <th scope="col" className="py-2.5 px-3 font-medium">Explainable Reasons</th>
-                <th scope="col" className="py-2.5 px-3 font-medium">Cascade Authority</th>
+                <th scope="col" className="py-2.5 px-3 font-medium" title="Legacy compatibility field from the retired CNN cascade design">Decision Source (legacy)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -145,7 +146,7 @@ export function AlertsTableInteractive({
                     </Badge>
                   </td>
                   <td className="py-2.5 px-3 font-mono font-semibold">
-                    {(a.riskScore * 100).toFixed(0)}%
+                    {formatSeverity(a.riskScore).step}
                   </td>
                   <td className="py-2.5 px-3 font-mono">{a.earValue.toFixed(3)}</td>
                   <td className="py-2.5 px-3 font-mono">{a.perclosPct.toFixed(1)}%</td>

@@ -1,0 +1,18 @@
+C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\scripts\analyze-browser-recording.ts:782
+    throw new Error(`Recordings directory not found: ${recordingsRoot}`);
+          ^
+
+Error: Recordings directory not found: C:\Users\Michael Umoize\Desktop\DriveGuard\data\recordings
+    at findLatestRecordingDir (C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\scripts\analyze-browser-recording.ts:782:11)
+    at main (C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\scripts\analyze-browser-recording.ts:819:7)
+    at fs (C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\scripts\analyze-browser-recording.ts:851:3)
+    at Object.<anonymous> (C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\scripts\analyze-browser-recording.ts:852:1)
+    at Module._compile (node:internal/modules/cjs/loader:1781:14)
+    at Object.transformer (C:\Users\Michael Umoize\Desktop\DriveGuard\frontend\node_modules\tsx\dist\register-CeSc3Ioe.cjs:9:3619)
+    at Module.load (node:internal/modules/cjs/loader:1505:32)
+    at Function._load (node:internal/modules/cjs/loader:1309:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+    at loadCJSModuleWithModuleLoad (node:internal/modules/esm/translators:335:3)
+
+Node.js v22.23.1
+EXIT=1

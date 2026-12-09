@@ -151,7 +151,15 @@ async def ingest_session_frame(
     """
     Process a single uploaded image frame (JPEG/PNG/WebP bytes) through the session's
     authoritative `LocalMonitoringService` (`DrowsinessEngine`) and return structured telemetry.
+
+    G9: disabled unless `REMOTE_FRAME_INGEST_ENABLED=true` (raw frames are not accepted over
+    the network by default).
     """
+    if not settings.REMOTE_FRAME_INGEST_ENABLED:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Remote frame ingestion is disabled (set REMOTE_FRAME_INGEST_ENABLED=true to enable).",
+        )
     engine = session_manager.get_session(session_id)
     if engine is None:
         raise HTTPException(

@@ -8,9 +8,13 @@
  * - Mathematical threshold feasibility verification:
  *     span = ear_median - c >= 0.040, c < r, r - c >= 0.025, ear_median - r >= 0.015
  * - Crash-safe rejection handling, step skipping, and single-zone recalibration
+ * - Fix 11: optional time-based step completion and open-eye sample filtering
+ * - Fix 12: in-session blink detection on the CENTER step (measured blink duration, rate,
+ *   amplitude and P80 baseline PERCLOS instead of population defaults)
  */
 
 import { isValidRotationMatrix, matMul3x3, transpose3x3 } from "./head-pose";
+import { computePerclosP80Threshold, estimateClosedFraction } from "./perclos";
 import {
   CalibrationProgress,
   CalibrationTarget,
@@ -152,6 +156,73 @@ export const DEFAULT_INITIAL_CENTER_MAX_YAW_DEG = 32.0;
 export const DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG = -18.0;
 export const DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG = 22.0;
 
+// Mirror calibration minimum relative yaw aligned with live head-pose zones (+/-14°) so slight
+// head shifts (7-13°) never count as LEFT_MIRROR or RIGHT_MIRROR samples.
+export const DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG = 14.0;
+
+// Fix 11: recommended minimum ALIGNED collection time per zone (seconds of steady, in-zone,
+// good-quality frames). Pass as `minCollectionSecByZone` to make each step time-based
+// instead of ending after a fixed number of samples.
+export const RECOMMENDED_MIN_COLLECTION_SEC: Record<string, number> = {
+  [PoseZone.CENTER]: 20.0,
+  [PoseZone.LEFT_MIRROR]: 5.0,
+  [PoseZone.RIGHT_MIRROR]: 5.0,
+  [PoseZone.DASHBOARD]: 5.0,
+};
+
+// Fix 11: open-eye baseline sample filter (fractions of the zone's provisional median).
+export const OPEN_EYE_SAMPLE_MIN_RATIO = 0.8;
+export const OPEN_EYE_SAMPLE_MAX_RATIO = 1.25;
+
+// Fix 12: in-session blink detection on the CENTER step.
+export const SESSION_BLINK_CLOSE_RATIO = 0.75;
+export const SESSION_BLINK_REOPEN_RATIO = 0.88;
+export const SESSION_BLINK_MIN_MS = 60.0;
+export const SESSION_BLINK_MAX_MS = 700.0;
+export const SESSION_BLINK_MIN_OPEN_SAMPLES = 20;
+// Per-frame cap on collection time so a stalled camera cannot fill a step.
+const MAX_COLLECTION_FRAME_DT_SEC = 0.25;
+// Settle window trimmed from CENTER rotation candidates (motion right after starting).
+const CENTER_ROTATION_SETTLE_MS = 750.0;
+
+/** Blink measured from raw EAR during calibration (no velocity profile, so no RCR). */
+export interface SessionBlink {
+  startTsMs: number;
+  durationMs: number;
+  amplitude: number;
+}
+
+/**
+ * Indices of samples representing a steady OPEN eye: within
+ * [OPEN_EYE_SAMPLE_MIN_RATIO, OPEN_EYE_SAMPLE_MAX_RATIO] x provisional median.
+ * Falls back to all indices when filtering would leave too few samples.
+ */
+export function filterOpenEyeSamples(values: number[]): number[] {
+  const all = values.map((_, i) => i);
+  if (values.length < 5) return all;
+  const med = computeMedian(values);
+  if (med <= 0.0) return all;
+  const lo = OPEN_EYE_SAMPLE_MIN_RATIO * med;
+  const hi = OPEN_EYE_SAMPLE_MAX_RATIO * med;
+  const kept = all.filter((i) => values[i] >= lo && values[i] <= hi);
+  if (kept.length < Math.max(3, Math.floor(values.length / 2))) return all;
+  return kept;
+}
+
+/** Linear-interpolated percentile (numpy default method). */
+export function computePercentile(values: number[], pct: number): number {
+  if (!values || values.length === 0) return 0.0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const rank = (Math.max(0, Math.min(100, pct)) / 100) * (sorted.length - 1);
+  const lo = Math.floor(rank);
+  const hi = Math.ceil(rank);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (rank - lo);
+}
+
+function clip(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
 export const CALIBRATION_STAGES: CalibrationTarget[] = [
   {
     zone: PoseZone.CENTER,
@@ -201,6 +272,8 @@ export interface GuidedCalibrationOptions {
   targetZone?: PoseZone | null;
   existingProfile?: DriverBehaviourProfileData | null;
   minSamplesPerZone?: number;
+  /** Fix 11: time-based step completion (seconds per zone). Undefined/null = sample-count mode. */
+  minCollectionSecByZone?: Record<string, number> | null;
 }
 
 export class GuidedCalibrationEngine {
@@ -224,6 +297,18 @@ export class GuidedCalibrationEngine {
   private _rejectionReason: string | undefined = undefined;
   private _generatedProfile: DriverBehaviourProfileData | undefined = undefined;
 
+  // Fix 11 / Fix 12 state
+  private _minCollectionSecByZone: Record<string, number> | null = null;
+  private _collectionSecByZone: Map<PoseZone, number> = new Map();
+  private _prevFrameTsMs: number | null = null;
+  private _sessionBlinks: SessionBlink[] = [];
+  private _sbStartTsMs: number | null = null;
+  private _sbMinEar: number = 1.0;
+  private _sbProvisionalOpen: number | null = null;
+  private _centerFrameEars: [number, number][] = []; // [dtSec, ear]
+  private _centerRotTimestamps: number[] = [];
+  private _centerStepStartTsMs: number | null = null;
+
   constructor(
     driverIdOrOptions: string | GuidedCalibrationOptions = "driver_default",
     isMirrored: boolean = false
@@ -241,6 +326,9 @@ export class GuidedCalibrationEngine {
       this._targetZone = driverIdOrOptions.targetZone ?? null;
       this._existingProfile = driverIdOrOptions.existingProfile ?? null;
       this._minSamplesOverride = driverIdOrOptions.minSamplesPerZone ?? null;
+      this._minCollectionSecByZone = driverIdOrOptions.minCollectionSecByZone
+        ? { ...driverIdOrOptions.minCollectionSecByZone }
+        : null;
       if (driverIdOrOptions.targetZone) {
         const matched = CALIBRATION_STAGES.find((s) => s.zone === driverIdOrOptions.targetZone);
         this._stages = matched ? [matched] : [...CALIBRATION_STAGES];
@@ -275,6 +363,18 @@ export class GuidedCalibrationEngine {
       this._zoneYawSamples.set(stage.zone, []);
     }
     this._centerRotMats = [];
+    this._centerRotTimestamps = [];
+    this._centerStepStartTsMs = null;
+    this._collectionSecByZone.clear();
+    for (const stage of this._stages) {
+      this._collectionSecByZone.set(stage.zone, 0.0);
+    }
+    this._prevFrameTsMs = null;
+    this._sessionBlinks = [];
+    this._sbStartTsMs = null;
+    this._sbMinEar = 1.0;
+    this._sbProvisionalOpen = null;
+    this._centerFrameEars = [];
     // For single peripheral-zone recalibration, reference the existing calibrated CENTER pose.
     // For full 4-zone calibration (or CENTER recalibration), start fresh at 0° until CENTER locks in.
     if (
@@ -345,10 +445,10 @@ export class GuidedCalibrationEngine {
     const relPitch = pitchDeg - this._learnedNeutralPitch;
 
     if (stage.zone === PoseZone.LEFT_MIRROR) {
-      if (relYaw < 7.0) {
+      if (relYaw < DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG) {
         return {
           aligned: false,
-          feedback: `Turn head slightly left toward ${stage.label} (need +7°, current ${relYaw >= 0 ? "+" : ""}${Math.round(relYaw)}°).`,
+          feedback: `Turn head left toward ${stage.label} (need +${DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG}°, current ${relYaw >= 0 ? "+" : ""}${Math.round(relYaw)}°).`,
         };
       }
       if (relYaw > 55.0) {
@@ -367,10 +467,10 @@ export class GuidedCalibrationEngine {
     }
 
     if (stage.zone === PoseZone.RIGHT_MIRROR) {
-      if (relYaw > -7.0) {
+      if (relYaw > -DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG) {
         return {
           aligned: false,
-          feedback: `Turn head slightly right toward ${stage.label} (need -7°, current ${relYaw >= 0 ? "+" : ""}${Math.round(relYaw)}°).`,
+          feedback: `Turn head right toward ${stage.label} (need -${DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG}°, current ${relYaw >= 0 ? "+" : ""}${Math.round(relYaw)}°).`,
         };
       }
       if (relYaw < -70.0) {
@@ -411,6 +511,109 @@ export class GuidedCalibrationEngine {
     }
 
     return { aligned: true, feedback: stage.description };
+  }
+
+  /** Fix 11: required aligned collection time for this stage, or null (sample-count mode). */
+  private _minCollectionSecFor(stage: CalibrationTarget): number | null {
+    if (!this._minCollectionSecByZone) return null;
+    const v = this._minCollectionSecByZone[stage.zone];
+    return v !== undefined && Number.isFinite(v) && v > 0 ? v : null;
+  }
+
+  private _isStageComplete(stage: CalibrationTarget): boolean {
+    const samples = (this._zoneEarSamples.get(stage.zone) || []).length;
+    const minSamples = this._minSamplesForStage(stage);
+    const needSec = this._minCollectionSecFor(stage);
+    if (needSec === null) return samples >= minSamples;
+    return (this._collectionSecByZone.get(stage.zone) ?? 0) >= needSec && samples >= minSamples;
+  }
+
+  private _stageProgressPct(stage: CalibrationTarget): number {
+    const samples = (this._zoneEarSamples.get(stage.zone) || []).length;
+    const minSamples = this._minSamplesForStage(stage);
+    const needSec = this._minCollectionSecFor(stage);
+    if (needSec === null) {
+      return Math.min(100, Math.round((samples / Math.max(1, minSamples)) * 100));
+    }
+    const timePct = Math.min(
+      100,
+      Math.floor(((this._collectionSecByZone.get(stage.zone) ?? 0) / needSec) * 100)
+    );
+    // Time-based completion still requires the minimum sample count.
+    return timePct >= 100 && samples < minSamples ? 99 : timePct;
+  }
+
+  /**
+   * Fix 12: lightweight EAR blink detector for the CENTER step, using the provisional open-eye
+   * median collected so far. Records duration and amplitude (no RCR).
+   */
+  private _updateSessionBlink(timestampMs: number, earValue: number, usable: boolean): void {
+    if (!usable || this._sbProvisionalOpen === null) {
+      this._sbStartTsMs = null;
+      return;
+    }
+    const m = this._sbProvisionalOpen;
+    if (this._sbStartTsMs === null) {
+      if (earValue < SESSION_BLINK_CLOSE_RATIO * m) {
+        this._sbStartTsMs = timestampMs;
+        this._sbMinEar = earValue;
+      }
+      return;
+    }
+    this._sbMinEar = Math.min(this._sbMinEar, earValue);
+    if (earValue >= SESSION_BLINK_REOPEN_RATIO * m) {
+      const duration = timestampMs - this._sbStartTsMs;
+      if (duration >= SESSION_BLINK_MIN_MS && duration <= SESSION_BLINK_MAX_MS) {
+        this._sessionBlinks.push({
+          startTsMs: this._sbStartTsMs,
+          durationMs: duration,
+          amplitude: Math.max(0.0, m - this._sbMinEar),
+        });
+      }
+      this._sbStartTsMs = null;
+    }
+  }
+
+  /** Blinks that informed the blink baseline (0 = prior/population defaults were used). */
+  public get blinksSampled(): number {
+    return this._sessionBlinks.length >= 2 ? this._sessionBlinks.length : 0;
+  }
+
+  public get sessionBlinks(): readonly SessionBlink[] {
+    return this._sessionBlinks;
+  }
+
+  /**
+   * Trim the initial settle window after CENTER starts whenever enough steady post-settle
+   * rotation candidates remain.
+   */
+  private _settledCenterRotMats(minCandidates: number = 10): number[][][] {
+    if (
+      this._centerStepStartTsMs !== null &&
+      this._centerRotTimestamps.length === this._centerRotMats.length
+    ) {
+      const cutoff = this._centerStepStartTsMs + CENTER_ROTATION_SETTLE_MS;
+      const trimmed = this._centerRotMats.filter((_, i) => this._centerRotTimestamps[i] >= cutoff);
+      if (trimmed.length >= minCandidates) return trimmed;
+    }
+    return this._centerRotMats;
+  }
+
+  /**
+   * Fix 12: percentage of steady CENTER time with EAR below the P80 line, measured during
+   * calibration. Null if there is too little data (< 10 s).
+   */
+  private _measuredCenterP80Perclos(amplitude: number, blinksSampled: number): number | null {
+    const totalS = this._centerFrameEars.reduce((acc, [dt]) => acc + dt, 0);
+    if (totalS < 10.0) return null;
+    const centerOpen = this._zoneEarSamples.get(PoseZone.CENTER) || [];
+    if (centerOpen.length < 5) return null;
+    const keep = filterOpenEyeSamples(centerOpen);
+    const openMed = computeMedian(keep.map((i) => centerOpen[i]));
+    const fraction = estimateClosedFraction(amplitude, blinksSampled, openMed);
+    const p80 = computePerclosP80Threshold(openMed, openMed, fraction);
+    const closedS = this._centerFrameEars.reduce((acc, [dt, e]) => acc + (e < p80 ? dt : 0), 0);
+    return clip((100.0 * closedS) / totalS, 0.0, 15.0);
   }
 
   private _minSamplesForStage(stage: CalibrationTarget): number {
@@ -501,7 +704,13 @@ export class GuidedCalibrationEngine {
 
     const stage = this._stages[this._stageIndex];
     const samples = this._zoneEarSamples.get(stage.zone) || [];
-    const minSamplesNeeded = this._minSamplesForStage(stage);
+    const frameDtSec =
+      this._prevFrameTsMs !== null && timestampMs > this._prevFrameTsMs
+        ? Math.min((timestampMs - this._prevFrameTsMs) / 1000.0, MAX_COLLECTION_FRAME_DT_SEC)
+        : 0.0;
+    if (Number.isFinite(timestampMs)) {
+      this._prevFrameTsMs = timestampMs;
+    }
 
     const alignment = this._evaluateZoneAlignment(stage, pitchDeg, yawDeg);
     const inZone =
@@ -534,6 +743,22 @@ export class GuidedCalibrationEngine {
       const isBlinkDip =
         runningMedian !== null && rawWeightedEar < 0.72 * runningMedian;
 
+      if (!motionJump) {
+        // Fix 11: steady, aligned, good-quality time counts toward the step (blinks included).
+        this._collectionSecByZone.set(
+          stage.zone,
+          (this._collectionSecByZone.get(stage.zone) ?? 0) + frameDtSec
+        );
+        if (stage.zone === PoseZone.CENTER) {
+          // Fix 12: every steady CENTER frame (blinks included) feeds the session blink
+          // detector and the measured baseline PERCLOS.
+          this._centerFrameEars.push([frameDtSec, rawWeightedEar]);
+          this._updateSessionBlink(timestampMs, rawWeightedEar, true);
+        }
+      } else if (stage.zone === PoseZone.CENTER) {
+        this._updateSessionBlink(timestampMs, 0.0, false);
+      }
+
       if (motionJump) {
         rejectedTransient = true;
         guidanceText = "Hold head steady for a moment while sampling…";
@@ -549,11 +774,22 @@ export class GuidedCalibrationEngine {
         this._zoneYawSamples.get(stage.zone)?.push(yawDeg);
 
         if (stage.zone === PoseZone.CENTER && rotMat && isValidRotationMatrix(rotMat, 1e-4)) {
+          if (this._centerStepStartTsMs === null) {
+            this._centerStepStartTsMs = timestampMs;
+          }
           this._centerRotMats.push(rotMat.map((r) => [...r]));
+          this._centerRotTimestamps.push(timestampMs);
+        }
+        if (stage.zone === PoseZone.CENTER && samples.length >= SESSION_BLINK_MIN_OPEN_SAMPLES) {
+          this._sbProvisionalOpen = computeMedian(samples.slice(-300));
         }
       }
     } else {
       this._stageStartTs = null;
+      if (stage.zone === PoseZone.CENTER) {
+        // Frame failed the quality gate: an in-flight session blink cannot be timed reliably.
+        this._updateSessionBlink(timestampMs, 0.0, false);
+      }
     }
 
     if (hasFace && Number.isFinite(yawDeg) && Number.isFinite(pitchDeg)) {
@@ -561,12 +797,7 @@ export class GuidedCalibrationEngine {
       this._prevPitchDeg = pitchDeg;
     }
 
-    const zoneProgressPct = Math.min(
-      100,
-      Math.round((samples.length / Math.max(1, minSamplesNeeded)) * 100)
-    );
-
-    if (zoneProgressPct >= 100) {
+    if (this._isStageComplete(stage)) {
       if (stage.zone === PoseZone.CENTER) {
         this._lockLearnedNeutralFromCenterSamples();
       }
@@ -581,11 +812,7 @@ export class GuidedCalibrationEngine {
     }
 
     const activeStage = this._stages[Math.min(this._stageIndex, this._stages.length - 1)];
-    const activeSamples = this._zoneEarSamples.get(activeStage.zone) || [];
-    const activeZonePct = Math.min(
-      100,
-      Math.round((activeSamples.length / Math.max(1, this._minSamplesForStage(activeStage))) * 100)
-    );
+    const activeZonePct = this._stageProgressPct(activeStage);
     const overallProgressPct = Math.min(
       100,
       Math.round(
@@ -612,7 +839,12 @@ export class GuidedCalibrationEngine {
     this._isCompleted = true;
 
     const rawCenterEars = this._zoneEarSamples.get(PoseZone.CENTER) || [];
-    const trimmedCenter = bilateralTrim(rawCenterEars, 0.10);
+    // Fix 11: drop partial-blink / noisy frames relative to the provisional median, then keep
+    // the bilateral 10 % trim for residual outliers.
+    const trimmedCenter = bilateralTrim(
+      filterOpenEyeSamples(rawCenterEars).map((i) => rawCenterEars[i]),
+      0.10
+    );
 
     let centerMed: number;
     let centerMad: number;
@@ -628,7 +860,7 @@ export class GuidedCalibrationEngine {
       centerYaw = computeMedian(
         bilateralTrim(this._zoneYawSamples.get(PoseZone.CENTER) || [], 0.10)
       );
-      neutralRotMat = computeSo3Medoid(this._centerRotMats);
+      neutralRotMat = computeSo3Medoid(this._settledCenterRotMats());
     } else if (this._existingProfile && this._stages.length === 1 && this._stages[0].zone !== PoseZone.CENTER) {
       // Single peripheral-zone recalibration: preserve existing calibrated CENTER reference
       centerMed = this._existingProfile.centerEarMedian;
@@ -656,7 +888,10 @@ export class GuidedCalibrationEngine {
 
     for (const stage of CALIBRATION_STAGES) {
       const rawEars = this._zoneEarSamples.get(stage.zone) || [];
-      const trimmedEars = bilateralTrim(rawEars, 0.10);
+      const trimmedEars = bilateralTrim(
+        filterOpenEyeSamples(rawEars).map((i) => rawEars[i]),
+        0.10
+      );
       const pitches = bilateralTrim(this._zonePitchSamples.get(stage.zone) || [], 0.10);
       const yaws = bilateralTrim(this._zoneYawSamples.get(stage.zone) || [], 0.10);
 
@@ -716,6 +951,36 @@ export class GuidedCalibrationEngine {
           ? "THREE_ZONE"
           : "CENTER_ONLY";
 
+    // Fix 12: blink baseline measured from raw EAR during the CENTER step. Duration, rate and
+    // amplitude are measured; RCR needs a velocity profile, so it keeps the prior/population value.
+    const existing = this._existingProfile;
+    let blinkDurationMedianMs = existing?.blinkDurationMedianMs ?? 235.0;
+    let blinkDurationMadMs = existing?.blinkDurationMadMs ?? 40.0;
+    let blinkFreqMedianPerMin = existing?.blinkFreqMedianPerMin ?? 16.0;
+    let blinkFreqMadPerMin = existing?.blinkFreqMadPerMin ?? 4.5;
+    let blinkAmplitudeMedian = existing?.blinkAmplitudeMedian ?? 0.14;
+    let temporalBlinksSampled = existing?.temporalBlinksSampled ?? 0;
+    let baselinePerclosPct = existing?.baselinePerclosPct ?? 3.5;
+    const blinksSampled = this.blinksSampled;
+    if (blinksSampled > 0) {
+      const durs = this._sessionBlinks.map((b) => clip(b.durationMs, 70.0, 520.0));
+      [blinkDurationMedianMs, blinkDurationMadMs] = computeMedianAndScaledMad(durs, 35.0);
+      // Upper-quartile amplitude: blink minima at 15-30 fps under-read full closure.
+      blinkAmplitudeMedian = clip(
+        computePercentile(this._sessionBlinks.map((b) => b.amplitude), 75),
+        0.04,
+        0.38
+      );
+      const observedSec = Math.max(10.0, this._collectionSecByZone.get(PoseZone.CENTER) ?? 0);
+      blinkFreqMedianPerMin = clip(blinksSampled / (observedSec / 60.0), 5.0, 38.0);
+      blinkFreqMadPerMin = 4.5;
+      temporalBlinksSampled = blinksSampled;
+    }
+    const measuredP80 = this._measuredCenterP80Perclos(blinkAmplitudeMedian, temporalBlinksSampled);
+    if (measuredP80 !== null) {
+      baselinePerclosPct = measuredP80;
+    }
+
     this._generatedProfile = {
       driverId: this._driverId,
       engineType: "BROWSER",
@@ -725,19 +990,19 @@ export class GuidedCalibrationEngine {
       calibrationMode,
       centerEarMedian: Number(centerMed.toFixed(4)),
       centerEarMadScaled: Number(centerMad.toFixed(4)),
-      blinkDurationMedianMs: this._existingProfile?.blinkDurationMedianMs ?? 235.0,
-      blinkDurationMadMs: this._existingProfile?.blinkDurationMadMs ?? 40.0,
+      blinkDurationMedianMs: Number(blinkDurationMedianMs.toFixed(1)),
+      blinkDurationMadMs: Number(blinkDurationMadMs.toFixed(1)),
       blinkRcrMedian: this._existingProfile?.blinkRcrMedian ?? 0.95,
       blinkRcrMad: this._existingProfile?.blinkRcrMad ?? 0.18,
-      blinkFreqMedianPerMin: this._existingProfile?.blinkFreqMedianPerMin ?? 16.0,
-      blinkFreqMadPerMin: this._existingProfile?.blinkFreqMadPerMin ?? 4.5,
+      blinkFreqMedianPerMin: Number(blinkFreqMedianPerMin.toFixed(2)),
+      blinkFreqMadPerMin,
       neutralPitchDeg: Number(centerPitch.toFixed(1)),
       neutralYawDeg: Number(centerYaw.toFixed(1)),
       calibrationReliability: calibratedZonesCaptured >= 4 ? 0.92 : 0.82,
       activeCenterEarMedian: Number(centerMed.toFixed(4)),
-      baselinePerclosPct: this._existingProfile?.baselinePerclosPct ?? 3.5,
-      blinkAmplitudeMedian: this._existingProfile?.blinkAmplitudeMedian ?? 0.14,
-      temporalBlinksSampled: this._existingProfile?.temporalBlinksSampled ?? 0,
+      baselinePerclosPct: Number(baselinePerclosPct.toFixed(2)),
+      blinkAmplitudeMedian: Number(blinkAmplitudeMedian.toFixed(4)),
+      temporalBlinksSampled,
       temporalWindowSec: 120.0,
       sensitivityLevel: this._existingProfile?.sensitivityLevel ?? "STANDARD",
       version: 1,

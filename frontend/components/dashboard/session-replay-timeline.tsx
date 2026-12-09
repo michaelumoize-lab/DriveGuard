@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { formatSeverity } from "@/lib/ai/severity";
 import {
   Area,
   AreaChart,
@@ -291,7 +292,7 @@ export function SessionReplayTimeline({
                     key={alert.id}
                     type="button"
                     onClick={() => handleSelectEvent(alert.id, alert.offsetSec)}
-                    title={`${alert.offsetLabel} — ${alert.severity} (Risk ${alert.riskPct}%)`}
+                    title={`${alert.offsetLabel} — ${alert.severity} (Severity ${formatSeverity(alert.riskPct / 100).step})`}
                     aria-label={`Jump to ${alert.severity} event at ${alert.offsetLabel}`}
                     style={{ left: `${leftPct}%` }}
                     className={`absolute -top-2 -translate-x-1/2 w-3.5 h-6 rounded-sm border transition-transform cursor-pointer ${
@@ -315,7 +316,7 @@ export function SessionReplayTimeline({
         </CardContent>
       </Card>
 
-      {/* Physiological & Risk Trend Chart */}
+      {/* Physiological & Severity Trend Chart */}
       {chartData.length >= 2 && (
         <Card className="border-border/80">
           <CardHeader className="py-3 px-4 flex flex-row items-center justify-between gap-2 space-y-0 border-b border-border/60">
@@ -333,7 +334,7 @@ export function SessionReplayTimeline({
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                PERCLOS &amp; Risk %
+                PERCLOS % &amp; Alert Severity
               </button>
               <button
                 type="button"
@@ -388,7 +389,7 @@ export function SessionReplayTimeline({
                     <Area
                       type="monotone"
                       dataKey="riskPct"
-                      name="Risk Score (%)"
+                      name="Alert Severity (% of critical)"
                       stroke="#ef4444"
                       fill="url(#riskGrad)"
                       strokeWidth={2}
@@ -484,7 +485,7 @@ export function SessionReplayTimeline({
                       <span className="font-mono text-xs font-semibold">{alert.offsetLabel}</span>
                     </div>
                     <span className="font-mono text-xs text-muted-foreground">
-                      Risk {alert.riskPct}%
+                      Severity {formatSeverity(alert.riskPct / 100).step}
                     </span>
                   </div>
                   <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground font-mono">
@@ -530,10 +531,10 @@ export function SessionReplayTimeline({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 rounded-lg border border-border bg-muted/20">
                   <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Risk Score
+                    Severity Level
                   </span>
                   <div className="text-lg font-bold font-mono mt-0.5">
-                    {selectedAlert.riskPct}%
+                    {formatSeverity(selectedAlert.riskPct / 100).step}
                   </div>
                 </div>
 
@@ -572,7 +573,7 @@ export function SessionReplayTimeline({
                   </div>
                   <div className="text-[10px] font-mono text-muted-foreground flex items-center gap-1 mt-0.5">
                     <Cpu className="size-3" />
-                    {selectedAlert.cascadeDecision}
+                    {selectedAlert.cascadeDecision} (legacy)
                   </div>
                 </div>
               </div>

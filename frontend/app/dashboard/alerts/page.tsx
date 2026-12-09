@@ -7,6 +7,7 @@ import { ShieldAlert } from "lucide-react";
 import { AlertsTableInteractive } from "@/components/dashboard/alerts-table-interactive";
 import { DataExportButton } from "@/components/dashboard/data-export-button";
 import type { SerializedAlertItem } from "@/components/dashboard/sessions-table-interactive";
+import { formatSeverity } from "@/lib/ai/severity";
 
 export const dynamic = "force-dynamic";
 
@@ -50,12 +51,14 @@ export default async function AlertsPage({ searchParams }: AlertsPageProps) {
   const exportRecords = alerts.map((a) => ({
     createdAt: a.createdAt,
     severity: a.severity,
-    riskScorePct: (a.riskScore * 100).toFixed(1),
+    // G8: normalised severity level (0-1), not a risk probability.
+    severityScore: a.riskScore.toFixed(2),
+    severityLevel: formatSeverity(a.riskScore).label,
     earValue: a.earValue.toFixed(3),
     perclosPct: a.perclosPct.toFixed(1),
     poseZone: a.poseZone,
     reasons: a.reasons.join("; "),
-    cascadeDecision: a.cascadeDecision,
+    cascadeDecisionLegacy: a.cascadeDecision,
   }));
 
   return (

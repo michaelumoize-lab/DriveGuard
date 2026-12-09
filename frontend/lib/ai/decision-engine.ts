@@ -31,6 +31,7 @@ export interface SensitivityPreset {
   severePerclosThresholdPct: number;
   prolongedBlinkThresholdMs: number;
   offRoadDistractionLimitMs: number;
+  mirrorZoneDistractionLimitMs: number;
   recoveryCriticalMs: number;
   recoveryWarningMs: number;
   recoveryAttentionMs: number;
@@ -51,6 +52,7 @@ export const SENSITIVITY_PRESETS: Record<SensitivityLevel, SensitivityPreset> = 
     severePerclosThresholdPct: 25.0,
     prolongedBlinkThresholdMs: 420.0,
     offRoadDistractionLimitMs: 2500.0,
+    mirrorZoneDistractionLimitMs: 4000.0,
     recoveryCriticalMs: 2000.0,
     recoveryWarningMs: 1500.0,
     recoveryAttentionMs: 1000.0,
@@ -63,6 +65,7 @@ export const SENSITIVITY_PRESETS: Record<SensitivityLevel, SensitivityPreset> = 
     severePerclosThresholdPct: 30.0,
     prolongedBlinkThresholdMs: 500.0,
     offRoadDistractionLimitMs: 3500.0,
+    mirrorZoneDistractionLimitMs: 5000.0,
     recoveryCriticalMs: 2000.0,
     recoveryWarningMs: 1500.0,
     recoveryAttentionMs: 1000.0,
@@ -75,6 +78,7 @@ export const SENSITIVITY_PRESETS: Record<SensitivityLevel, SensitivityPreset> = 
     severePerclosThresholdPct: 35.0,
     prolongedBlinkThresholdMs: 580.0,
     offRoadDistractionLimitMs: 4000.0,
+    mirrorZoneDistractionLimitMs: 6000.0,
     recoveryCriticalMs: 2000.0,
     recoveryWarningMs: 1500.0,
     recoveryAttentionMs: 1000.0,
@@ -130,6 +134,14 @@ export class DecisionEngine {
   public severePerclosThresholdPct: number;
   public prolongedBlinkThresholdMs: number;
   public offRoadDistractionLimitMs: number;
+  // Fix 13: longer dwell limit while the head is in a mirror zone (replaces suppression).
+  public mirrorZoneDistractionLimitMs: number;
+  // Prolonged-blink rule: at least N PROLONGED blinks that are at least this fraction of all blinks.
+  public prolongedBlinkMinCount: number;
+  public prolongedBlinkMinFraction: number;
+  // Fix 2: generic face-loss escalation (null disables).
+  public faceLossAttentionMs: number | null;
+  public faceLossWarningMs: number | null;
 
   public recoveryCriticalMs: number;
   public recoveryWarningMs: number;
@@ -165,6 +177,11 @@ export class DecisionEngine {
     severePerclosThresholdPct?: number;
     prolongedBlinkThresholdMs?: number;
     offRoadDistractionLimitMs?: number;
+    mirrorZoneDistractionLimitMs?: number;
+    prolongedBlinkMinCount?: number;
+    prolongedBlinkMinFraction?: number;
+    faceLossAttentionMs?: number | null;
+    faceLossWarningMs?: number | null;
     recoveryCriticalMs?: number;
     recoveryWarningMs?: number;
     recoveryAttentionMs?: number;
@@ -190,6 +207,14 @@ export class DecisionEngine {
       options?.prolongedBlinkThresholdMs ?? preset.prolongedBlinkThresholdMs;
     this.offRoadDistractionLimitMs =
       options?.offRoadDistractionLimitMs ?? preset.offRoadDistractionLimitMs;
+    this.mirrorZoneDistractionLimitMs =
+      options?.mirrorZoneDistractionLimitMs ?? preset.mirrorZoneDistractionLimitMs;
+    this.prolongedBlinkMinCount = options?.prolongedBlinkMinCount ?? 3;
+    this.prolongedBlinkMinFraction = options?.prolongedBlinkMinFraction ?? 0.3;
+    this.faceLossAttentionMs =
+      options?.faceLossAttentionMs === undefined ? 3000.0 : options.faceLossAttentionMs;
+    this.faceLossWarningMs =
+      options?.faceLossWarningMs === undefined ? 10000.0 : options.faceLossWarningMs;
 
     this.recoveryCriticalMs = options?.recoveryCriticalMs ?? preset.recoveryCriticalMs;
     this.recoveryWarningMs = options?.recoveryWarningMs ?? preset.recoveryWarningMs;
@@ -210,6 +235,7 @@ export class DecisionEngine {
     this.severePerclosThresholdPct = preset.severePerclosThresholdPct;
     this.prolongedBlinkThresholdMs = preset.prolongedBlinkThresholdMs;
     this.offRoadDistractionLimitMs = preset.offRoadDistractionLimitMs;
+    this.mirrorZoneDistractionLimitMs = preset.mirrorZoneDistractionLimitMs;
     this.recoveryCriticalMs = preset.recoveryCriticalMs;
     this.recoveryWarningMs = preset.recoveryWarningMs;
     this.recoveryAttentionMs = preset.recoveryAttentionMs;
@@ -218,6 +244,66 @@ export class DecisionEngine {
 
   public setMirrorSuppression(enabled: boolean): void {
     this.mirrorSuppressionEnabled = Boolean(enabled);
+  }
+
+  /**
+   * Fix 2: decide whether a face-loss interval is hazardous rather than "insufficient data".
+   * Returns [minimum candidate state, explanatory reason], or null to keep the legacy
+   * grace-hold / INSUFFICIENT_DATA behaviour.
+   * - Eyes closed when face was lost: closure keeps accumulating in the TemporalAnalyzer, so
+   *   normal arbitration escalates; only the INSUFFICIENT_DATA early-exit is suppressed.
+   * - Head dropped right before face loss (slump / reaching down): WARNING after grace.
+   * - Generic prolonged face loss: ATTENTION, then WARNING.
+   */
+  private _evaluateFaceLossEscalation(
+    metrics: TemporalMetrics
+  ): [DrowsinessState, ExplainableReason] | null {
+    const lostMs = metrics.faceLostDurationMs;
+    if (metrics.faceLostWhileClosed) {
+      return [
+        DrowsinessState.NORMAL,
+        {
+          code: ReasonCode.FACE_LOST,
+          message: "Face tracking lost while eyes were closed (suspected microsleep slump)",
+          metricValue: lostMs,
+          threshold: 0.0,
+        },
+      ];
+    }
+    if (metrics.faceLostAfterHeadDrop && lostMs >= this.faceLossGraceMs) {
+      return [
+        DrowsinessState.DROWSINESS_WARNING,
+        {
+          code: ReasonCode.SUSPECTED_HEAD_SLUMP,
+          message: `Head dropped and face left the camera view for ${lostMs.toFixed(0)}ms`,
+          metricValue: lostMs,
+          threshold: this.faceLossGraceMs,
+        },
+      ];
+    }
+    if (this.faceLossWarningMs !== null && lostMs >= this.faceLossWarningMs) {
+      return [
+        DrowsinessState.DROWSINESS_WARNING,
+        {
+          code: ReasonCode.FACE_LOST,
+          message: `Driver not visible for ${(lostMs / 1000.0).toFixed(1)}s while monitoring`,
+          metricValue: lostMs,
+          threshold: this.faceLossWarningMs,
+        },
+      ];
+    }
+    if (this.faceLossAttentionMs !== null && lostMs >= this.faceLossAttentionMs) {
+      return [
+        DrowsinessState.ATTENTION,
+        {
+          code: ReasonCode.FACE_LOST,
+          message: `Driver not visible for ${(lostMs / 1000.0).toFixed(1)}s - check camera / posture`,
+          metricValue: lostMs,
+          threshold: this.faceLossAttentionMs,
+        },
+      ];
+    }
+    return null;
   }
 
   public evaluate(
@@ -343,7 +429,9 @@ export class DecisionEngine {
       this._sensorUnreliableStartTsMs = null;
     }
 
-    if (isProlongedFaceLoss || isProlongedSensorFault) {
+    const faceLossEscalation = isFaceLost ? this._evaluateFaceLossEscalation(metrics) : null;
+
+    if (faceLossEscalation === null && (isProlongedFaceLoss || isProlongedSensorFault)) {
       this._stableFaceStartTsMs = null;
       this._recoveryStartTsMs = null;
       this._recoveryCandidateSev = null;
@@ -370,7 +458,7 @@ export class DecisionEngine {
       );
     }
 
-    if (isFaceLost || isSensorUnreliable) {
+    if (faceLossEscalation === null && (isFaceLost || isSensorUnreliable)) {
       this._recoveryStartTsMs = null;
       this._recoveryCandidateSev = null;
       this._alertRecoveryStartTsMs = null;
@@ -396,7 +484,13 @@ export class DecisionEngine {
       );
     }
 
-    if (this._stableFaceStartTsMs === null) {
+    if (faceLossEscalation !== null) {
+      // Verified observation is interrupted: no recovery timers may run.
+      this._stableFaceStartTsMs = null;
+      this._alertRecoveryStartTsMs = null;
+    }
+
+    if (this._stableFaceStartTsMs === null && !isFaceLost) {
       this._stableFaceStartTsMs = tsMs;
     }
 
@@ -447,22 +541,32 @@ export class DecisionEngine {
         });
       }
 
+      const prolongedN = metrics.prolongedOnlyCount60s ?? metrics.prolongedBlinkCount60s;
+      const prolongedFrac = metrics.blinkCount60s > 0 ? prolongedN / metrics.blinkCount60s : 0.0;
+      // Mean-duration path over non-microsleep blinks (microsleeps have their own rules).
+      let shortN = metrics.blinkCountExclMicrosleep60s;
+      let shortMean = metrics.meanBlinkDurationExclMicrosleepMs60s;
+      if (shortN === undefined || shortN === null || shortMean === undefined || shortMean === null) {
+        shortN = metrics.blinkCount60s;
+        shortMean = metrics.meanBlinkDurationMs60s;
+      }
       if (
-        metrics.prolongedBlinkCount60s >= 3 ||
-        (metrics.meanBlinkDurationMs60s >= this.prolongedBlinkThresholdMs && metrics.blinkCount60s >= 3)
+        (prolongedN >= this.prolongedBlinkMinCount && prolongedFrac >= this.prolongedBlinkMinFraction) ||
+        (shortMean >= this.prolongedBlinkThresholdMs && shortN >= 3)
       ) {
         candidateState = DrowsinessState.DROWSINESS_WARNING;
         reasons.push({
           code: ReasonCode.PROLONGED_BLINK,
-          message: `Sluggish blink kinematics (${metrics.prolongedBlinkCount60s} prolonged blinks, mean ${metrics.meanBlinkDurationMs60s.toFixed(0)}ms)`,
-          metricValue: metrics.meanBlinkDurationMs60s,
+          message: `Sluggish blink kinematics (${prolongedN}/${metrics.blinkCount60s} prolonged blinks, mean ${shortMean.toFixed(0)}ms excl. microsleeps)`,
+          metricValue: shortMean,
           threshold: this.prolongedBlinkThresholdMs,
         });
       }
 
       if (
         metrics.yawnCount60s >= 2 &&
-        ((metrics.perclosIsReliable && metrics.perclosPct >= 8.0) || metrics.prolongedBlinkCount60s >= 1)
+        ((metrics.perclosIsReliable && metrics.perclosPct >= this.perclosAttentionThresholdPct) ||
+          metrics.prolongedBlinkCount60s >= 1)
       ) {
         candidateState = DrowsinessState.DROWSINESS_WARNING;
         reasons.push({
@@ -473,19 +577,18 @@ export class DecisionEngine {
         });
       }
 
-      const effectiveMirrorCheck = Boolean(
-        this.mirrorSuppressionEnabled && metrics.isMirrorCheckContext
-      );
-      if (
-        metrics.activeOffRoadDwellMs >= this.offRoadDistractionLimitMs &&
-        !effectiveMirrorCheck
-      ) {
+      // Fix 13: in a mirror zone the dwell limit is longer instead of suppressed.
+      const inMirrorZone = Boolean(this.mirrorSuppressionEnabled && metrics.isInMirrorZone);
+      const distractionLimitMs = inMirrorZone
+        ? Math.max(this.mirrorZoneDistractionLimitMs, this.offRoadDistractionLimitMs)
+        : this.offRoadDistractionLimitMs;
+      if (metrics.activeOffRoadDwellMs >= distractionLimitMs) {
         candidateState = DrowsinessState.DROWSINESS_WARNING;
         reasons.push({
           code: ReasonCode.PERSISTENT_DISTRACTION,
-          message: `Off-road head orientation dwell of ${(metrics.activeOffRoadDwellMs / 1000.0).toFixed(1)}s exceeds safety threshold`,
+          message: `Off-road head orientation (gaze proxy) dwell of ${(metrics.activeOffRoadDwellMs / 1000.0).toFixed(1)}s exceeds ${inMirrorZone ? "mirror-zone " : ""}safety threshold`,
           metricValue: metrics.activeOffRoadDwellMs,
-          threshold: this.offRoadDistractionLimitMs,
+          threshold: distractionLimitMs,
         });
       }
     }
@@ -561,6 +664,21 @@ export class DecisionEngine {
       });
     }
 
+    // Fix 2: merge face-loss escalation into the arbitrated candidate.
+    let mergedReasons = reasons;
+    if (faceLossEscalation !== null) {
+      const [flState, flReason] = faceLossEscalation;
+      mergedReasons = reasons.filter((r) => r.code !== ReasonCode.ALERT_NORMAL);
+      if (DecisionEngine.SEVERITY_MAP[flState] > DecisionEngine.SEVERITY_MAP[candidateState]) {
+        candidateState = flState;
+        mergedReasons.unshift(flReason);
+      } else {
+        mergedReasons.push(flReason);
+      }
+      reasons.length = 0;
+      reasons.push(...mergedReasons);
+    }
+
     // STEP 3: Hysteresis and Persistence State Machine
     if (
       this.currentState === DrowsinessState.INSUFFICIENT_DATA &&
@@ -571,7 +689,12 @@ export class DecisionEngine {
     }
 
     const currentSev = DecisionEngine.SEVERITY_MAP[this.currentState];
-    const candidateSev = DecisionEngine.SEVERITY_MAP[candidateState];
+    let candidateSev = DecisionEngine.SEVERITY_MAP[candidateState];
+    if (faceLossEscalation !== null && candidateSev < currentSev) {
+      // Never de-escalate while the driver cannot be observed.
+      candidateState = this.currentState;
+      candidateSev = currentSev;
+    }
     const candidatePrimaryReason = reasons[0] || null;
     const candidateHasOcularReason = reasons.some((r) => DecisionEngine.OCULAR_REASON_CODES.has(r.code));
 
@@ -738,7 +861,8 @@ export class DecisionEngine {
       primaryReason,
       isAlertRecovering,
       Boolean(this.mirrorSuppressionEnabled && metrics.isMirrorCheckContext),
-      OperationalState.MONITORING_ACTIVE
+      // Face-loss escalation (Fix 2) reaches here with the face still missing.
+      isFaceLost ? OperationalState.DEGRADED : OperationalState.MONITORING_ACTIVE
     );
   }
 

@@ -47,4 +47,5 @@ URL resolution priority:
 
 - **`m`** : Toggle horizontal mirror flip on/off live in real time.
 - **`s`** : Save a diagnostic snapshot PNG to disk.
+- **`r`** : Start / stop session recording (MP4 video + CSV/JSONL telemetry in `data/recordings/`). Recording is **off by default**; you can also start it at launch with `--record` (e.g. `02_run_laptop_webcam.bat --record`).
 - **`q`** or **`ESC`** : Exit cleanly and print performance summary.

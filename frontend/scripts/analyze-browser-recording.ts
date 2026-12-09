@@ -29,6 +29,7 @@ import path from "node:path";
 import { AlertStateManager } from "../lib/ai/alert-state-manager";
 import { BlinkKinematicsDetector } from "../lib/ai/blink-detector";
 import { ConfidenceAssessment, DecisionEngine } from "../lib/ai/decision-engine";
+import { isBinocularClosed } from "../lib/ai/ear";
 import { classifyPoseZone } from "../lib/ai/head-pose";
 import { YawnDetector } from "../lib/ai/mar";
 import { PerclosCalculator } from "../lib/ai/perclos";
@@ -59,6 +60,8 @@ export interface TelemetryRecord {
   ear_weighted?: number | null;
   ear_compensated?: number | null;
   ear_closure_threshold?: number | null;
+  ear_reopen_threshold?: number | null;
+  perclos_threshold?: number | null;
   is_eye_closed?: boolean | null;
   is_geometric_valid?: boolean | null;
   mar?: number | null;
@@ -495,7 +498,12 @@ export function replayThroughFrontendEngine(rows: TelemetryRecord[]): ReplayPari
     const ts = r.timestamp_ms;
     const hasFace = Boolean(r.face_detected);
     const thr = r.ear_closure_threshold ?? 0.2;
-    blinkDetector.updateThresholds(thr, thr + 0.035);
+    // Recordings since the evaluation tooling carry the live reopen threshold and P80 line.
+    const reopen =
+      typeof r.ear_reopen_threshold === "number" && r.ear_reopen_threshold > thr ? r.ear_reopen_threshold : thr + 0.035;
+    const perclosLine =
+      typeof r.perclos_threshold === "number" && r.perclos_threshold > 0 ? Math.min(thr, r.perclos_threshold) : thr;
+    blinkDetector.updateThresholds(thr, reopen);
 
     const earL = r.ear_left ?? 0;
     const earR = r.ear_right ?? 0;
@@ -535,9 +543,10 @@ export function replayThroughFrontendEngine(rows: TelemetryRecord[]): ReplayPari
       Boolean(isGeomValid)
     );
 
-    // 3. PERCLOS 60s (matches DriverFeatureExtractor: hystereticClosed = ear.isClosed || blink.isEyeClosed)
-    const earBinocularClosed = hasFace && isGeomValid ? earL < thr && earR < thr : false;
-    const isClosedForPerclos = hasFace && isGeomValid ? earBinocularClosed || blinkSnap.isEyeClosed : false;
+    // 3. PERCLOS 60s (matches DriverFeatureExtractor after G1: binocular closure with the reopen
+    //    threshold; PERCLOS counts frames below the P80 line)
+    const earBinocularClosed = hasFace && isGeomValid ? isBinocularClosed(earL, earR, earW, thr, reopen) : false;
+    const isClosedForPerclos = hasFace && isGeomValid ? earW < perclosLine : false;
     const perclosRes = perclosCalc.update(
       ts,
       hasFace && isGeomValid ? isClosedForPerclos : null,
@@ -848,5 +857,12 @@ function main(): void {
 }
 
 if (require.main === module) {
-  main();
+  try {
+    main();
+  } catch (err) {
+    console.error(`[ERROR] ${(err as Error).message}`);
+    console.error("        Record a session first (launcher --record / r key, or Browser AI Export .jsonl),");
+    console.error("        or pass one explicitly: npm run analyze:frontend -- --input <file-or-session-folder>");
+    process.exit(1);
+  }
 }

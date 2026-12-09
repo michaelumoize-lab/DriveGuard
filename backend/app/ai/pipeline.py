@@ -36,6 +36,12 @@ import numpy as np
 
 from backend.app.core.experiment_mode import ExperimentMode
 from backend.app.ai.pdbp_calibration import DriverBehaviourProfile
+from backend.app.ai.severity import (
+    SEVERITY_SCORE_ATTENTION,
+    SEVERITY_SCORE_CRITICAL,
+    SEVERITY_SCORE_NORMAL,
+    SEVERITY_SCORE_WARNING,
+)
 from backend.app.ai.profile_adapter import dto_to_profile, profile_to_dto
 from backend.app.alerts.alert_state import AlertState
 from backend.app.alerts.alert_state_manager import AlertStateManager
@@ -79,17 +85,18 @@ def _map_authoritative_state_to_wire(
 ) -> tuple[AlertStateEnum, float]:
     """
     Map authoritative Phase 6/8 alert state to the backward-compatible 4-level
-    wire `AlertStateEnum` and normalized diagnostic risk score in [0.0, 1.0].
+    wire `AlertStateEnum` and the normalised severity score in [0.0, 1.0] (G8: the
+    severity level as a number, not a risk probability; see backend/app/ai/severity.py).
     """
     if drowsiness_state == DrowsinessState.INSUFFICIENT_DATA and not alert_active:
         return AlertStateEnum.MONITORING_UNAVAILABLE, 0.0
     if alert_state == AlertState.CRITICAL:
-        return AlertStateEnum.CRITICAL, 0.95
+        return AlertStateEnum.CRITICAL, SEVERITY_SCORE_CRITICAL
     if alert_state == AlertState.WARNING:
-        return AlertStateEnum.WARNING, 0.65
+        return AlertStateEnum.WARNING, SEVERITY_SCORE_WARNING
     if alert_state == AlertState.ATTENTION:
-        return AlertStateEnum.WARNING, 0.45
-    return AlertStateEnum.NORMAL, 0.05
+        return AlertStateEnum.WARNING, SEVERITY_SCORE_ATTENTION
+    return AlertStateEnum.NORMAL, SEVERITY_SCORE_NORMAL
 
 
 @dataclass

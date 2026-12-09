@@ -32,8 +32,9 @@ import {
   OfflineEventQueue,
   PersistenceSyncStatus,
 } from "./offline-event-queue";
-import { GuidedCalibrationEngine } from "./pdbp-calibration";
-import { TemporalAnalyzer } from "./temporal-analyzer";
+import { GuidedCalibrationEngine, RECOMMENDED_MIN_COLLECTION_SEC } from "./pdbp-calibration";
+import { computeOcularTrackingViable, TemporalAnalyzer } from "./temporal-analyzer";
+import { severityScoreForState } from "./severity";
 import {
   CalibrationProgress,
   DecisionResult,
@@ -98,6 +99,10 @@ export interface BrowserTelemetryRecordingRow {
   ear_weighted: number;
   ear_compensated: number;
   ear_closure_threshold: number;
+  /** Reopen threshold for this frame (evaluation replay). */
+  ear_reopen_threshold: number;
+  /** P80 PERCLOS line for this frame, or null when uncalibrated (evaluation replay). */
+  perclos_threshold: number | null;
   is_eye_closed: boolean;
   is_geometric_valid: boolean;
   mar: number;
@@ -405,13 +410,26 @@ export class BrowserDetectionEngine {
     this._sessionStartWallMs = null;
   }
 
-  public startCalibration(options?: { targetZone?: PoseZone | null; minSamplesPerZone?: number }): void {
+  public startCalibration(options?: {
+    targetZone?: PoseZone | null;
+    minSamplesPerZone?: number;
+    minCollectionSecByZone?: Record<string, number> | null;
+  }): void {
+    // Fix 11: steps are time-based by default (as in the Python service). An explicit
+    // sample-count override (tests / fast paths) keeps the legacy sample-count completion.
+    const minCollectionSecByZone =
+      options?.minCollectionSecByZone !== undefined
+        ? options.minCollectionSecByZone
+        : options?.minSamplesPerZone !== undefined
+          ? null
+          : RECOMMENDED_MIN_COLLECTION_SEC;
     this._calibrationEngine = new GuidedCalibrationEngine({
       driverId: this._config.driverId || "driver_default",
       isMirrored: this._config.isMirrored ?? false,
       targetZone: options?.targetZone ?? null,
       existingProfile: this._featureExtractor.normalizedProfile,
       minSamplesPerZone: options?.minSamplesPerZone,
+      minCollectionSecByZone,
     });
   }
 
@@ -440,6 +458,9 @@ export class BrowserDetectionEngine {
 
   private _handleCalibrationCompleted(profile: DriverBehaviourProfileData): void {
     this.setProfile(profile);
+    // Blinks made while following calibration prompts (measured against the old thresholds)
+    // must not count toward the 60 s prolonged-blink / blink-rate rules of the new session.
+    this._temporalAnalyzer.clearEventHistory();
     const driverId = this._config.driverId || profile.driverId || "driver_default";
 
     // Persist immediately to IndexedDB and trigger non-blocking PostgreSQL sync
@@ -578,12 +599,12 @@ export class BrowserDetectionEngine {
     const isOpticalViable =
       hasFace &&
       (!effectiveQuality || effectiveQuality.overallQuality !== "SEVERELY_DEGRADED");
-    const ocularTrackingViable =
-      isCalibrated &&
-      (confidence.ocularViable ||
-        (isOpticalViable &&
-          !features.blink.samplingGapDetected &&
-          features.blink.state !== "UNCERTAIN_GAP"));
+    const ocularTrackingViable = computeOcularTrackingViable(
+      features,
+      confidence.ocularViable,
+      isCalibrated,
+      isOpticalViable
+    );
     const temporal = this._temporalAnalyzer.update(
       features,
       confidence.isReliable && isCalibrated,
@@ -689,6 +710,11 @@ export class BrowserDetectionEngine {
       ear_weighted: Number(features.ear.weightedEar.toFixed(5)),
       ear_compensated: Number(features.ear.compensatedEar.toFixed(5)),
       ear_closure_threshold: Number(features.ear.closureThreshold.toFixed(5)),
+      ear_reopen_threshold: Number(this._featureExtractor.lastReopenThreshold.toFixed(5)),
+      perclos_threshold:
+        this._featureExtractor.currentPerclosThreshold === null
+          ? null
+          : Number(this._featureExtractor.currentPerclosThreshold.toFixed(5)),
       is_eye_closed: Boolean(features.blink.isEyeClosed),
       is_geometric_valid: Boolean(features.ear.isGeometricValid ?? features.ear.isValid),
       mar: Number(features.mar.mar.toFixed(5)),
@@ -763,12 +789,13 @@ export class BrowserDetectionEngine {
             sessionCode: this._sessionCode,
             ...(this._clientSessionId ? { clientSessionId: this._clientSessionId } : {}),
             severity: transition.newState === ManagedAlertState.CRITICAL ? "CRITICAL" : "WARNING",
-            riskScore: transition.newState === ManagedAlertState.CRITICAL ? 0.95 : 0.65,
+            // G8: severity level as a number (WARNING 0.67, CRITICAL 1.0), not a risk probability.
+            riskScore: severityScoreForState(transition.newState),
             earValue: telemetry.ear,
             perclosPct: telemetry.perclosPct,
             poseZone: telemetry.poseZone,
             reasons: telemetry.reasons,
-            cascadeDecision: "GEOMETRIC_AUTHORITATIVE",
+            cascadeDecision: "GEOMETRIC_AUTHORITATIVE", // G8: legacy compatibility value
             timestampMs,
           });
         }

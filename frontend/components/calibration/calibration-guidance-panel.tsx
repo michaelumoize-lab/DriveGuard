@@ -152,7 +152,7 @@ export function CalibrationGuidancePanel({
               ? "Your personal 4-zone thresholds are stored and ready for live monitoring."
               : isCameraActive
                 ? "Confirm your lighting, camera angle, and face visibility before starting."
-                : "Takes about 15–20 seconds across 4 normal driving head positions."}
+                : "Takes about 35 seconds across 4 normal driving head positions."}
         </CardDescription>
       </CardHeader>
 
@@ -412,7 +412,7 @@ export function CalibrationGuidancePanel({
               className="w-full min-h-[44px] font-semibold"
             >
               <Play className="size-4 mr-2" aria-hidden="true" />
-              Step 2: Begin 4-Zone Calibration (~15s)
+              Step 2: Begin 4-Zone Calibration (~35s)
             </Button>
           </div>
         )}

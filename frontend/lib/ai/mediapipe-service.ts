@@ -22,10 +22,17 @@ export interface MediaPipeConfig {
   minTrackingConfidence?: number;
 }
 
+/**
+ * L9: the CDN fallback is pinned to the installed `@mediapipe/tasks-vision` version so the
+ * runtime cannot change underneath the app (an `@latest` WASM could mismatch the bundled JS API).
+ * Keep in step with frontend/package.json; checked by __tests__/quick-fixes-g6-g8-g9-l9.test.ts.
+ */
+export const MEDIAPIPE_TASKS_VISION_VERSION = "1.2.3";
+
 const DEFAULT_CONFIG: MediaPipeConfig = {
   modelAssetPath: "/models/face_landmarker.task",
   wasmBasePath: "/wasm",
-  cdnWasmBasePath: "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm",
+  cdnWasmBasePath: `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_TASKS_VISION_VERSION}/wasm`,
   delegate: "GPU",
   numFaces: 1,
   minDetectionConfidence: 0.5,

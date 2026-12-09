@@ -22,6 +22,29 @@ export interface Point2D {
 }
 
 /**
+ * Binocular closure decision for two valid eyes (port of ear.py `is_binocular_closed`).
+ *
+ * 1. Strict: both eyes individually below `closureThreshold`.
+ * 2. Asymmetric (only when `reopenThreshold` is given): the perspective-weighted EAR
+ *    is below `closureThreshold` AND both eyes are below `reopenThreshold`
+ *    (one eye shut, the other drooping inside the hysteresis band).
+ *    A wink (one eye at/above reopen) never qualifies.
+ */
+export function isBinocularClosed(
+  leftEar: number,
+  rightEar: number,
+  weightedEar: number,
+  closureThreshold: number,
+  reopenThreshold?: number | null
+): boolean {
+  if (leftEar < closureThreshold && rightEar < closureThreshold) return true;
+  if (reopenThreshold === undefined || reopenThreshold === null || reopenThreshold <= closureThreshold) {
+    return false;
+  }
+  return weightedEar < closureThreshold && leftEar < reopenThreshold && rightEar < reopenThreshold;
+}
+
+/**
  * Compute Eye Aspect Ratio for a single 6-point eye contour and evaluate landmark validity.
  *
  * EAR = (||p2 - p6|| + ||p3 - p5||) / (2 * ||p1 - p4|| + eps)
@@ -157,6 +180,10 @@ export function calculatePitchCompensatedEar(
 
 /**
  * Complete EAR pipeline extracting left, right, raw, yaw-weighted, and pitch-compensated EAR.
+ *
+ * `pitchDeg` is head pitch RELATIVE to the driver's calibrated neutral.
+ * When `reopenThreshold` is supplied, binocular closure also accepts asymmetric closure
+ * (see `isBinocularClosed`).
  */
 export function extractEyeAspectRatio(
   landmarks: ArrayLike<NormalizedLandmark | Point2D>,
@@ -165,7 +192,8 @@ export function extractEyeAspectRatio(
   aspectRatio: number = 16.0 / 9.0,
   closureThreshold: number = DEFAULT_EAR_CLOSURE_THRESHOLD,
   isNormalized?: boolean | null,
-  isMirrored: boolean = false
+  isMirrored: boolean = false,
+  reopenThreshold?: number | null
 ): EyeAspectRatioResult {
   const [leftEar, leftValid] = calculateSingleEyeEarWithValidity(
     landmarks,
@@ -200,7 +228,7 @@ export function extractEyeAspectRatio(
 
   let isClosed = false;
   if (leftValid && rightValid) {
-    isClosed = isLeftClosed && isRightClosed;
+    isClosed = isBinocularClosed(leftEar, rightEar, weighted, closureThreshold, reopenThreshold);
   } else if (leftValid) {
     isClosed = isLeftClosed;
   } else if (rightValid) {

@@ -338,7 +338,10 @@ async function main() {
     engine.dispose();
   });
 
-  await test("4. Mirror dwell suppression caps at 3000ms (2500ms -> NORMAL, 3600ms -> DROWSINESS_WARNING PERSISTENT_DISTRACTION)", () => {
+  // Updated for the 431d72e port (Fix 13): a mirror zone now gets a longer dwell limit
+  // (STANDARD 5000 ms) instead of the old "suppress while dwell <= 3000 ms" rule, which never
+  // overlapped the 3500 ms distraction limit.
+  await test("4. Mirror-zone dwell limit (STANDARD 5000ms): 2500ms & 3600ms -> NORMAL, 5100ms -> DROWSINESS_WARNING PERSISTENT_DISTRACTION", () => {
     const extractor = new DriverFeatureExtractor({
       profile: makeCalibratedPrismaProfile(),
       isMirrored: false,
@@ -354,8 +357,9 @@ async function main() {
 
     let at2500Decision = null;
     let at3600Decision = null;
+    let at5100Decision = null;
 
-    for (let t = 100; t <= 3800; t += 100) {
+    for (let t = 100; t <= 5300; t += 100) {
       const features = extractor.extract(lmMirror, t, 640, 480);
       const tm = temporal.update(features);
       const dec = decisionEngine.evaluate(tm, {
@@ -375,9 +379,14 @@ async function main() {
         at2500Decision = dec;
       }
       if (t === 3700) {
-        // dwell = 3600ms (from t=100)
+        // dwell = 3600ms (from t=100): beyond the 3500ms road limit, inside the mirror-zone limit
         assert.equal(tm.isMirrorCheckContext, false);
+        assert.equal(tm.isInMirrorZone, true);
         at3600Decision = dec;
+      }
+      if (t === 5200) {
+        // dwell = 5100ms (from t=100)
+        at5100Decision = dec;
       }
     }
 
@@ -386,8 +395,11 @@ async function main() {
     assert.ok(at2500Decision.reasons.some((r) => r.code === ReasonCode.MIRROR_CHECK_CONTEXT));
 
     assert.ok(at3600Decision);
-    assert.equal(at3600Decision.state, DrowsinessState.DROWSINESS_WARNING);
-    assert.ok(at3600Decision.reasons.some((r) => r.code === ReasonCode.PERSISTENT_DISTRACTION));
+    assert.equal(at3600Decision.state, DrowsinessState.NORMAL);
+
+    assert.ok(at5100Decision);
+    assert.equal(at5100Decision.state, DrowsinessState.DROWSINESS_WARNING);
+    assert.ok(at5100Decision.reasons.some((r) => r.code === ReasonCode.PERSISTENT_DISTRACTION));
   });
 
   await test("5. Alert storm regression: 120 consecutive CRITICAL frames (10s @ 12 FPS) emit <= 2 alerts with unique eventIds", () => {

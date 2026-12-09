@@ -241,6 +241,19 @@ export interface TemporalMetrics {
   isEyeClosed: boolean | null;
   completedBlink: BlinkEvent | null;
   downwardDwellMs: number;
+  // Face-loss context (Fix 2): why tracking was lost, evaluated at loss onset.
+  faceLostWhileClosed?: boolean;
+  faceLostAfterHeadDrop?: boolean;
+  // Fix 13: head currently oriented to a mirror zone (independent of dwell length).
+  isInMirrorZone?: boolean;
+  // Diagnostic (Fix 1): an in-flight closure was carried across a gap instead of being reset.
+  closureBridged?: boolean;
+  // PROLONGED-classified blinks only (500-800 ms), excluding MICROSLEEP_CANDIDATE closures.
+  prolongedOnlyCount60s?: number;
+  // Blink count / mean duration over blinks shorter than the microsleep class.
+  // Undefined/null = not computed -> DecisionEngine falls back to the all-blink mean.
+  blinkCountExclMicrosleep60s?: number | null;
+  meanBlinkDurationExclMicrosleepMs60s?: number | null;
 }
 
 export interface ZoneBaselineData {

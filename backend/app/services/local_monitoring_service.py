@@ -280,6 +280,9 @@ class ProcessedTelemetrySnapshot:
     shadow_right_cnn: Optional[str] = None
     shadow_binoc_agreement: Optional[bool] = None
     shadow_latency_ms: float = 0.0
+    # Recorded so sessions can be replayed exactly by the evaluation tooling.
+    ear_reopen_threshold: Optional[float] = None
+    perclos_threshold: Optional[float] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -899,6 +902,8 @@ class LocalMonitoringService:
             ear_weighted=features.ear.weighted_ear,
             ear_compensated=features.ear.compensated_ear,
             ear_closure_threshold=features.ear.closure_threshold,
+            ear_reopen_threshold=(self.feature_extractor.active_reopening_threshold or None),
+            perclos_threshold=self.feature_extractor.current_perclos_threshold,
             is_eye_closed=features.ear.is_closed,
             is_geometric_valid=features.ear.is_geometric_valid,
             mar=features.mar.mar,

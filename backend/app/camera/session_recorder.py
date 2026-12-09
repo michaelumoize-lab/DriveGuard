@@ -40,6 +40,8 @@ CSV_COLUMNS = [
     "ear_weighted",  # yaw-weighted EAR: the value the closure decision is based on
     "ear_compensated",  # pitch-compensated, display/baseline only (does not decide closure)
     "ear_closure_threshold",
+    "ear_reopen_threshold",  # recorded for exact evaluation replay
+    "perclos_threshold",  # P80 PERCLOS line (None when uncalibrated)
     "is_eye_closed",
     "is_geometric_valid",
     "mar",

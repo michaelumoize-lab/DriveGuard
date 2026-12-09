@@ -1,0 +1,324 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\Michael Umoize\Desktop\DriveGuard
+configfile: pytest.ini
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 1 item
+
+backend\tests\test_camera_subsystem.py F                                 [100%]
+
+================================== FAILURES ===================================
+________________ test_opencv_camera_read_exception_disconnects ________________
+
+    def test_opencv_camera_read_exception_disconnects() -> None:
+        """
+        Verifies that when cap.read() throws an exception, consecutive failures accumulate
+        and the camera enters disconnected state without crashing.
+        """
+        mock_cap = MagicMock()
+        mock_cap.isOpened.return_value = True
+        mock_cap.read.side_effect = RuntimeError("Hardware I/O error on camera bus")
+        mock_cap.get.side_effect = lambda prop: 30.0
+    
+        with patch("cv2.VideoCapture", return_value=mock_cap):
+            camera = OpenCVCamera(CameraConfig(device_index=0, warmup_frames=0, auto_reconnect=False))
+            opened = camera.open()
+            assert opened is True
+    
+            # Wait for worker to encounter read failures
+            time.sleep(0.4)
+    
+            try:
+                # Since auto_reconnect is False and reads fail, camera should flag disconnected
+>               assert camera.is_opened() is False
+E               assert True is False
+E                +  where True = is_opened()
+E                +    where is_opened = <backend.app.camera.opencv_camera.OpenCVCamera object at 0x0000024FEF031450>.is_opened
+
+backend\tests\test_camera_subsystem.py:192: AssertionError
+------------------------------ Captured log call ------------------------------
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+=========================== short test summary info ===========================
+FAILED backend/tests/test_camera_subsystem.py::test_opencv_camera_read_exception_disconnects
+============================== 1 failed in 8.70s ==============================
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\Michael Umoize\Desktop\DriveGuard
+configfile: pytest.ini
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 1 item
+
+backend\tests\test_camera_subsystem.py .                                 [100%]
+
+============================== 1 passed in 3.81s ==============================
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\Michael Umoize\Desktop\DriveGuard
+configfile: pytest.ini
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 1 item
+
+backend\tests\test_camera_subsystem.py .                                 [100%]
+
+============================= 1 passed in 11.82s ==============================
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\Michael Umoize\Desktop\DriveGuard
+configfile: pytest.ini
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 1 item
+
+backend\tests\test_camera_subsystem.py F                                 [100%]
+
+================================== FAILURES ===================================
+________________ test_opencv_camera_read_exception_disconnects ________________
+
+    def test_opencv_camera_read_exception_disconnects() -> None:
+        """
+        Verifies that when cap.read() throws an exception, consecutive failures accumulate
+        and the camera enters disconnected state without crashing.
+        """
+        mock_cap = MagicMock()
+        mock_cap.isOpened.return_value = True
+        mock_cap.read.side_effect = RuntimeError("Hardware I/O error on camera bus")
+        mock_cap.get.side_effect = lambda prop: 30.0
+    
+        with patch("cv2.VideoCapture", return_value=mock_cap):
+            camera = OpenCVCamera(CameraConfig(device_index=0, warmup_frames=0, auto_reconnect=False))
+            opened = camera.open()
+            assert opened is True
+    
+            # Wait for worker to encounter read failures
+            time.sleep(0.4)
+    
+            try:
+                # Since auto_reconnect is False and reads fail, camera should flag disconnected
+>               assert camera.is_opened() is False
+E               assert True is False
+E                +  where True = is_opened()
+E                +    where is_opened = <backend.app.camera.opencv_camera.OpenCVCamera object at 0x000001DE44CBA090>.is_opened
+
+backend\tests\test_camera_subsystem.py:192: AssertionError
+------------------------------ Captured log call ------------------------------
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+=========================== short test summary info ===========================
+FAILED backend/tests/test_camera_subsystem.py::test_opencv_camera_read_exception_disconnects
+============================== 1 failed in 2.05s ==============================
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\Michael Umoize\Desktop\DriveGuard
+configfile: pytest.ini
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 1 item
+
+backend\tests\test_camera_subsystem.py .                                 [100%]
+
+============================== 1 passed in 0.73s ==============================
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\Michael Umoize\Desktop\DriveGuard
+configfile: pytest.ini
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 1 item
+
+backend\tests\test_camera_subsystem.py F                                 [100%]
+
+================================== FAILURES ===================================
+________________ test_opencv_camera_read_exception_disconnects ________________
+
+    def test_opencv_camera_read_exception_disconnects() -> None:
+        """
+        Verifies that when cap.read() throws an exception, consecutive failures accumulate
+        and the camera enters disconnected state without crashing.
+        """
+        mock_cap = MagicMock()
+        mock_cap.isOpened.return_value = True
+        mock_cap.read.side_effect = RuntimeError("Hardware I/O error on camera bus")
+        mock_cap.get.side_effect = lambda prop: 30.0
+    
+        with patch("cv2.VideoCapture", return_value=mock_cap):
+            camera = OpenCVCamera(CameraConfig(device_index=0, warmup_frames=0, auto_reconnect=False))
+            opened = camera.open()
+            assert opened is True
+    
+            # Wait for worker to encounter read failures
+            time.sleep(0.4)
+    
+            try:
+                # Since auto_reconnect is False and reads fail, camera should flag disconnected
+>               assert camera.is_opened() is False
+E               assert True is False
+E                +  where True = is_opened()
+E                +    where is_opened = <backend.app.camera.opencv_camera.OpenCVCamera object at 0x00000183C8B86490>.is_opened
+
+backend\tests\test_camera_subsystem.py:192: AssertionError
+------------------------------ Captured log call ------------------------------
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+=========================== short test summary info ===========================
+FAILED backend/tests/test_camera_subsystem.py::test_opencv_camera_read_exception_disconnects
+============================== 1 failed in 2.01s ==============================
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\Michael Umoize\Desktop\DriveGuard
+configfile: pytest.ini
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 1 item
+
+backend\tests\test_camera_subsystem.py .                                 [100%]
+
+============================== 1 passed in 0.76s ==============================
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\Michael Umoize\Desktop\DriveGuard
+configfile: pytest.ini
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 1 item
+
+backend\tests\test_camera_subsystem.py F                                 [100%]
+
+================================== FAILURES ===================================
+________________ test_opencv_camera_read_exception_disconnects ________________
+
+    def test_opencv_camera_read_exception_disconnects() -> None:
+        """
+        Verifies that when cap.read() throws an exception, consecutive failures accumulate
+        and the camera enters disconnected state without crashing.
+        """
+        mock_cap = MagicMock()
+        mock_cap.isOpened.return_value = True
+        mock_cap.read.side_effect = RuntimeError("Hardware I/O error on camera bus")
+        mock_cap.get.side_effect = lambda prop: 30.0
+    
+        with patch("cv2.VideoCapture", return_value=mock_cap):
+            camera = OpenCVCamera(CameraConfig(device_index=0, warmup_frames=0, auto_reconnect=False))
+            opened = camera.open()
+            assert opened is True
+    
+            # Wait for worker to encounter read failures
+            time.sleep(0.4)
+    
+            try:
+                # Since auto_reconnect is False and reads fail, camera should flag disconnected
+>               assert camera.is_opened() is False
+E               assert True is False
+E                +  where True = is_opened()
+E                +    where is_opened = <backend.app.camera.opencv_camera.OpenCVCamera object at 0x000001BF48901450>.is_opened
+
+backend\tests\test_camera_subsystem.py:192: AssertionError
+------------------------------ Captured log call ------------------------------
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+WARNING  driveguard.camera.opencv:opencv_camera.py:241 Exception during frame capture from opencv:0: Hardware I/O error on camera bus
+=========================== short test summary info ===========================
+FAILED backend/tests/test_camera_subsystem.py::test_opencv_camera_read_exception_disconnects
+============================== 1 failed in 2.10s ==============================
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\Michael Umoize\Desktop\DriveGuard
+configfile: pytest.ini
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 1 item
+
+backend\tests\test_camera_subsystem.py .                                 [100%]
+
+============================== 1 passed in 0.70s ==============================
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\Michael Umoize\Desktop\DriveGuard
+configfile: pytest.ini
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 1 item
+
+backend\tests\test_camera_subsystem.py .                                 [100%]
+
+============================== 1 passed in 0.80s ==============================
+isolated reruns: 6 passed, 4 failed

@@ -72,6 +72,12 @@ class Settings(BaseSettings):
     # Standalone Local Python Camera API (Loopback-only, hard opt-in; defaults False for cloud safety)
     LOCAL_CAMERA_API_ENABLED: bool = False
 
+    # G9: Remote camera-frame ingestion (REST `POST /api/v1/sessions/{id}/frame` and the
+    # `/ws/v1/session/{id}` binary-frame WebSocket). Off by default so raw camera frames are
+    # never accepted over the network unless explicitly enabled. The web app never uses these
+    # routes (Browser AI runs on-device; Local Python AI reads the camera directly).
+    REMOTE_FRAME_INGEST_ENABLED: bool = False
+
     # AI Defaults
     DEFAULT_EXPERIMENT_MODE: str = "EXPERIMENT_C_CONFIDENCE_GATED_CASCADE"
     FIXED_EAR_CUTOFF: float = 0.22

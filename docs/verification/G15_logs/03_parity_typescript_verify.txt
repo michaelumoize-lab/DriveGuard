@@ -1,0 +1,42 @@
+==========================================================================================================
+             DRIVEGUARD PHASE 6 CROSS-LANGUAGE GOLDEN PARITY VERIFICATION
+==========================================================================================================
+
+[1/3] Static & Rotated 6-DoF Head-Pose, EAR & MAR Parity...
+  [OK] neutral         | EAR diff=6.9e-8 | MAR diff=2.4e-7 | Kabsch maxEuler=0.815° | F32 maxEuler=0.000° | Zone=CENTER
+  [OK] blink_onset     | EAR diff=2.1e-7 | MAR diff=2.4e-7 | Kabsch maxEuler=0.815° | F32 maxEuler=0.000° | Zone=CENTER
+  [OK] closed_eyes     | EAR diff=1.2e-7 | MAR diff=2.4e-7 | Kabsch maxEuler=0.815° | F32 maxEuler=0.000° | Zone=CENTER
+  [OK] yawn            | EAR diff=6.9e-8 | MAR diff=6.9e-9 | Kabsch maxEuler=0.815° | F32 maxEuler=0.000° | Zone=CENTER
+  [OK] yaw_left_25     | EAR diff=4.7e-7 | MAR diff=4.5e-7 | Kabsch maxEuler=0.791° | F32 maxEuler=0.000° | Zone=LEFT_MIRROR
+  [OK] yaw_right_25    | EAR diff=4.7e-7 | MAR diff=4.5e-7 | Kabsch maxEuler=0.791° | F32 maxEuler=0.000° | Zone=RIGHT_MIRROR
+  [OK] pitch_down_20   | EAR diff=4.7e-7 | MAR diff=3.3e-7 | Kabsch maxEuler=0.101° | F32 maxEuler=0.000° | Zone=DASHBOARD
+  [OK] roll_plus_15    | EAR diff=6.9e-8 | MAR diff=3.6e-7 | Kabsch maxEuler=0.787° | F32 maxEuler=0.000° | Zone=CENTER
+  [OK] roll_minus_15   | EAR diff=6.9e-8 | MAR diff=3.6e-7 | Kabsch maxEuler=0.787° | F32 maxEuler=0.000° | Zone=CENTER
+  [OK] compound_pose   | EAR diff=4.7e-7 | MAR diff=2.2e-7 | Kabsch maxEuler=0.715° | F32 maxEuler=0.000° | Zone=LEFT_MIRROR
+
+[2/3] Multi-Frame Sequences & Sensitivity Preset Parity...
+  [OK] normal_blink               | preset=STANDARD mirror=true  | frames=6 | final=NORMAL (ALERT_NORMAL)
+  [OK] speech_vs_yawn             | preset=STANDARD mirror=true  | frames=33 | final=ATTENTION (AUTHENTIC_YAWN)
+  [OK] mirror_distraction_3500ms  | preset=STANDARD mirror=true  | frames=45 | final=NORMAL (ALERT_NORMAL)
+  [OK] mirror_distraction_3500ms  | preset=HIGH     mirror=false | frames=45 | final=DROWSINESS_WARNING (PERSISTENT_DISTRACTION)
+  [OK] mirror_distraction_3500ms  | preset=RELAXED  mirror=true  | frames=45 | final=NORMAL (ALERT_NORMAL)
+  [OK] nodding_microsleep         | preset=STANDARD mirror=true  | frames=13 | final=CRITICAL_WARNING (NODDING_MICROSLEEP)
+  [OK] sustained_closure_presets  | preset=HIGH     mirror=true  | frames=23 | final=CRITICAL_WARNING (SUSTAINED_EYE_CLOSURE)
+  [OK] sustained_closure_presets  | preset=STANDARD mirror=true  | frames=23 | final=CRITICAL_WARNING (SUSTAINED_EYE_CLOSURE)
+  [OK] sustained_closure_presets  | preset=RELAXED  mirror=true  | frames=23 | final=CRITICAL_WARNING (SUSTAINED_EYE_CLOSURE)
+  [OK] asymmetric_closure         | preset=STANDARD mirror=true  | frames=22 | final=CRITICAL_WARNING (SUSTAINED_EYE_CLOSURE)
+  [OK] hysteresis_band_cap        | preset=STANDARD mirror=true  | frames=19 | final=NORMAL (ALERT_NORMAL)
+  [OK] closure_across_dropped_frames | preset=STANDARD mirror=true  | frames=20 | final=CRITICAL_WARNING (SUSTAINED_EYE_CLOSURE)
+  [OK] face_loss_escalation       | preset=STANDARD mirror=true  | frames=116 | final=DROWSINESS_WARNING (FACE_LOST)
+  [OK] face_lost_while_closed     | preset=STANDARD mirror=true  | frames=24 | final=CRITICAL_WARNING (SUSTAINED_EYE_CLOSURE)
+  [OK] personal_dashboard_boundary | preset=STANDARD mirror=true  | frames=12 | final=NORMAL (DASHBOARD_CHECK_CONTEXT)
+
+[3/3] Sensitivity Feature Invariance Verification (HIGH vs STANDARD vs RELAXED)...
+  [OK] Raw ear, mar, perclosPct, pitchDeg, yawDeg, rollDeg are bit-for-bit identical (diff === 0) across all 3 presets.
+==========================================================================================================
+Max Observed EAR Diff   : 4.688e-7 (limit <= 1e-4)
+Max Observed MAR Diff   : 4.474e-7 (limit <= 1e-4)
+Max Observed Euler Diff : 0.8148° (limit <= 1.0°)
+Total Golden Parity Assertions Passed: 6030/6030 (100.00%)
+[DriveGuard] Cross-language Golden Parity CI PASSED 100%!
+EXIT=0

@@ -33,6 +33,11 @@ export function CalibrationProfileInspector({
     string,
     ZoneBaselineEntry
   > | null;
+  // G6: zones not measured during calibration (skipped / timed out) are back-filled from the
+  // CENTER baseline with sample_count = 0. Name them so the profile is not read as fully measured.
+  const estimatedZones = isCalibrated
+    ? CALIBRATION_ZONES.filter((zone) => zbMap?.[zone.key]?.sample_count === 0)
+    : [];
 
   return (
     <Card className="border-border/80">
@@ -60,6 +65,21 @@ export function CalibrationProfileInspector({
       </CardHeader>
 
       <CardContent className="space-y-4">
+        {estimatedZones.length > 0 && (
+          <div
+            role="status"
+            className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300"
+          >
+            <strong className="font-semibold">
+              {estimatedZones.map((z) => z.title).join(", ")}{" "}
+              {estimatedZones.length === 1 ? "was" : "were"} not measured.
+            </strong>{" "}
+            {estimatedZones.length === 1 ? "Its thresholds are" : "Their thresholds are"} estimated from
+            your Road Ahead baseline. Recalibrate {estimatedZones.length === 1 ? "this zone" : "these zones"}{" "}
+            for personalised thresholds.
+          </div>
+        )}
+
         {/* 4 Spatial Zones Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {CALIBRATION_ZONES.map((zone) => {

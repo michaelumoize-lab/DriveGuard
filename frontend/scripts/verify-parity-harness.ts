@@ -27,6 +27,7 @@ import {
   DriverFeatureExtractor,
   SignalConfidenceEvaluator,
   TemporalAnalyzer,
+  computeOcularTrackingViable,
   DecisionEngine,
   LEFT_EYE_INDICES,
   RIGHT_EYE_INDICES,
@@ -50,8 +51,10 @@ interface StaticRef {
 
 interface SequenceFrameInput {
   timestamp_ms: number;
-  landmarks: NormalizedLandmark[];
-  facial_matrix_flat: number[];
+  // has_face === false frames (face-loss sequences) carry null landmarks / matrix.
+  has_face?: boolean;
+  landmarks: NormalizedLandmark[] | null;
+  facial_matrix_flat: number[] | null;
 }
 
 interface SequenceFrameRef {
@@ -67,6 +70,7 @@ interface SequenceFrameRef {
   total_yawns: number;
   is_yawn_in_progress: boolean;
   is_nodding_microsleep: boolean;
+  active_closure_ms?: number;
   operational_state: string;
   state: string;
   primary_reason: string | null;
@@ -247,13 +251,22 @@ async function runParityVerification() {
         const frameIn = seqData.frames[i];
         const pyFrame = runRef.frames[i];
 
-        const f32 = new Float32Array(frameIn.facial_matrix_flat);
-        const features = extractor.extract(frameIn.landmarks, frameIn.timestamp_ms, frameW, frameH, f32);
+        const hasFace = frameIn.has_face !== false && frameIn.landmarks !== null;
+        const f32 = hasFace && frameIn.facial_matrix_flat ? new Float32Array(frameIn.facial_matrix_flat) : null;
+        const features = extractor.extract(
+          hasFace ? frameIn.landmarks : null,
+          frameIn.timestamp_ms,
+          frameW,
+          frameH,
+          f32
+        );
         const conf = confidenceEval.evaluate(features, null, {
           isCalibrated: true,
           isCalibrating: false,
         });
-        const metrics = temporal.update(features, conf.isReliable, conf.ocularViable);
+        // Mirrors Python DrowsinessEngine / BrowserDetectionEngine ocular gating (Fix 1).
+        const ocularViable = computeOcularTrackingViable(features, conf.ocularViable, true, hasFace);
+        const metrics = temporal.update(features, conf.isReliable, ocularViable);
         const decision = decisionEngine.evaluate(metrics, conf);
 
         recordedRawFeatures.push({
@@ -277,6 +290,18 @@ async function runParityVerification() {
           `TS=${features.mar.mar.toFixed(5)} PY=${pyFrame.mar.toFixed(5)}`
         );
         check(features.headPose.zone === pyFrame.zone, `${tag} zone`, `TS=${features.headPose.zone} PY=${pyFrame.zone}`);
+        check(
+          Math.abs(features.perclos.perclosPct - pyFrame.perclos_pct) <= 1e-3,
+          `${tag} perclosPct (P80)`,
+          `TS=${features.perclos.perclosPct.toFixed(4)} PY=${pyFrame.perclos_pct.toFixed(4)}`
+        );
+        if (pyFrame.active_closure_ms !== undefined) {
+          check(
+            Math.abs(metrics.activeClosureDurationMs - pyFrame.active_closure_ms) <= 1.0,
+            `${tag} activeClosureMs`,
+            `TS=${metrics.activeClosureDurationMs.toFixed(2)} PY=${pyFrame.active_closure_ms.toFixed(2)}`
+          );
+        }
         check(
           features.blink.totalBlinkCount === pyFrame.total_blinks,
           `${tag} totalBlinks`,

@@ -54,6 +54,18 @@ async def websocket_session_stream(
         await websocket.close(code=1008, reason="Forbidden")
         return
 
+    # 3. G9: raw-frame ingestion over the network is opt-in (REMOTE_FRAME_INGEST_ENABLED).
+    if not settings.REMOTE_FRAME_INGEST_ENABLED:
+        await websocket.accept()
+        await websocket.send_json(
+            {
+                "type": "FATAL_ERROR",
+                "detail": "Remote frame ingestion is disabled (set REMOTE_FRAME_INGEST_ENABLED=true to enable).",
+            }
+        )
+        await websocket.close(code=1008, reason="Remote frame ingestion disabled")
+        return
+
     await websocket.accept()
 
     try:

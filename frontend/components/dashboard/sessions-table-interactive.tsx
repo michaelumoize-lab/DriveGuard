@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { formatSeverity } from "@/lib/ai/severity";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -364,7 +365,7 @@ export function SessionsTableInteractive({ sessions }: SessionsTableInteractiveP
                               </Badge>
                             </div>
                             <span className="font-mono text-[11px]">
-                              Risk {(alert.riskScore * 100).toFixed(0)}% • EAR {alert.earValue.toFixed(3)} • PERCLOS{" "}
+                              Severity {formatSeverity(alert.riskScore).step} • EAR {alert.earValue.toFixed(3)} • PERCLOS{" "}
                               {alert.perclosPct.toFixed(1)}%
                             </span>
                           </div>
