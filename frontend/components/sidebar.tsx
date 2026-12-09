@@ -17,6 +17,7 @@ import {
   ChevronDown,
   ChevronRight,
   Cpu,
+  Gauge,
   Sparkles,
   BarChart3,
   Brain,
@@ -127,6 +128,11 @@ const engineeringNavItems: NavItem[] = [
         title: "Ablation Benchmarks",
         href: "/dashboard/benchmarks",
         icon: BarChart3,
+      },
+      {
+        title: "Frame-Rate Benchmark",
+        href: "/dashboard/fps-benchmark",
+        icon: Gauge,
       },
       {
         title: "Hardware Co-Processor",

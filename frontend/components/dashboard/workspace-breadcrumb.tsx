@@ -11,6 +11,7 @@ const ROUTE_SEGMENTS: Record<string, string[]> = {
   "/dashboard/alerts": ["Fatigue Alerts"],
   "/dashboard/project-overview": ["Research & System", "Project Overview"],
   "/dashboard/benchmarks": ["Research & System", "Ablation Benchmarks"],
+  "/dashboard/fps-benchmark": ["Research & System", "Frame-Rate Benchmark"],
   "/dashboard/hardware": ["Research & System", "Hardware Co-Processor"],
   "/dashboard/camera-simulation": ["Research & System", "Camera Simulation"],
   "/dashboard/synthetic-testbench": ["Research & System", "Synthetic Testbench"],

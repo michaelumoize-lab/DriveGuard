@@ -89,7 +89,7 @@ Ordered by value to the project. "Short term" items fit within Graduation Projec
    - a heartbeat in both directions; if the laptop stops sending, the unit raises its own fault alarm;
    - if the serial port disappears, the laptop keeps sounding its own alerts and shows "hardware offline";
    - a warning that is not acknowledged within a few seconds escalates.
-3. **Benchmark the browser frame rate (G7).** Measure 12 / 15 / 20 / 24 FPS on the target laptop (CPU load, smoothness) and raise the default only if it stays stable.
+3. **Benchmark the browser frame rate (G7).** The tool now exists (`/dashboard/fps-benchmark`, see the evaluation protocol §8): it measures 12 / 15 / 20 / 24 FPS on the target laptop (achieved rate, time per frame, page load, smoothness). Run it, and raise the default only if a higher rate stays within its limits.
 4. **Face-region quality check (L5).** Measure brightness and contrast on the face and eye area, not the whole frame, to catch back-lighting and glare.
 
 ### 2.2 Medium term
