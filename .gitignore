@@ -56,6 +56,7 @@ Thumbs.db
 .vscode/
 .idea/
 .agents/
+.claude/
 *.skills-lock.json
 
 # Diagnostic camera snapshots (Privacy by Default)
@@ -64,4 +65,7 @@ skills-lock.json
 
 # Local recordings, user datasets & cockpit test captures
 data/
+
+# Local report binaries
+docs/DriveGuard_Graduation_Project_I_Report.docx
 

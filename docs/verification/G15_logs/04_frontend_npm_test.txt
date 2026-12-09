@@ -1,6 +1,6 @@
 
 > driveguard@0.1.0 test
-> tsx __tests__/audio-engine.test.ts && tsx __tests__/camera-webcam.test.ts && tsx __tests__/security-and-telemetry.test.ts && tsx __tests__/browser-ai-parity.test.ts && tsx __tests__/phase0-contracts.test.ts && tsx __tests__/phase1-browser-safety.test.ts && tsx __tests__/phase3-browser-independence.test.ts && tsx __tests__/phase4c-dual-engine-handoff.test.ts && tsx __tests__/phase5-ui-truthfulness.test.ts && tsx __tests__/phase6-performance-and-security.test.ts && tsx __tests__/live-testing-fixes.test.ts && tsx __tests__/g1-python-parity-port.test.ts && tsx __tests__/quick-fixes-g6-g8-g9-l9.test.ts && tsx scripts/verify-parity-harness.ts
+> tsx __tests__/audio-engine.test.ts && tsx __tests__/camera-webcam.test.ts && tsx __tests__/security-and-telemetry.test.ts && tsx __tests__/browser-ai-parity.test.ts && tsx __tests__/phase0-contracts.test.ts && tsx __tests__/phase1-browser-safety.test.ts && tsx __tests__/phase3-browser-independence.test.ts && tsx __tests__/phase4c-dual-engine-handoff.test.ts && tsx __tests__/phase5-ui-truthfulness.test.ts && tsx __tests__/phase6-performance-and-security.test.ts && tsx __tests__/live-testing-fixes.test.ts && tsx __tests__/g1-python-parity-port.test.ts && tsx __tests__/quick-fixes-g6-g8-g9-l9.test.ts && tsx __tests__/evaluation-study.test.ts && tsx __tests__/fps-benchmark.test.ts && tsx scripts/verify-parity-harness.ts
 
 ======================================================================
    [DriveGuard] Web Audio API Synthesizer Subsystem Unit Tests
@@ -251,6 +251,23 @@ G1 Python-Parity Port Tests Complete: 11 passed, 0 failed.
   [PASS] G6: profile inspector names estimated (sample_count = 0) zones
   [PASS] L9: MediaPipe CDN fallback is pinned to the installed version
 Quick-Fix (G6/G8/G9/L9) Tests Complete: 6 passed, 0 failed.
+  [PASS] 1. Labels: parse, reject unknown labels and overlaps
+  [PASS] 2. Sync cue recovers the recording offset
+  [PASS] 3. Replay + scoring: closure, nod, look-away detected; glances silent
+  [PASS] 4. Old recordings: P80 line estimated from the session's open-eye EAR
+  [PASS] 5. Fixed-threshold baseline uses the fixed threshold in every zone
+  [PASS] 6. Scoring: pre-alerted events excluded; false alarms only in negative time
+  [PASS] 7. Wilson 95 % interval
+  [PASS] 8. Committed label template matches the session script
+  [PASS] 9. Sweep: look-away limit changes when the look-away warning fires
+Evaluation Tooling Tests Complete: 9 passed, 0 failed.
+  [PASS] 1. percentile and scheduler ceiling
+  [PASS] 2. Light load, keeps up -> OK
+  [PASS] 3. 24 FPS requested on a 60 Hz screen achieves 20 -> scheduler-limited, still OK
+  [PASS] 4. Heavy frames that cannot keep up -> OVERLOADED or HEAVY, not OK
+  [PASS] 5. Hidden tab or too few frames -> INVALID; missing face noted
+  [PASS] 6. Recommendation: lowest requested rate reaching the best safe achieved rate
+FPS Benchmark Tests Complete: 6 passed, 0 failed.
 ==========================================================================================================
              DRIVEGUARD PHASE 6 CROSS-LANGUAGE GOLDEN PARITY VERIFICATION
 ==========================================================================================================
@@ -292,4 +309,3 @@ Max Observed MAR Diff   : 4.474e-7 (limit <= 1e-4)
 Max Observed Euler Diff : 0.8148° (limit <= 1.0°)
 Total Golden Parity Assertions Passed: 6030/6030 (100.00%)
 [DriveGuard] Cross-language Golden Parity CI PASSED 100%!
-EXIT=0

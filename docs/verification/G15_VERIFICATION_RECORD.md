@@ -1,6 +1,7 @@
 # DriveGuard — G15 Verification Record
 
-Full verification suite run on the frozen code after G1 and the G6 / G8 / G9 / L9 quick fixes.
+Full verification suite re-run on `main` (`53f720e`) after G1, the G6 / G8 / G9 / L9 quick fixes,
+and the 5 post-`2347273` evaluation, limitations, FPS benchmark, and UI truthfulness commits.
 Every number below was produced by a command run on **9 December 2026**; the raw output is in
 [`G15_logs/`](G15_logs/). Nothing here is taken from an earlier run or from documentation.
 
@@ -8,10 +9,10 @@ Every number below was produced by a command run on **9 December 2026**; the raw
 
 | Item | Value |
 |---|---|
-| Branch | `fix/quick-fixes-g6-g8-g9-l9` |
-| Product code frozen at | `62a9896` (G1 port + quick fixes) |
-| Final commit verified | `2347273` |
-| Changes between the two | Two **test-only** files (`backend/tests/test_camera_subsystem.py`, `backend/tests/test_audio_safety_fixes.py`); no product code. See *Test reliability fixes* below. |
+| Branch | `main` (`origin/main`) |
+| Final commit verified | `53f720e` (Merge PR #26 from `feat/evaluation-study` / `0e1764f`) |
+| Changes since initial `2347273` run | Five evaluation, documentation, and UI commits merged into `main`: `d5bd5c8` (G2/G11 study protocol, replay scoring, threshold sweep, recorder columns, graceful `analyze:frontend` missing-input error), `a47b3ba` (Merge PR #25), `e403808` (Limitations & Future Work), `60f8215` (look-away sweep + `/dashboard/fps-benchmark`), and `0e1764f` (historical benchmarks UI truthfulness). |
+| Previous frozen baseline | `2347273` (`fix/quick-fixes-g6-g8-g9-l9`, product code `62a9896`); diagnostic logs `01`–`01e` from that run are kept for traceability. |
 
 ## Environment
 
@@ -29,14 +30,14 @@ From [`00_environment.txt`](G15_logs/00_environment.txt):
 
 | # | Check | Command | Result | Log |
 |---|---|---|---|---|
-| 1 | Python backend tests | `.venv311\Scripts\python.exe -m pytest backend/tests` | **740 passed, 6 skipped, 0 failed** (on `2347273`) | [`01f`](G15_logs/01f_pytest_backend_final.txt) |
+| 1 | Python backend tests | `.venv311\Scripts\python.exe -m pytest backend/tests` | **742 passed, 7 skipped, 0 failed** (clean checkout of `53f720e`; +3 tests from `test_recording_replay_columns.py`) | [`01f`](G15_logs/01f_pytest_backend_final.txt) |
 | 2 | Golden parity, step 1 (Python generates fixtures) | `python scripts/validation/cross_language_parity_harness.py` | Exit 0; regenerated `parity_fixtures.json` is **byte-identical** to the committed file (Python engine is deterministic) | [`02`](G15_logs/02_parity_python_generate.txt) |
 | 3 | Golden parity, step 2 (TypeScript replays fixtures) | `tsx scripts/verify-parity-harness.ts` | **6,030 / 6,030 assertions passed** | [`03`](G15_logs/03_parity_typescript_verify.txt) |
-| 4 | Frontend regression suites (13 suites) | `npm test` | **163 / 163 passed**, exit 0 | [`04`](G15_logs/04_frontend_npm_test.txt) |
+| 4 | Frontend regression suites (15 suites) | `npm test` | **178 / 178 passed**, exit 0 | [`04`](G15_logs/04_frontend_npm_test.txt) |
 | 5 | Typecheck | `tsc --noEmit` | Exit 0, no errors | [`07`](G15_logs/07_tsc_noemit.txt) |
-| 6 | Production build | `npm run build` | Exit 0; compiled, 25/25 pages generated | [`08`](G15_logs/08_next_build.txt) |
-| 7 | Python recording analyzer | `python scripts/analyze_recording.py` | **Not run on data: no recorded sessions exist.** Exits with "No valid recording session found". Its unit tests (`test_analyze_recording.py`, synthetic sessions) pass in check 1. | [`05`](G15_logs/05_python_analyzer_no_input.txt) |
-| 8 | Browser recording analyzer | `npm run analyze:frontend` | **Not run on data: no recorded sessions exist.** Crashes with an unhandled error (stack trace) when `data/recordings/` is missing. | [`06`](G15_logs/06_frontend_analyzer_no_input.txt) |
+| 6 | Production build | `npm run build` | Exit 0; compiled, **26/26** pages generated (includes `/dashboard/fps-benchmark`) | [`08`](G15_logs/08_next_build.txt) |
+| 7 | Python recording analyzer | `python scripts/analyze_recording.py` | **Not run on data: no recorded sessions exist.** Exits cleanly with `[ERROR] No valid recording session found to analyze.` (exit 1). Its unit tests (`test_analyze_recording.py`, `test_recording_replay_columns.py`) pass in check 1. | [`05`](G15_logs/05_python_analyzer_no_input.txt) |
+| 8 | Browser recording analyzer | `npm run analyze:frontend` | **Not run on data: no recorded sessions exist.** Exits cleanly with `[ERROR] Recordings directory not found` and usage instructions (exit 1; unhandled stack trace fixed in `d5bd5c8`). | [`06`](G15_logs/06_frontend_analyzer_no_input.txt) |
 
 ### Frontend suite breakdown (check 4)
 
@@ -55,7 +56,9 @@ From [`00_environment.txt`](G15_logs/00_environment.txt):
 | Live-testing fixes | 10 / 10 |
 | G1 Python-parity port | 11 / 11 |
 | Quick fixes (G6 / G8 / G9 / L9) | 6 / 6 |
-| **Total** | **163 / 163** |
+| Evaluation study tooling (G2 / G11) | 9 / 9 |
+| Browser FPS benchmark (G7) | 6 / 6 |
+| **Total** | **178 / 178** |
 
 The `npm test` chain also re-runs the golden parity replay (6,030 / 6,030).
 
@@ -70,11 +73,12 @@ The `npm test` chain also re-runs the golden parity replay (6,030 / 6,030).
 The head-pose difference is within tolerance but uses about 80 % of the margin. Any future change
 to the pose code should be checked against this limit.
 
-The six skipped backend tests (`test_dataset_preparation_phase_b1_2.py`) need CNN dataset files
-under `data/evaluation/` that are not present. They belong to the retired research CNN pipeline,
-not to the live engine.
+The seven skipped backend tests in a clean `53f720e` checkout (`6` in `test_dataset_preparation_phase_b1_2.py`
+and `1` in `test_eye_cnn_phase_a.py::test_4_real_labelled_dataset_accuracy`) require gitignored CNN dataset
+files (`data/evaluation/` and `backend/datasets/`) that are not committed. All seven belong to the retired
+research CNN pipeline, not to the live engine.
 
-## Test reliability fixes found during this run
+## Test reliability fixes found during the initial G15 run (`62a9896` → `2347273`)
 
 The first full backend run on `62a9896` had **1 failure out of 746** tests; a second run had a
 different single failure. Both were timing-sensitive tests that wait a fixed time for a
