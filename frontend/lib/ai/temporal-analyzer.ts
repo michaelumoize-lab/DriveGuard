@@ -4,7 +4,10 @@
  * Direct, verified 1:1 port of backend/app/intelligence/temporal_analyzer.py.
  * Computes:
  * - Multi-window event buffering across 10s, 30s, and 60s observation horizons
- * - Active continuous eye closure duration tracking with camera vs ocular gap decoupling
+ * - Active continuous eye closure duration tracking: closures are bridged across sampling gaps
+ *   and unverified frames for up to 2 s (Fix 1); a 300 ms cap on the closure/reopen hysteresis
+ *   band ends "closed" for a narrowed-but-open eye
+ * - Face-loss context: lost while eyes closed / after a head drop (Fix 2)
  * - Off-road attentional dwell tracking (mirror checks <= 3000ms, dashboard <= 2000ms)
  * - Downward posture dwell tracking (DASHBOARD zone, relPitch <= -12 deg, |relYaw| < 14 deg)
  * - Nodding microsleep detection (Condition 1: closure >= 800ms & relPitch <= -15 deg;
@@ -23,6 +26,27 @@ import {
   YawnEvent,
 } from "./types";
 
+/**
+ * Ocular-channel viability passed to TemporalAnalyzer.update (port of DrowsinessEngine).
+ * Fix 1: a blink-kinematics gap (UNCERTAIN_GAP) only means blink *timing* is unreliable; a
+ * valid EAR measurement is still a valid open/closed observation. Without this, sustained low
+ * FPS (every frame > 250 ms apart) disabled eye-closure tracking entirely.
+ */
+export function computeOcularTrackingViable(
+  features: DriverFeatures,
+  confidenceOcularViable: boolean,
+  isCalibrated: boolean,
+  isOpticalAndFaceViable: boolean
+): boolean {
+  const blinkKinematicsOk =
+    !features.blink.samplingGapDetected && features.blink.state !== BlinkState.UNCERTAIN_GAP;
+  return (
+    isCalibrated &&
+    (confidenceOcularViable ||
+      (isOpticalAndFaceViable && (features.ear.isValid || blinkKinematicsOk)))
+  );
+}
+
 export class TemporalAnalyzer {
   public window60sMs: number;
   public window30sMs: number;
@@ -31,6 +55,11 @@ export class TemporalAnalyzer {
   public maxSamplingGapMs: number;
   public mirrorCheckMaxMs: number;
   public dashboardCheckMaxMs: number;
+  public maxClosureBridgeMs: number;
+  public faceLossMinClosureMs: number;
+  public headDropPitchDeg: number;
+  public headDropLookbackMs: number;
+  public maxHysteresisHoldMs: number;
 
   private _blinks: BlinkEvent[] = [];
   private _yawns: YawnEvent[] = [];
@@ -45,6 +74,15 @@ export class TemporalAnalyzer {
   private _lastProcessedYawnEndTs: number | null = null;
   private _lastMetrics: TemporalMetrics | null = null;
 
+  // Fix 1 / Fix 2 / hysteresis-band-cap state
+  private _lastClosedTsMs: number | null = null;
+  private _faceLostWhileClosed: boolean = false;
+  private _faceLostAfterHeadDrop: boolean = false;
+  private _lastBelowClosureTsMs: number | null = null;
+  private _bandReleased: boolean = false;
+  // Recent valid head pitch, NOT cleared on pose-invalid frames.
+  private _recentPose: [number, number][] = [];
+
   constructor(options?: {
     window60sMs?: number;
     window30sMs?: number;
@@ -53,6 +91,11 @@ export class TemporalAnalyzer {
     maxSamplingGapMs?: number;
     mirrorCheckMaxMs?: number;
     dashboardCheckMaxMs?: number;
+    maxClosureBridgeMs?: number;
+    faceLossMinClosureMs?: number;
+    headDropPitchDeg?: number;
+    headDropLookbackMs?: number;
+    maxHysteresisHoldMs?: number;
   }) {
     this.window60sMs = options?.window60sMs ?? 60_000.0;
     this.window30sMs = options?.window30sMs ?? 30_000.0;
@@ -61,6 +104,47 @@ export class TemporalAnalyzer {
     this.maxSamplingGapMs = options?.maxSamplingGapMs ?? 250.0;
     this.mirrorCheckMaxMs = options?.mirrorCheckMaxMs ?? 3000.0;
     this.dashboardCheckMaxMs = options?.dashboardCheckMaxMs ?? 2000.0;
+    // Fix 1: a closure verified closed on both sides of a gap / unverified interval no
+    // longer than this is ONE continuous closure (a dropped frame must not reset a microsleep timer).
+    this.maxClosureBridgeMs = options?.maxClosureBridgeMs ?? 2000.0;
+    // Fix 2: minimum verified closure before face loss to count as "lost while eyes closed".
+    this.faceLossMinClosureMs = options?.faceLossMinClosureMs ?? 300.0;
+    this.headDropPitchDeg = options?.headDropPitchDeg ?? -12.0;
+    this.headDropLookbackMs = options?.headDropLookbackMs ?? 1000.0;
+    // Hysteresis-band cap: EAR above closure but below reopen for longer than this is a
+    // narrowed-but-open eye, so the closure timer ends.
+    this.maxHysteresisHoldMs = options?.maxHysteresisHoldMs ?? 300.0;
+  }
+
+  /** True if valid head pose within the lookback window shows a downward slump. */
+  private _recentHeadDrop(ts: number): boolean {
+    const recent = this._recentPose
+      .filter(([t]) => ts - t <= this.headDropLookbackMs)
+      .map(([, p]) => p);
+    // Require several consistent samples so one noisy frame cannot trigger it.
+    if (recent.length < 3) return false;
+    const last3 = recent.slice(-3).sort((a, b) => a - b);
+    const last = last3[1];
+    if (last <= this.headDropPitchDeg) return true;
+    return Math.max(...recent) - last >= 10.0 && last <= this.headDropPitchDeg / 2.0;
+  }
+
+  /**
+   * Hold an in-flight closure through an unverified interval (eyes not measurable, face
+   * present). The duration is FROZEN at the last verified-closed observation; unverified time
+   * never escalates on its own. Returns 0 (and drops the closure) once the bridge expires.
+   */
+  private _holdClosure(ts: number): number {
+    if (
+      this._closureStartTsMs !== null &&
+      this._lastClosedTsMs !== null &&
+      ts - this._lastClosedTsMs <= this.maxClosureBridgeMs
+    ) {
+      return this._lastClosedTsMs - this._closureStartTsMs;
+    }
+    this._closureStartTsMs = null;
+    this._lastClosedTsMs = null;
+    return 0.0;
   }
 
   private _makeDefaultMetrics(): TemporalMetrics {
@@ -125,17 +209,38 @@ export class TemporalAnalyzer {
     // 1. Face Loss Tracking
     // ------------------------------------------------------------------
     let faceLostDurationMs = 0.0;
+    const wasFaceLost = this._faceLostStartTsMs !== null;
     if (!features.hasFace) {
       if (this._faceLostStartTsMs === null) {
         this._faceLostStartTsMs = ts;
+        // Fix 2: classify WHY tracking was lost, using state from just before loss.
+        const closureInFlight =
+          this._closureStartTsMs !== null &&
+          this._lastClosedTsMs !== null &&
+          ts - this._lastClosedTsMs <= this.maxClosureBridgeMs &&
+          this._lastClosedTsMs - this._closureStartTsMs >= this.faceLossMinClosureMs;
+        this._faceLostWhileClosed = closureInFlight;
+        this._faceLostAfterHeadDrop = this._recentHeadDrop(ts);
+        if (!closureInFlight) {
+          this._closureStartTsMs = null;
+          this._lastClosedTsMs = null;
+        }
       }
       faceLostDurationMs = Math.max(0.0, ts - this._faceLostStartTsMs);
-      this._closureStartTsMs = null;
       this._offRoadStartTsMs = null;
       this._pitchHistory = [];
     } else {
       this._faceLostStartTsMs = null;
       faceLostDurationMs = 0.0;
+      if (wasFaceLost) {
+        // Face is back. If eyes were closed when it was lost, anchor the bridge window at the
+        // return moment so a still-closed eye continues the SAME closure.
+        if (this._faceLostWhileClosed && this._closureStartTsMs !== null) {
+          this._lastClosedTsMs = ts;
+        }
+        this._faceLostWhileClosed = false;
+        this._faceLostAfterHeadDrop = false;
+      }
     }
 
     // ------------------------------------------------------------------
@@ -148,11 +253,22 @@ export class TemporalAnalyzer {
 
     let isEyeClosedVal: boolean | null = null;
     let activeClosureDurationMs = 0.0;
+    let closureBridged = false;
 
-    if (!ocularChannelViable) {
+    if (!features.hasFace) {
       isEyeClosedVal = null;
-      this._closureStartTsMs = null;
-      activeClosureDurationMs = 0.0;
+      if (this._faceLostWhileClosed && this._closureStartTsMs !== null) {
+        // Eyes were closed when the face disappeared (classic microsleep slump):
+        // assume still closed and keep counting until the face is seen again.
+        activeClosureDurationMs = ts - this._closureStartTsMs;
+        closureBridged = true;
+      } else {
+        activeClosureDurationMs = 0.0;
+      }
+    } else if (!ocularChannelViable) {
+      isEyeClosedVal = null;
+      activeClosureDurationMs = this._holdClosure(ts);
+      closureBridged = activeClosureDurationMs > 0.0;
     } else {
       const earValid = features.hasFace && features.ear.isValid;
       const blinkValid =
@@ -161,7 +277,23 @@ export class TemporalAnalyzer {
         features.blink.state !== BlinkState.UNCERTAIN_GAP;
 
       const earClosed = earValid && features.ear.isClosed;
-      const blinkClosed = blinkValid && features.blink.isEyeClosed;
+      let blinkClosed = blinkValid && features.blink.isEyeClosed;
+      if (earClosed) {
+        this._lastBelowClosureTsMs = ts;
+        this._bandReleased = false;
+      } else if (!blinkClosed) {
+        this._bandReleased = false;
+      } else if (
+        earValid &&
+        (this._bandReleased ||
+          this._lastBelowClosureTsMs === null ||
+          ts - this._lastBelowClosureTsMs > this.maxHysteresisHoldMs)
+      ) {
+        // Eye above the closure line for too long while the detector still holds "closed":
+        // narrowed but open. Count as open for the closure timer.
+        this._bandReleased = true;
+        blinkClosed = false;
+      }
 
       if (earClosed || blinkClosed) {
         isEyeClosedVal = true;
@@ -173,27 +305,36 @@ export class TemporalAnalyzer {
         isEyeClosedVal = null;
       }
 
-      const isCurrentlyClosed = isEyeClosedVal === true;
-
-      if (isOcularGap) {
-        if (isCurrentlyClosed) {
+      if (isEyeClosedVal === true) {
+        // Fix 1: verified closed. Continue the in-flight closure if the previous verified-closed
+        // observation is within the bridge window, even across a sampling gap or an
+        // UNCERTAIN_GAP frame. Only a VERIFIED OPEN observation (or a longer gap) ends it.
+        if (
+          this._closureStartTsMs === null ||
+          this._lastClosedTsMs === null ||
+          ts - this._lastClosedTsMs > this.maxClosureBridgeMs
+        ) {
           this._closureStartTsMs = ts;
-        } else {
-          this._closureStartTsMs = null;
+        } else if (isOcularGap) {
+          closureBridged = true;
         }
-        activeClosureDurationMs = 0.0;
-      } else if (isCurrentlyClosed) {
-        if (this._closureStartTsMs === null) {
-          this._closureStartTsMs = ts;
-        }
+        this._lastClosedTsMs = ts;
         const rawClosureDuration = ts - this._closureStartTsMs;
-        activeClosureDurationMs = Math.max(
-          rawClosureDuration,
-          features.blink.currentClosureDurationMs
-        );
-      } else {
+        // Blend with the kinematic detector's sub-frame closure duration, but never across a
+        // band release (the detector's closure began earlier).
+        let kinMs = features.blink.currentClosureDurationMs;
+        if (kinMs > rawClosureDuration + this.maxHysteresisHoldMs) {
+          kinMs = rawClosureDuration;
+        }
+        activeClosureDurationMs = Math.max(rawClosureDuration, kinMs);
+      } else if (isEyeClosedVal === false) {
         this._closureStartTsMs = null;
+        this._lastClosedTsMs = null;
         activeClosureDurationMs = 0.0;
+      } else {
+        // Unverified eye state: hold an in-flight closure for the bridge window.
+        activeClosureDurationMs = this._holdClosure(ts);
+        closureBridged = activeClosureDurationMs > 0.0;
       }
     }
 
@@ -271,6 +412,22 @@ export class TemporalAnalyzer {
       this._pitchHistory = [];
     }
 
+    // Fix 2: retain recent valid pitch (independent of _pitchHistory clearing) so a head drop
+    // that precedes face loss can still be recognised at loss onset.
+    if (
+      features.hasFace &&
+      features.headPose.isValid &&
+      features.headPose.zone !== PoseZone.UNKNOWN
+    ) {
+      this._recentPose.push([ts, features.headPose.relPitchDeg]);
+    }
+    while (
+      this._recentPose.length > 0 &&
+      ts - this._recentPose[0][0] > this.headDropLookbackMs * 2.0
+    ) {
+      this._recentPose.shift();
+    }
+
     let isNoddingMicrosleep = false;
     if (
       features.hasFace &&
@@ -344,6 +501,9 @@ export class TemporalAnalyzer {
 
     let meanBlinkDurationMs60s = 0.0;
     let prolongedBlinkCount60s = 0;
+    let prolongedOnlyCount60s = 0;
+    let shortCount60s = 0;
+    let shortSum60s = 0.0;
     let severeBlinkCount60s = 0;
     let rcrSum = 0.0;
     let rcrCount = 0;
@@ -357,6 +517,13 @@ export class TemporalAnalyzer {
         ) {
           prolongedBlinkCount60s++;
         }
+        if (b.classification === BlinkClassification.PROLONGED) {
+          prolongedOnlyCount60s++;
+        }
+        if (b.classification !== BlinkClassification.MICROSLEEP_CANDIDATE) {
+          shortCount60s++;
+          shortSum60s += b.durationMs;
+        }
         if (b.durationMs >= 500.0) {
           severeBlinkCount60s++;
         }
@@ -367,6 +534,7 @@ export class TemporalAnalyzer {
       }
       meanBlinkDurationMs60s /= blinkCount60s;
     }
+    const shortMean60s = shortCount60s > 0 ? shortSum60s / shortCount60s : 0.0;
     const meanRcr60s = rcrCount > 0 ? rcrSum / rcrCount : 1.0;
 
     // ------------------------------------------------------------------
@@ -421,12 +589,37 @@ export class TemporalAnalyzer {
       isEyeClosed: isEyeClosedVal,
       completedBlink: newCompletedBlink,
       downwardDwellMs,
+      faceLostWhileClosed: !features.hasFace && this._faceLostWhileClosed,
+      faceLostAfterHeadDrop: !features.hasFace && this._faceLostAfterHeadDrop,
+      isInMirrorZone:
+        isOffRoad && (zone === PoseZone.LEFT_MIRROR || zone === PoseZone.RIGHT_MIRROR),
+      closureBridged,
+      prolongedOnlyCount60s,
+      blinkCountExclMicrosleep60s: shortCount60s,
+      meanBlinkDurationExclMicrosleepMs60s: shortMean60s,
     };
     this._lastMetrics = metrics;
     return metrics;
   }
 
+  /**
+   * Forget completed blinks and yawns without touching live timers or the "last processed"
+   * markers. Called when calibration finishes: blinks made while following calibration prompts
+   * must not count toward the 60 s rules of the new monitoring session.
+   */
+  public clearEventHistory(): void {
+    this._blinks = [];
+    this._yawns = [];
+    this._lastMetrics = null;
+  }
+
   public reset(): void {
+    this._lastClosedTsMs = null;
+    this._faceLostWhileClosed = false;
+    this._faceLostAfterHeadDrop = false;
+    this._lastBelowClosureTsMs = null;
+    this._bandReleased = false;
+    this._recentPose = [];
     this._blinks = [];
     this._yawns = [];
     this._pitchHistory = [];

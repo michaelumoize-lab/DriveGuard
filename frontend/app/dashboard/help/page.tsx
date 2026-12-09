@@ -79,7 +79,7 @@ export default function HelpPage() {
     {
       id: "calibration-guide",
       category: "calibration",
-      title: "Streamlined 15-Second 4-Zone Calibration",
+      title: "Guided ~35-Second 4-Zone Calibration",
       summary: "How to establish your personal behavioral baselines across all 4 spatial zones with zero blinking delay.",
       badge: "Calibration",
       content: (
@@ -90,16 +90,16 @@ export default function HelpPage() {
           </p>
           <div className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20 text-xs">
             <strong className="text-foreground block mb-1">Streamlined Calibration Optimization:</strong>
-            The redundant 2-minute blinking test has been removed. Research confirms that staring at a camera for 2 minutes causes conscious observer bias (unnatural blinking). Natural blink duration (235 ms) and reopening velocity ratio (RCR = 0.95) are seeded from established clinical norms and continuously adapted online via our dual-anchor drift filter.
+            There is no separate 2-minute blinking test: staring at a camera for that long tends to make blinking unnatural. Instead, the natural blinks you make during the 20-second road-ahead step are measured to set your blink duration, blink rate, blink depth and baseline PERCLOS. If fewer than 2 blinks are measured, population defaults are used (blink duration 235 ms). Blink speed ratio (RCR) is always a population default (0.95), because it needs a velocity profile. Baselines are fixed at calibration and are not adapted during a drive; recalibrate if lighting or seating changes noticeably.
           </div>
           <p>
-            DriveGuard&apos;s guided calibration captures your unique baseline across 4 zones in just ~15 seconds:
+            DriveGuard&apos;s guided calibration captures your unique baseline across 4 zones in about 35 seconds of steady, aligned time:
           </p>
           <ol className="list-decimal pl-5 space-y-1 text-xs">
-            <li><strong>CENTER (4.0 s):</strong> Looking straight ahead at the roadway. Establishes your primary anchor baseline (B₀) and normal median EAR.</li>
-            <li><strong>LEFT MIRROR (3.0 s):</strong> Glancing toward your driver-side mirror (Yaw ≈ +24°).</li>
-            <li><strong>RIGHT MIRROR (3.0 s):</strong> Glancing toward your passenger-side mirror (Yaw ≈ -24°).</li>
-            <li><strong>DASHBOARD (3.0 s):</strong> Glancing down toward the instrument cluster (Pitch ≈ -14°).</li>
+            <li><strong>CENTER (20 s):</strong> Looking straight ahead at the roadway. Establishes your primary anchor baseline (B₀), normal median EAR and natural blink baseline.</li>
+            <li><strong>LEFT MIRROR (5 s):</strong> Glancing toward your driver-side mirror (at least +14° of head turn).</li>
+            <li><strong>RIGHT MIRROR (5 s):</strong> Glancing toward your passenger-side mirror (at least -14° of head turn).</li>
+            <li><strong>DASHBOARD (5 s):</strong> Glancing down toward the instrument cluster (Pitch ≈ -14°).</li>
           </ol>
           <p className="text-xs">
             The calibration wizard uses real-time <strong>target-acquisition spatial gating</strong>: samples are only gathered

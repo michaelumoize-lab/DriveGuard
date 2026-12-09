@@ -32,8 +32,8 @@ import {
   OfflineEventQueue,
   PersistenceSyncStatus,
 } from "./offline-event-queue";
-import { GuidedCalibrationEngine } from "./pdbp-calibration";
-import { TemporalAnalyzer } from "./temporal-analyzer";
+import { GuidedCalibrationEngine, RECOMMENDED_MIN_COLLECTION_SEC } from "./pdbp-calibration";
+import { computeOcularTrackingViable, TemporalAnalyzer } from "./temporal-analyzer";
 import {
   CalibrationProgress,
   DecisionResult,
@@ -405,13 +405,26 @@ export class BrowserDetectionEngine {
     this._sessionStartWallMs = null;
   }
 
-  public startCalibration(options?: { targetZone?: PoseZone | null; minSamplesPerZone?: number }): void {
+  public startCalibration(options?: {
+    targetZone?: PoseZone | null;
+    minSamplesPerZone?: number;
+    minCollectionSecByZone?: Record<string, number> | null;
+  }): void {
+    // Fix 11: steps are time-based by default (as in the Python service). An explicit
+    // sample-count override (tests / fast paths) keeps the legacy sample-count completion.
+    const minCollectionSecByZone =
+      options?.minCollectionSecByZone !== undefined
+        ? options.minCollectionSecByZone
+        : options?.minSamplesPerZone !== undefined
+          ? null
+          : RECOMMENDED_MIN_COLLECTION_SEC;
     this._calibrationEngine = new GuidedCalibrationEngine({
       driverId: this._config.driverId || "driver_default",
       isMirrored: this._config.isMirrored ?? false,
       targetZone: options?.targetZone ?? null,
       existingProfile: this._featureExtractor.normalizedProfile,
       minSamplesPerZone: options?.minSamplesPerZone,
+      minCollectionSecByZone,
     });
   }
 
@@ -440,6 +453,9 @@ export class BrowserDetectionEngine {
 
   private _handleCalibrationCompleted(profile: DriverBehaviourProfileData): void {
     this.setProfile(profile);
+    // Blinks made while following calibration prompts (measured against the old thresholds)
+    // must not count toward the 60 s prolonged-blink / blink-rate rules of the new session.
+    this._temporalAnalyzer.clearEventHistory();
     const driverId = this._config.driverId || profile.driverId || "driver_default";
 
     // Persist immediately to IndexedDB and trigger non-blocking PostgreSQL sync
@@ -578,12 +594,12 @@ export class BrowserDetectionEngine {
     const isOpticalViable =
       hasFace &&
       (!effectiveQuality || effectiveQuality.overallQuality !== "SEVERELY_DEGRADED");
-    const ocularTrackingViable =
-      isCalibrated &&
-      (confidence.ocularViable ||
-        (isOpticalViable &&
-          !features.blink.samplingGapDetected &&
-          features.blink.state !== "UNCERTAIN_GAP"));
+    const ocularTrackingViable = computeOcularTrackingViable(
+      features,
+      confidence.ocularViable,
+      isCalibrated,
+      isOpticalViable
+    );
     const temporal = this._temporalAnalyzer.update(
       features,
       confidence.isReliable && isCalibrated,

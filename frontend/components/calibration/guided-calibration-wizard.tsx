@@ -362,7 +362,7 @@ export function GuidedCalibrationWizard({
       } else {
         startBrowserCalibration();
       }
-      toast.info("Starting Browser AI 4-Zone Calibration (~15s)…");
+      toast.info("Starting Browser AI 4-Zone Calibration (~35s)…");
       return;
     }
 
@@ -382,7 +382,7 @@ export function GuidedCalibrationWizard({
     } else {
       await pythonLocal.startCalibration(true, 4.0);
     }
-    toast.info("Starting Python Local AI 4-Zone Calibration (~15s)…");
+    toast.info("Starting Python Local AI 4-Zone Calibration (~35s)…");
   };
 
   // Cancel active calibration while keeping camera preview active for easy retry

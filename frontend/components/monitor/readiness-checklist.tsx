@@ -114,7 +114,7 @@ export const ReadinessChecklist = React.memo(function ReadinessChecklist({
       label: "Eye calibration",
       value: isCalibrated
         ? `Personalised (${centerEarBaseline !== undefined ? centerEarBaseline.toFixed(3) : "Active"})`
-        : "Needs 15s calibration",
+        : "Needs ~35s calibration",
       state: isCalibrated ? "ready" : "warning",
       icon: Compass,
       actionHint: !isCalibrated && onCalibrateClick ? "Calibrate" : undefined,

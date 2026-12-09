@@ -200,8 +200,53 @@ export function buildNeutralMatrix(
   return matMul3x3(Ry, Rx);
 }
 
+// DASHBOARD boundary (relative pitch, degrees). Port of head_pose.py: the population value
+// -6° is used until a calibrated profile supplies the driver's own dashboard glance; the
+// personal boundary is then halfway between CENTER and the calibrated DASHBOARD pitch,
+// clamped to [-14°, -6°].
+export const DEFAULT_DASHBOARD_PITCH_DEG = -6.0;
+export const DASHBOARD_PITCH_MIN_DEG = -14.0;
+export const DASHBOARD_PITCH_MAX_DEG = -6.0;
+// A calibrated dashboard glance shallower than this is not trusted for personalisation.
+export const DASHBOARD_PERSONALISE_MIN_DEPTH_DEG = -8.0;
+// Wider deadband on the pitch boundary: head pitch is noisier than yaw on webcams.
+export const DASHBOARD_HYSTERESIS_DEG = 2.5;
+
+/**
+ * Relative-pitch DASHBOARD boundary for one driver: midpoint between their calibrated CENTER
+ * and DASHBOARD head pitch, clamped to [-14°, -6°]. Falls back to -6° when the calibration is
+ * missing, has too few DASHBOARD samples, or the glance was too shallow to be meaningful.
+ */
+export function personalDashboardPitchBoundary(
+  centerPitchDeg: number | null | undefined,
+  dashboardPitchDeg: number | null | undefined,
+  dashboardSampleCount: number = 0,
+  minSamples: number = 10
+): number {
+  if (
+    centerPitchDeg === null ||
+    centerPitchDeg === undefined ||
+    dashboardPitchDeg === null ||
+    dashboardPitchDeg === undefined ||
+    dashboardSampleCount < minSamples
+  ) {
+    return DEFAULT_DASHBOARD_PITCH_DEG;
+  }
+  if (!Number.isFinite(centerPitchDeg) || !Number.isFinite(dashboardPitchDeg)) {
+    return DEFAULT_DASHBOARD_PITCH_DEG;
+  }
+  const rel = dashboardPitchDeg - centerPitchDeg;
+  if (rel > DASHBOARD_PERSONALISE_MIN_DEPTH_DEG) {
+    return DEFAULT_DASHBOARD_PITCH_DEG;
+  }
+  return Math.min(DASHBOARD_PITCH_MAX_DEG, Math.max(DASHBOARD_PITCH_MIN_DEG, 0.5 * rel));
+}
+
 /**
  * Classify continuous 3D Euler angles into discrete cockpit zones relative to driver neutral posture.
+ *
+ * DASHBOARD: relPitch <= dashboardPitchDeg (default -6°, personalised from calibration),
+ * constrained to the forward yaw cone (|relYaw| < 16°).
  */
 export function classifyPoseZone(
   pitchDeg: number,
@@ -210,7 +255,9 @@ export function classifyPoseZone(
   neutralPitchDeg: number = 0.0,
   neutralYawDeg: number = 0.0,
   currentZone?: PoseZone | null,
-  hysteresisDeg: number = 1.5
+  hysteresisDeg: number = 1.5,
+  dashboardPitchDeg: number = DEFAULT_DASHBOARD_PITCH_DEG,
+  dashboardHysteresisDeg?: number | null
 ): PoseZone {
   if (
     !Number.isFinite(pitchDeg) ||
@@ -244,8 +291,13 @@ export function classifyPoseZone(
   }
 
   // 4. DASHBOARD (constrained to forward cone |relYaw| < 16.0°)
-  const dashH = currentZone === PoseZone.DASHBOARD ? hysteresisDeg : 0.0;
-  if (relPitch <= -6.0 + dashH && Math.abs(relYaw) < 16.0) {
+  const dashHyst =
+    dashboardHysteresisDeg === undefined || dashboardHysteresisDeg === null
+      ? hysteresisDeg
+      : dashboardHysteresisDeg;
+  const dashH = currentZone === PoseZone.DASHBOARD ? dashHyst : 0.0;
+  const dashB = Number.isFinite(dashboardPitchDeg) ? dashboardPitchDeg : DEFAULT_DASHBOARD_PITCH_DEG;
+  if (relPitch <= dashB + dashH && Math.abs(relYaw) < 16.0) {
     return PoseZone.DASHBOARD;
   }
 
@@ -549,7 +601,8 @@ export function estimateHeadPose(
   isMirrored: boolean = false,
   currentZone?: PoseZone | null,
   facialTransformMatrix?: ArrayLike<number> | number[][] | null,
-  neutralIsMirrored?: boolean | null
+  neutralIsMirrored?: boolean | null,
+  dashboardPitchDeg: number = DEFAULT_DASHBOARD_PITCH_DEG
 ): HeadPoseResult {
   const invalidResult: HeadPoseResult = {
     pitchDeg: 0.0,
@@ -733,7 +786,10 @@ export function estimateHeadPose(
     relRoll,
     0.0,
     0.0,
-    currentZone
+    currentZone,
+    1.5,
+    dashboardPitchDeg,
+    DASHBOARD_HYSTERESIS_DEG
   );
   const isLookingAway = zone !== PoseZone.CENTER;
 

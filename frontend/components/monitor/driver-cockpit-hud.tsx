@@ -136,7 +136,7 @@ export function DriverCockpitHUD({
                   <div className="text-[11px] text-muted-foreground truncate">
                     {isCalibrated
                       ? "Calibrated to your natural eye shape"
-                      : "Takes 15 seconds for accurate drowsiness alerts"}
+                      : "Takes about 35 seconds for accurate drowsiness alerts"}
                   </div>
                 </div>
               </div>

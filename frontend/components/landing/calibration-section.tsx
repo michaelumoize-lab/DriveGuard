@@ -112,7 +112,7 @@ export function CalibrationSection() {
             </h2>
 
             <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-              Every driver has distinct eyelid geometry, natural blink cadence, and seating posture. Static detectors (like fixed EAR &lt; 0.22) fire false alarms the moment you check a side mirror. DriveGuard calibrates a 4-zone personal baseline in 15 seconds.
+              Every driver has distinct eyelid geometry, natural blink cadence, and seating posture. Static detectors (like fixed EAR &lt; 0.22) fire false alarms the moment you check a side mirror. DriveGuard calibrates a 4-zone personal baseline in about 35 seconds.
             </p>
 
             {/* Baseline Comparison Highlight */}

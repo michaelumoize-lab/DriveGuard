@@ -37,7 +37,7 @@ export default async function CalibrationPage() {
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
           Personalize DriveGuard to your eyes and driving posture across 4 views (Road Ahead,
-          Left Mirror, Right Mirror, and Dashboard) in about 15–20 seconds. Runs locally in
+          Left Mirror, Right Mirror, and Dashboard) in about 35 seconds. Runs locally in
           Browser AI by default with optional Python AI calibration.
         </p>
       </div>

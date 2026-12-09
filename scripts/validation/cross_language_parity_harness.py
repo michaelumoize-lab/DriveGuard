@@ -103,6 +103,7 @@ def create_face_landmarks(
     pitch_deg: float = 0.0,
     roll_deg: float = 0.0,
     is_mirrored: bool = False,
+    ear_target_idx33: Optional[float] = None,
 ) -> Tuple[List[Dict[str, float]], List[float]]:
     """
     Construct a realistic 478-landmark face at exact desired EAR, MAR, and 6-DoF
@@ -138,6 +139,10 @@ def create_face_landmarks(
     eye_w_norm = 0.10
     # EAR = (d1 + d2) / (2 * d3) with d3 = eye_w_norm * aspect_ratio => d_vert_y = ear_target * eye_w_norm * aspect_ratio
     half_v = 0.5 * ear_target * eye_w_norm * aspect_ratio
+    # Optional asymmetric closure: the eye built on index 33 (EAR module "left_ear") gets its own EAR.
+    half_v33 = (
+        0.5 * ear_target_idx33 * eye_w_norm * aspect_ratio if ear_target_idx33 is not None else half_v
+    )
 
     # Right eye (indices 33, 160, 158, 133, 153, 144) — keep index 33 at projected skull position!
     r_outer = lms[33]
@@ -145,10 +150,10 @@ def create_face_landmarks(
     r_cy = r_outer["y"]
     r_z = r_outer["z"]
     lms[133] = {"x": round(r_outer["x"] + eye_w_norm, 7), "y": r_cy, "z": r_z}
-    lms[160] = {"x": round(r_cx - eye_w_norm * 0.2, 7), "y": round(r_cy - half_v, 7), "z": r_z}
-    lms[158] = {"x": round(r_cx + eye_w_norm * 0.2, 7), "y": round(r_cy - half_v, 7), "z": r_z}
-    lms[144] = {"x": round(r_cx - eye_w_norm * 0.2, 7), "y": round(r_cy + half_v, 7), "z": r_z}
-    lms[153] = {"x": round(r_cx + eye_w_norm * 0.2, 7), "y": round(r_cy + half_v, 7), "z": r_z}
+    lms[160] = {"x": round(r_cx - eye_w_norm * 0.2, 7), "y": round(r_cy - half_v33, 7), "z": r_z}
+    lms[158] = {"x": round(r_cx + eye_w_norm * 0.2, 7), "y": round(r_cy - half_v33, 7), "z": r_z}
+    lms[144] = {"x": round(r_cx - eye_w_norm * 0.2, 7), "y": round(r_cy + half_v33, 7), "z": r_z}
+    lms[153] = {"x": round(r_cx + eye_w_norm * 0.2, 7), "y": round(r_cy + half_v33, 7), "z": r_z}
 
     # Left eye (indices 362, 385, 387, 263, 373, 380) — keep index 263 at projected skull position!
     l_outer = lms[263]
@@ -332,15 +337,16 @@ def _run_python_sequence(
     )
     frame_outputs: List[Dict[str, Any]] = []
     for f in frames:
-        lms = tuple(NormalizedLandmark(x=p["x"], y=p["y"], z=p["z"]) for p in f["landmarks"])
+        has_face = bool(f.get("has_face", True))
+        lms = tuple(NormalizedLandmark(x=p["x"], y=p["y"], z=p["z"]) for p in (f["landmarks"] or []))
         lm_res = FaceLandmarkResult(
-            has_face=True,
-            landmarks=lms,
-            presence_confidence=0.95,
+            has_face=has_face,
+            landmarks=lms if has_face else (),
+            presence_confidence=0.95 if has_face else 0.0,
             timestamp_ms=int(f["timestamp_ms"]),
-            status=FaceLandmarkStatus.TRACKING,
+            status=FaceLandmarkStatus.TRACKING if has_face else FaceLandmarkStatus.INSUFFICIENT_DATA,
             inference_latency_ms=2.0,
-            reasons=("Tracking",),
+            reasons=("Tracking",) if has_face else ("No face",),
         )
         features = extractor.extract(lm_res, frame_width=FRAME_W, frame_height=FRAME_H, is_mirrored=False)
         assessment = engine.evaluate(features, quality=None, is_profile_calibrated=True, is_calibrating=False)
@@ -358,6 +364,7 @@ def _run_python_sequence(
                 "total_yawns": int(features.mar.total_yawn_count),
                 "is_yawn_in_progress": bool(features.mar.is_yawn_in_progress),
                 "is_nodding_microsleep": bool(assessment.temporal_metrics.is_nodding_microsleep),
+                "active_closure_ms": round(float(assessment.temporal_metrics.active_closure_duration_ms), 3),
                 "operational_state": assessment.operational_state.value,
                 "state": assessment.state.value,
                 "primary_reason": assessment.primary_reason.code.value if assessment.primary_reason else None,
@@ -377,6 +384,10 @@ def _make_seq_frame(ts_ms: int, **kwargs: Any) -> Dict[str, Any]:
         "landmarks": lms,
         "facial_matrix_flat": mat4,
     }
+
+
+def _make_face_lost_frame(ts_ms: int) -> Dict[str, Any]:
+    return {"timestamp_ms": ts_ms, "has_face": False, "landmarks": None, "facial_matrix_flat": None}
 
 
 def build_sequences(profile: DriverBehaviourProfile) -> Dict[str, Any]:
@@ -481,6 +492,112 @@ def build_sequences(profile: DriverBehaviourProfile) -> Dict[str, Any]:
     sequences["sustained_closure_presets"] = {
         "frames": closure_frames,
         "runs": runs_closure,
+    }
+
+    # --- G1 / commit 431d72e sequences ------------------------------------------------
+    # Canonical CENTER thresholds for the parity profile: c ~= 0.2166, r ~= 0.2416.
+
+    # Sequence 6: Asymmetric closure (one eye shut 0.110, other drooping 0.230 inside the
+    # hysteresis band). Weighted EAR 0.17 < c and neither eye reopened -> closed -> CRITICAL.
+    asym_frames: List[Dict[str, Any]] = []
+    ts = 0
+    for _ in range(2):
+        asym_frames.append(_make_seq_frame(ts, ear_target=0.285))
+        ts += 100
+    for _ in range(20):
+        asym_frames.append(_make_seq_frame(ts, ear_target=0.230, ear_target_idx33=0.110))
+        ts += 100
+    sequences["asymmetric_closure"] = {
+        "frames": asym_frames,
+        "runs": [_run_python_sequence(asym_frames, profile, "STANDARD", True)],
+    }
+
+    # Sequence 7: Hysteresis-band cap. A brief closure, then a narrowed-but-open eye (0.225,
+    # between c and r) for 1.5 s. The closure timer must end after 300 ms in the band.
+    band_frames: List[Dict[str, Any]] = []
+    ts = 0
+    for _ in range(2):
+        band_frames.append(_make_seq_frame(ts, ear_target=0.285))
+        ts += 100
+    for _ in range(2):
+        band_frames.append(_make_seq_frame(ts, ear_target=0.110))
+        ts += 100
+    for _ in range(15):
+        band_frames.append(_make_seq_frame(ts, ear_target=0.225))
+        ts += 100
+    sequences["hysteresis_band_cap"] = {
+        "frames": band_frames,
+        "runs": [_run_python_sequence(band_frames, profile, "STANDARD", True)],
+    }
+
+    # Sequence 8: Dropped frames during a closure (400 ms camera gap > 250 ms sampling limit).
+    # The closure is bridged (one continuous closure) and still reaches CRITICAL.
+    gap_frames: List[Dict[str, Any]] = []
+    ts = 0
+    for _ in range(2):
+        gap_frames.append(_make_seq_frame(ts, ear_target=0.285))
+        ts += 100
+    for _ in range(8):
+        gap_frames.append(_make_seq_frame(ts, ear_target=0.110))
+        ts += 100
+    ts += 300  # 400 ms between frames
+    for _ in range(10):
+        gap_frames.append(_make_seq_frame(ts, ear_target=0.110))
+        ts += 100
+    sequences["closure_across_dropped_frames"] = {
+        "frames": gap_frames,
+        "runs": [_run_python_sequence(gap_frames, profile, "STANDARD", True)],
+    }
+
+    # Sequence 9: Generic face loss for 11 s -> ATTENTION (>= 3 s) then WARNING (>= 10 s).
+    fl_frames: List[Dict[str, Any]] = []
+    ts = 0
+    for _ in range(5):
+        fl_frames.append(_make_seq_frame(ts, ear_target=0.285))
+        ts += 100
+    for _ in range(111):
+        fl_frames.append(_make_face_lost_frame(ts))
+        ts += 100
+    sequences["face_loss_escalation"] = {
+        "frames": fl_frames,
+        "runs": [_run_python_sequence(fl_frames, profile, "STANDARD", True)],
+    }
+
+    # Sequence 10: Face lost while eyes closed (microsleep slump). The closure keeps
+    # accumulating while the face is missing and escalates to CRITICAL.
+    flc_frames: List[Dict[str, Any]] = []
+    ts = 0
+    for _ in range(3):
+        flc_frames.append(_make_seq_frame(ts, ear_target=0.285))
+        ts += 100
+    for _ in range(6):
+        flc_frames.append(_make_seq_frame(ts, ear_target=0.110))
+        ts += 100
+    for _ in range(15):
+        flc_frames.append(_make_face_lost_frame(ts))
+        ts += 100
+    sequences["face_lost_while_closed"] = {
+        "frames": flc_frames,
+        "runs": [_run_python_sequence(flc_frames, profile, "STANDARD", True)],
+    }
+
+    # Sequence 11: Personal DASHBOARD boundary. The profile's DASHBOARD glance is -15 deg, so the
+    # boundary is -7.5 deg: a -6.8 deg pitch stays CENTER (the population -6 deg would say DASHBOARD),
+    # while -10 deg is DASHBOARD.
+    dash_frames: List[Dict[str, Any]] = []
+    ts = 0
+    for _ in range(2):
+        dash_frames.append(_make_seq_frame(ts, ear_target=0.285, pitch_deg=0.0))
+        ts += 100
+    for _ in range(5):
+        dash_frames.append(_make_seq_frame(ts, ear_target=0.285, pitch_deg=-6.8))
+        ts += 100
+    for _ in range(5):
+        dash_frames.append(_make_seq_frame(ts, ear_target=0.280, pitch_deg=-10.0))
+        ts += 100
+    sequences["personal_dashboard_boundary"] = {
+        "frames": dash_frames,
+        "runs": [_run_python_sequence(dash_frames, profile, "STANDARD", True)],
     }
 
     return sequences

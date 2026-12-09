@@ -267,7 +267,10 @@ export class BlinkKinematicsDetector {
     let validEyeClosed = false;
     let validEyeBelowReopen = false;
     if (leftValid && rightValid) {
-      validEyeClosed = leftClosedNow && rightClosedNow;
+      // Asymmetric closure (one eye shut, the other drooping inside the hysteresis band)
+      // counts as closed when the weighted EAR is below closure and neither eye has reopened.
+      validEyeClosed =
+        (leftClosedNow && rightClosedNow) || (isBelowClosed && leftBelowReopen && rightBelowReopen);
       validEyeBelowReopen = leftBelowReopen && rightBelowReopen;
     } else if (leftValid) {
       validEyeClosed = leftClosedNow;

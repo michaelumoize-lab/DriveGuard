@@ -95,7 +95,7 @@
   - Driver-centric convention: `+yaw` = driver's LEFT (`LEFT_MIRROR`), `-yaw` = driver's RIGHT (`RIGHT_MIRROR`), `-pitch` = nodding DOWN (`DASHBOARD`).
 - **Safety Guards:**
   - Pitch compensation is strictly inactive when `ear <= closureThreshold`.
-  - Mirror-check dwell suppression caps at `3000 ms` (`PERSISTENT_DISTRACTION` fires after sensitivity limit).
+  - While the head is in a mirror zone, the off-road dwell limit is extended to the preset's mirror-zone limit (`HIGH 4000 ms`, `STANDARD 5000 ms`, `RELAXED 6000 ms`) instead of being suppressed; `PERSISTENT_DISTRACTION` fires after that limit (road / dashboard limits unchanged).
   - `YawnDetector` uses `DEFAULT_MAX_SAMPLING_GAP_MS = 400.0` in both Python and TypeScript to tolerate ~10 FPS browser jitter without dropping real yawns.
   - Maintain `AlertStateManager` priority preservation and anti-storm repeat cooldowns.
 - **Evidence First:** Never claim accuracy or performance improvements without measured test, parity, or recording-analyzer evidence.

@@ -7,16 +7,21 @@
  * - Head pose estimation (Euler angles and cockpit zone with 1.5° hysteresis)
  * - Mouth Aspect Ratio & Yawn detection
  * - Blink kinematics state machine with sub-frame interpolation
- * - Rolling PERCLOS (P80) calculation using hysteretic closure
+ * - Rolling PERCLOS (P80): the eye counts as closed only when >= 80 % closed (Fix 10)
+ * - Personalised DASHBOARD pitch boundary from calibration
  * - Strict PDBP profile normalization & feasibility gating (disables ocular classification when uncalibrated)
  * - Dynamic PDBP zone baseline threshold latching (prevents threshold jumps during in-flight blinks)
  */
 
 import { BlinkKinematicsDetector } from "./blink-detector";
 import { extractEyeAspectRatio } from "./ear";
-import { estimateHeadPose } from "./head-pose";
+import {
+  DEFAULT_DASHBOARD_PITCH_DEG,
+  estimateHeadPose,
+  personalDashboardPitchBoundary,
+} from "./head-pose";
 import { YawnDetector } from "./mar";
-import { PerclosCalculator } from "./perclos";
+import { computePerclosP80Threshold, estimateClosedFraction, PerclosCalculator } from "./perclos";
 import { normalizeDriverProfile, ZoneThresholdPair } from "./profile-normalizer";
 import {
   BlinkState,
@@ -43,6 +48,10 @@ export class DriverFeatureExtractor {
   private _profileRejectionReason: string | null = "NO_PROFILE";
   private _isMirrored: boolean = false;
   private _lastZone: PoseZone | null = null;
+  // Fix 10: raw P80 EAR thresholds per zone for the active profile (cleared on setProfile).
+  private _p80Cache: Map<PoseZone, number> = new Map();
+  private _dashboardPitchBoundaryDeg: number = DEFAULT_DASHBOARD_PITCH_DEG;
+  public currentPerclosThreshold: number | null = null;
 
   constructor(options?: {
     profile?: DriverBehaviourProfileData | unknown | null;
@@ -102,6 +111,8 @@ export class DriverFeatureExtractor {
     this._isProfileFeasible = normalized.isFeasible;
     this._profileRejectionReason = normalized.rejectionReason;
     this._latchedThresholds = null;
+    this._p80Cache.clear();
+    this._dashboardPitchBoundaryDeg = this._computeDashboardPitchBoundary();
 
     if (!normalized.isCalibrated || !normalized.isFeasible) {
       this._currentActiveThresholds = { closureThreshold: 0.20, reopenThreshold: 0.23 };
@@ -120,6 +131,51 @@ export class DriverFeatureExtractor {
         centerZoneT.reopenThreshold
       );
     }
+  }
+
+  /**
+   * Relative-pitch DASHBOARD boundary for the active profile: halfway between the driver's
+   * calibrated CENTER and DASHBOARD head pitch (clamped -14..-6°); -6° without a profile.
+   */
+  public get currentDashboardPitchBoundaryDeg(): number {
+    return this._dashboardPitchBoundaryDeg;
+  }
+
+  private _computeDashboardPitchBoundary(): number {
+    const profile = this._profile;
+    if (!profile) return DEFAULT_DASHBOARD_PITCH_DEG;
+    const baselines = profile.zoneBaselines || {};
+    const zc = baselines[PoseZone.CENTER];
+    const zd = baselines[PoseZone.DASHBOARD];
+    const centerPitch = zc ? zc.pitchMedianDeg : profile.neutralPitchDeg;
+    return personalDashboardPitchBoundary(
+      centerPitch,
+      zd ? zd.pitchMedianDeg : null,
+      zd ? zd.sampleCount : 0
+    );
+  }
+
+  /**
+   * Fix 10: EAR below which the eye counts as >= 80 % closed for PERCLOS (P80) in `zone`.
+   * The blink/microsleep closure threshold is unchanged; PERCLOS alone uses this stricter line.
+   */
+  private _perclosP80Threshold(zone: PoseZone, closureThreshold: number): number {
+    const profile = this._profile;
+    if (!profile) return closureThreshold;
+    let raw = this._p80Cache.get(zone);
+    if (raw === undefined) {
+      const baselines = profile.zoneBaselines || {};
+      const zb = baselines[zone] || baselines[PoseZone.CENTER];
+      const openEar = zb ? zb.earMedian : profile.centerEarMedian;
+      const fraction = estimateClosedFraction(
+        profile.blinkAmplitudeMedian,
+        profile.temporalBlinksSampled,
+        profile.centerEarMedian
+      );
+      raw = computePerclosP80Threshold(openEar, Number.POSITIVE_INFINITY, fraction);
+      this._p80Cache.set(zone, raw);
+    }
+    return Math.min(closureThreshold, raw);
   }
 
   public setIsMirrored(mirrored: boolean): void {
@@ -149,7 +205,8 @@ export class DriverFeatureExtractor {
           this._isMirrored,
           this._lastZone,
           facialTransformMatrix,
-          this._profile?.calibrationIsMirrored ?? null
+          this._profile?.calibrationIsMirrored ?? null,
+          this._dashboardPitchBoundaryDeg
         )
       : {
           pitchDeg: 0.0,
@@ -204,6 +261,9 @@ export class DriverFeatureExtractor {
     const effectiveClosureThreshold = this._latchedThresholds
       ? this._latchedThresholds.closureThreshold
       : this._currentActiveThresholds.closureThreshold;
+    const effectiveReopenThreshold = this._latchedThresholds
+      ? this._latchedThresholds.reopenThreshold
+      : this._currentActiveThresholds.reopenThreshold;
 
     // 3. EAR Feature Extraction (uses relative pitch headPose.relPitchDeg for pitch compensation)
     const rawEarResult =
@@ -215,7 +275,8 @@ export class DriverFeatureExtractor {
             aspectRatio,
             effectiveClosureThreshold,
             true,
-            this._isMirrored
+            this._isMirrored,
+            effectiveReopenThreshold
           )
         : {
             leftEar: 0.0,
@@ -257,11 +318,12 @@ export class DriverFeatureExtractor {
       ear.isRightValid && ocularClassificationAllowed
     );
 
-    // 5. PERCLOS Accumulation (uses hysteretic closure: ear.isClosed || blink.isEyeClosed)
-    const hystereticClosed = ear.isClosed || blink.isEyeClosed;
+    // 5. PERCLOS (P80): eye counts as closed only when >= 80 % closed (Fix 10).
+    const p80Threshold = this._perclosP80Threshold(targetZone, effectiveClosureThreshold);
+    this.currentPerclosThreshold = p80Threshold;
     const perclos = this.perclosCalculator.update(
       ts,
-      hasFace && ear.isValid && ocularClassificationAllowed ? hystereticClosed : null,
+      hasFace && ear.isValid && ocularClassificationAllowed ? ear.weightedEar < p80Threshold : null,
       hasFace && ocularClassificationAllowed,
       ear.isValid && ocularClassificationAllowed
     );

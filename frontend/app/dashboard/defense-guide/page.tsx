@@ -101,7 +101,7 @@ export default function DefenseGuidePage() {
                   <strong className="text-foreground">Defense Answer:</strong> Universal fixed thresholds (e.g. `EAR &lt; 0.22`) suffer from severe demographic bias. DriveGuard completely eliminates this bias through the Personalised Driver Behaviour Profile (PDBP).
                 </p>
                 <p>
-                  By measuring each driver&apos;s open-eye distribution using Median and Median Absolute Deviation (MAD) during a 15-second 4-zone posture alignment, thresholds are normalized into personal robust z-scores: z_EAR = (x - x̃) / (1.4826 · MAD). An individual with narrower eyes has a lower numerical cutoff tailored to their anatomy, guaranteeing equal sensitivity across diverse demographics.
+                  By measuring each driver&apos;s open-eye distribution using Median and Median Absolute Deviation (MAD) during a ~35-second 4-zone posture alignment (20 s road-ahead, 5 s per mirror/dashboard zone), thresholds are normalized into personal robust z-scores: z_EAR = (x - x̃) / (1.4826 · MAD). An individual with narrower eyes has a lower numerical cutoff tailored to their anatomy, guaranteeing equal sensitivity across diverse demographics.
                 </p>
               </AccordionContent>
             </AccordionItem>

@@ -269,7 +269,7 @@ export function OnboardingWizard({
           {currentStep === 3 &&
             "Customise the sensitivity of the early warning cascade and fatigue alerts."}
           {currentStep === 4 &&
-            "Calibrate your 4 cabin gaze zones (Road Ahead, Left Mirror, Right Mirror, and Dashboard) in about 15–20 seconds."}
+            "Calibrate your 4 cabin gaze zones (Road Ahead, Left Mirror, Right Mirror, and Dashboard) in about 35 seconds."}
           {currentStep === 5 &&
             "Confirm your personal baselines and vehicle setup. You will be ready to begin live driving telemetry."}
         </CardDescription>
