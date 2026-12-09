@@ -184,8 +184,12 @@ def test_opencv_camera_read_exception_disconnects() -> None:
         opened = camera.open()
         assert opened is True
 
-        # Wait for worker to encounter read failures
-        time.sleep(0.4)
+        # Wait for the worker to hit max_consecutive_failures (30 reads, >= 10 ms apart).
+        # Poll with a generous deadline instead of a fixed 0.4 s sleep: Windows timer
+        # granularity (~15.6 ms) makes 30 failures take ~0.47 s, so a fixed wait was flaky.
+        deadline = time.monotonic() + 3.0
+        while camera.is_opened() and time.monotonic() < deadline:
+            time.sleep(0.05)
 
         try:
             # Since auto_reconnect is False and reads fail, camera should flag disconnected
