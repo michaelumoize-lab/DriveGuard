@@ -193,6 +193,7 @@ export function KinematicsOscilloscope({
                   ? "text-amber-400 border-amber-400/40 bg-amber-400/10"
                   : "text-emerald-400 border-emerald-400/30"
             }`}
+            title="Diagnostic only: reopening-to-closing ratio is recorded but does not trigger alerts"
           >
             RCR {currentEar === null ? "—" : rcr !== undefined ? rcr.toFixed(2) : "1.00"}
           </Badge>

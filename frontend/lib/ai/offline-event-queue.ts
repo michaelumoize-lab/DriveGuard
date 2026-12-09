@@ -23,11 +23,16 @@ export interface BufferedAlertEvent {
   sessionCode: string;
   clientSessionId?: string;
   severity: "WARNING" | "CRITICAL";
+  /** G8: normalised severity score (see lib/ai/severity.ts), not a risk probability. */
   riskScore: number;
   earValue: number;
   perclosPct: number;
   poseZone: string;
   reasons: string[];
+  /**
+   * G8: legacy compatibility field. Always "GEOMETRIC_AUTHORITATIVE"; kept because the Neon
+   * `cascadeDecision` column is non-nullable. Left over from the retired CNN cascade design.
+   */
   cascadeDecision: string;
   timestampMs: number;
   attempts: number;

@@ -34,7 +34,7 @@
 - **Implemented & Production-Active:**
   - **Browser AI (Default, Offline-Ready):** Runs 100% on-device in `frontend/lib/ai/` using MediaPipe WASM, IndexedDB profile/event queuing, Web Audio alerts, JSONL telemetry export (`Export .jsonl`), and Neon PostgreSQL sync.
   - **Local Python AI (Offline-Ready):** FastAPI loopback-guarded API (`127.0.0.1:8000`, `LOCAL_CAMERA_API_ENABLED=true`) with direct OpenCV/IP-phone camera capture, WebSocket telemetry + `/api/v1/local/status` fallback, MJPEG preview, and local SQLite persistence (`backend/app/services/local_monitoring_service.py`).
-  - **Standalone Desktop Launchers:** `launchers/01_run_phone_camera.bat` and `launchers/02_run_laptop_webcam.bat` with automatic session recording (`data/recordings/`).
+  - **Standalone Desktop Launchers:** `launchers/01_run_phone_camera.bat` and `launchers/02_run_laptop_webcam.bat` with opt-in session recording (`--record` or the `r` key; saved to `data/recordings/`).
   - **Validation Tooling:** Cross-language Python ↔ TypeScript golden parity harness (`scripts/validation/cross_language_parity_harness.py` + `frontend/scripts/verify-parity-harness.ts`, 2,956 assertions), backend recording analyzer (`scripts/analyze_recording.py`), frontend recording analyzer (`frontend/scripts/analyze-browser-recording.ts`), and isolated Synthetic Signal Testbench (`/dashboard/synthetic-testbench`).
 - **Simulated / Planned (NOT Live Hardware):** `/dashboard/hardware` is explicitly a **Simulated Hardware Console**; physical ESP32/haptic/OLED/buzzer integration (`docs/05_embedded_hardware_subsystem.md`) is planned future work—never label it as live hardware.
 - **Legacy / Research-Only:** `backend/app/ai/legacy/` and `mobilenetv3_eye.onnx` shadow/benchmark scripts are research-only and not used by the authoritative live monitoring runtime.
@@ -62,6 +62,7 @@
 ## 6. Privacy & Security Requirements
 
 - **Client-Edge Privacy:** Raw camera video must never be uploaded to third-party servers or stored in PostgreSQL; browser telemetry recordings (`Export .jsonl`) remain strictly in bounded client RAM until explicitly downloaded by the user.
+- **Remote Frame Ingest Gate:** `POST /api/v1/sessions/{id}/frame` and the `/ws/v1/session/{id}` frame WebSocket are refused unless `REMOTE_FRAME_INGEST_ENABLED=true` (default `false`).
 - **Loopback Guard:** Local Python camera routes (`/api/v1/local/*`, `/ws/local/telemetry`) must remain restricted to loopback origins (`127.0.0.1` / `localhost`) and gated behind `LOCAL_CAMERA_API_ENABLED=true`.
 - **Server-Side Authorization:** Every Next.js API route (`/api/calibration/*`, `/api/sessions/*`, `/api/alerts/*`, `/api/onboarding`) must validate the Better Auth session server-side and scope queries to `session.user.id`.
 - **Constant-Time Token Checks:** Backend access token verification must use `crypto.timingSafeEqual`.

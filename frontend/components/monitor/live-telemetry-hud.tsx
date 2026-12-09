@@ -8,6 +8,7 @@ import {
 } from "@/types/telemetry";
 import { CameraState } from "@/types/camera";
 import { Badge } from "@/components/ui/badge";
+import { formatSeverity } from "@/lib/ai/severity";
 import { Button } from "@/components/ui/button";
 import {
   Activity,
@@ -299,7 +300,8 @@ export function LiveTelemetryHUD({
   };
 
   const stateStyle = getStateVisuals();
-  const riskPct = Math.round(risk_score * 100);
+  // G8: risk_score is the normalised alert severity level, not a risk probability.
+  const severity = formatSeverity(risk_score);
 
   // Authoritative 3D Zone display
   const getZoneDisplay = (zone: string) => {
@@ -372,10 +374,10 @@ export function LiveTelemetryHUD({
 
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-muted/50 border border-border/80">
               <span className="text-[10px] uppercase font-mono text-muted-foreground whitespace-nowrap">
-                Risk Index
+                Severity
               </span>
               <span className={`text-sm font-black font-mono tabular-nums ${stateStyle.riskColor}`}>
-                {riskPct}%
+                {severity.step}
               </span>
             </div>
           </div>
@@ -697,7 +699,7 @@ export function LiveTelemetryHUD({
               : "Unavailable"}
           </div>
           <div className="text-[10px] text-muted-foreground font-sans truncate">
-            {hasLiveFace && head_pose ? `Roll: ${Math.round(head_pose.roll_deg)}°` : "Awaiting face lock"}
+            {hasLiveFace && head_pose ? `Roll: ${Math.round(head_pose.roll_deg)}° (diag.)` : "Awaiting face lock"}
           </div>
         </div>
 
@@ -713,7 +715,9 @@ export function LiveTelemetryHUD({
             </span>
           </div>
           <div className="font-bold text-foreground text-xs truncate">
-            {blinkRate > 0 ? `${blinkRate.toFixed(1)} /min` : `${totalBlinkCount} total`}
+            <span title="Diagnostic only: blink rate is recorded but does not trigger alerts">
+              {blinkRate > 0 ? `${blinkRate.toFixed(1)} /min` : `${totalBlinkCount} total`}
+            </span>
           </div>
           <div className="text-[10px] text-muted-foreground font-sans truncate">
             {blinkDur ? `Last: ${Math.round(blinkDur)}ms` : "Normal cadence"}
@@ -743,7 +747,7 @@ export function LiveTelemetryHUD({
           </div>
           <div className="font-bold text-foreground text-xs truncate">
             {hasLiveFace
-              ? `MAR: ${marYawn.toFixed(2)}${blinkRcr ? ` · RCR ${blinkRcr.toFixed(2)}` : ""}`
+              ? `MAR: ${marYawn.toFixed(2)}${blinkRcr ? ` · RCR ${blinkRcr.toFixed(2)} (diag.)` : ""}`
               : "Unavailable"}
           </div>
           <div

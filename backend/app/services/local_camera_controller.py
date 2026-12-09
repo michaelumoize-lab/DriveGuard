@@ -25,6 +25,7 @@ import numpy as np
 
 from backend.app.ai.profile_adapter import dto_to_profile, profile_to_dto
 from backend.app.alerts.alert_state import AlertState
+from backend.app.ai.severity import severity_score_for_state
 from backend.app.camera.base import BaseCamera
 from backend.app.camera.camera_manager import create_camera, discover_local_devices
 from backend.app.intelligence.reason_codes import OperationalState
@@ -557,7 +558,8 @@ class LocalCameraController:
         if tr is not None and tr.new_state in (AlertState.WARNING, AlertState.CRITICAL):
             self._alert_seq += 1
             event_id = f"evt_py_{session['session_id'][:8]}_{int(round(snap.timestamp_ms))}_{self._alert_seq}"
-            risk_score = 0.88 if tr.new_state == AlertState.CRITICAL else 0.58
+            # G8: normalised severity score (severity level as a number), not a risk probability.
+            risk_score = severity_score_for_state(tr.new_state)
             self._db.record_alert(
                 event_id=event_id,
                 session_id=session["session_id"],

@@ -81,7 +81,7 @@ export function FaultInjectionToolbar({
           variant={activeFault === "SLUGGISH_REOPEN" ? "default" : "outline"}
           onClick={() => {
             onInjectSluggishReopen();
-            toast.warning("Simulating Sluggish Blink Reopen (RCR = 0.65). Verifying early warning…");
+            toast.warning("Simulating Sluggish Blink Reopen (RCR = 0.65). RCR is diagnostic only and does not trigger alerts on its own.");
           }}
           className="h-auto py-2.5 px-3 flex flex-col items-start gap-1 text-left"
         >
@@ -90,7 +90,7 @@ export function FaultInjectionToolbar({
             <span>Sluggish Blink</span>
           </div>
           <span className="text-[11px] text-muted-foreground line-clamp-1">
-            Tests RCR kinematics
+            Tests RCR display (diagnostic)
           </span>
         </Button>
 

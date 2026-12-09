@@ -1213,7 +1213,14 @@ class GuidedCalibrationSession:
 
         center_zb = zone_baselines[center_key]
 
-        # Backfill any missing zones relative to the primary CENTER anchor
+        # Backfill any missing zones relative to the primary CENTER anchor.
+        # G6: back-filled zones keep sample_count=0 (ZoneBaseline.is_estimated) and are reported
+        # below, so the profile is never presented as a fully measured 4-zone calibration.
+        estimated_zones: List[str] = [
+            z.value
+            for z in (PoseZone.LEFT_MIRROR, PoseZone.RIGHT_MIRROR, PoseZone.DASHBOARD)
+            if z.value not in zone_baselines
+        ]
         if PoseZone.LEFT_MIRROR.value not in zone_baselines:
             zone_baselines[PoseZone.LEFT_MIRROR.value] = ZoneBaseline(
                 zone=PoseZone.LEFT_MIRROR.value,
@@ -1260,6 +1267,18 @@ class GuidedCalibrationSession:
             if (self.four_zone_mode and self.include_blink_baseline)
             else ("FOUR_ZONE" if self.four_zone_mode else ("THREE_ZONE" if self.three_zone_mode else "CENTER_ONLY"))
         )
+        if estimated_zones:
+            # G6: name the mode after the zones actually measured, not the plan that was started.
+            measured_count = sum(1 for zb in zone_baselines.values() if not zb.is_estimated)
+            cal_mode = "THREE_ZONE" if measured_count >= 3 else "CENTER_ONLY"
+            if self.include_blink_baseline:
+                cal_mode += "_PLUS_BLINK"
+            self.quality_warnings.append(
+                "ESTIMATED_ZONES: "
+                + ", ".join(estimated_zones)
+                + " were not measured and were estimated from the CENTER baseline. "
+                "Recalibrate these zones for personalised thresholds."
+            )
 
         # Stage 2.1 SO(3) Neutral Head Pose Rotation Matrix Aggregation
         neutral_rot_mat: Optional[np.ndarray] = None

@@ -9,6 +9,7 @@ import {
 } from "@/types/telemetry";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { formatSeverity } from "@/lib/ai/severity";
 import { ShieldCheck, AlertTriangle, Flame, Clock, Cpu, Info, EyeOff, WifiOff } from "lucide-react";
 
 interface ExplainableRiskPanelProps {
@@ -69,9 +70,9 @@ export const ExplainableRiskPanel = React.memo(function ExplainableRiskPanel({
             </Badge>
           )}
           <Badge variant="outline" className="text-[10px] font-mono tabular-nums">
-            Risk:{" "}
+            Severity:{" "}
             {telemetry && effectiveState !== "STALE" && effectiveState !== "MONITORING_UNAVAILABLE"
-              ? `${(telemetry.risk_score * 100).toFixed(0)}%`
+              ? formatSeverity(telemetry.risk_score).step
               : "—"}
           </Badge>
         </div>

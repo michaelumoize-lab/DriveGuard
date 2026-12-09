@@ -255,12 +255,16 @@ model DrowsinessAlert {
 
   timestampMs     Float
   severity        String         // "WARNING" | "CRITICAL"
+  /// G8: normalised alert severity (NORMAL 0, ATTENTION 0.33, WARNING 0.67, CRITICAL 1.0).
+  /// The severity level as a number, NOT a risk probability. Name kept for compatibility.
   riskScore       Float
   earValue        Float
   perclosPct      Float
   poseZone        String         // "CENTER" | "LEFT_MIRROR" | "RIGHT_MIRROR" | "DASHBOARD"
   reasons         String[]       @default([]) // ["MICROSLEEP", "INCREASED_PERCLOS"]
-  cascadeDecision String         // "GEOMETRIC" | "CNN" | "WEIGHTED_CONSENSUS"
+  /// G8: legacy compatibility field from the retired CNN cascade design. New rows always
+  /// carry "GEOMETRIC_AUTHORITATIVE"; kept because the column is non-nullable.
+  cascadeDecision String
 
   createdAt       DateTime       @default(now())
 

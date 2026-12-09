@@ -75,6 +75,14 @@ class ZoneBaseline:
     confidence_median: Optional[float] = None
 
     @property
+    def is_estimated(self) -> bool:
+        """
+        G6: True when this zone was NOT measured during calibration (step skipped or timed out)
+        and its baseline was back-filled from the CENTER anchor (sample_count == 0).
+        """
+        return int(self.sample_count) <= 0
+
+    @property
     def dynamic_closure_threshold(self) -> float:
         """Driver-specific and zone-specific eye closure cutoff."""
         raw = min(self.ear_median * 0.76, self.ear_median - 2.3 * self.ear_mad_scaled)

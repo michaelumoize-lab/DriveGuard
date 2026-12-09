@@ -34,6 +34,7 @@ import {
 } from "./offline-event-queue";
 import { GuidedCalibrationEngine, RECOMMENDED_MIN_COLLECTION_SEC } from "./pdbp-calibration";
 import { computeOcularTrackingViable, TemporalAnalyzer } from "./temporal-analyzer";
+import { severityScoreForState } from "./severity";
 import {
   CalibrationProgress,
   DecisionResult,
@@ -779,12 +780,13 @@ export class BrowserDetectionEngine {
             sessionCode: this._sessionCode,
             ...(this._clientSessionId ? { clientSessionId: this._clientSessionId } : {}),
             severity: transition.newState === ManagedAlertState.CRITICAL ? "CRITICAL" : "WARNING",
-            riskScore: transition.newState === ManagedAlertState.CRITICAL ? 0.95 : 0.65,
+            // G8: severity level as a number (WARNING 0.67, CRITICAL 1.0), not a risk probability.
+            riskScore: severityScoreForState(transition.newState),
             earValue: telemetry.ear,
             perclosPct: telemetry.perclosPct,
             poseZone: telemetry.poseZone,
             reasons: telemetry.reasons,
-            cascadeDecision: "GEOMETRIC_AUTHORITATIVE",
+            cascadeDecision: "GEOMETRIC_AUTHORITATIVE", // G8: legacy compatibility value
             timestampMs,
           });
         }

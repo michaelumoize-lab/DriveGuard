@@ -10,6 +10,7 @@ import {
 import { CameraState } from "@/types/camera";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import { formatSeverity } from "@/lib/ai/severity";
 import {
   ShieldCheck,
   AlertTriangle,
@@ -240,8 +241,10 @@ export function DriverCockpitHUD({
   });
   const isTrackingValid =
     effectiveState !== "STALE" && effectiveState !== "MONITORING_UNAVAILABLE";
-  const riskPct = Math.round(risk_score * 100);
-  const alertnessPct = Math.max(0, Math.min(100, 100 - riskPct));
+  // G8: risk_score is the normalised alert severity level, not a measured alertness or risk
+  // probability. The bar shows headroom below CRITICAL; the label names the level.
+  const severity = formatSeverity(risk_score);
+  const alertnessPct = Math.round((1 - severity.fraction) * 100);
 
   const getBannerState = () => {
     switch (effectiveState) {
@@ -382,9 +385,9 @@ export function DriverCockpitHUD({
           </div>
 
           <div className="text-right shrink-0">
-            <div className="text-[11px] font-medium text-muted-foreground">Alertness</div>
+            <div className="text-[11px] font-medium text-muted-foreground">Alert level</div>
             <div className={`text-xl font-bold font-mono tabular-nums ${banner.alertnessColor}`}>
-              {isTrackingValid ? `${alertnessPct}%` : "—"}
+              {isTrackingValid ? severity.label : "—"}
             </div>
           </div>
         </div>
@@ -393,7 +396,7 @@ export function DriverCockpitHUD({
         <div
           className="h-2 w-full bg-muted rounded-full overflow-hidden"
           role="progressbar"
-          aria-label="Driver alertness score"
+          aria-label="Margin below critical alert level"
           aria-valuenow={isTrackingValid ? alertnessPct : 0}
           aria-valuemin={0}
           aria-valuemax={100}

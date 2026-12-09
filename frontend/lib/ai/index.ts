@@ -16,3 +16,4 @@ export * from "./mediapipe-service";
 export * from "./offline-event-queue";
 export * from "./browser-detection-engine";
 export * from "./telemetry-adapter";
+export * from "./severity";

@@ -199,7 +199,7 @@ The full live execution path was traced in **both** monitoring engines:
 | Simulated Hardware Console | IMPLEMENTED as a simulation (`frontend/app/dashboard/hardware/page.tsx`) |
 | FastAPI local API (loopback-guarded, `LOCAL_CAMERA_API_ENABLED`) + WebSocket telemetry + MJPEG preview | IMPLEMENTED |
 | Next.js dashboard, Better Auth, Neon/Prisma, offline event queue with retry | IMPLEMENTED |
-| Session recording (Py launchers): MP4 video + CSV/JSONL telemetry stored on the **local disk** | IMPLEMENTED |
+| Session recording (Py launchers, opt-in via `--record` or the `r` key): MP4 video + CSV/JSONL telemetry stored on the **local disk** | IMPLEMENTED |
 | Browser `.jsonl` telemetry export (kept in RAM until downloaded) | IMPLEMENTED |
 | Cross-language golden parity harness | IMPLEMENTED, but currently **out of date** (fixtures not regenerated after `431d72e`) — UNVERIFIED |
 
@@ -492,7 +492,7 @@ Reliable if ≥ 0.50. Tiers: HIGH ≥ 0.80, ACCEPTABLE ≥ 0.50, DEGRADED ≥ 0.
 ## L. Privacy, reliability and offline operation
 
 - **Browser engine:** video frames are processed in the browser and never uploaded. Only session summaries and alert events go to Neon. Recorded telemetry stays in RAM until the user exports it. **Detection works without internet** once the page and model files are loaded. If the local `/wasm` files are missing, the WASM runtime is downloaded from a CDN (`jsdelivr …@latest`); this is code, not video.
-- **Python engine:** fully local. Profiles are JSON/SQLite on disk. **The desktop launchers record MP4 video and telemetry to `data/recordings/` on the local disk.** This is local, but it *is* raw video at rest, so your privacy statement must mention it.
+- **Python engine:** fully local. Profiles are JSON/SQLite on disk. **The desktop launchers can record MP4 video and telemetry to `data/recordings/` on the local disk** when the user passes `--record` or presses `r` (recording is off by default). This is local, but it *is* raw video at rest, so your privacy statement must mention it.
 - **Remote frame endpoint:** `POST /api/v1/sessions/{id}/frame` accepts uploaded images (authenticated). No frontend code calls it. However, if the FastAPI backend were deployed to a server (there is a `render.yaml`), frames sent there would leave the device. Say this precisely in the report.
 - **Loss of connectivity:** IndexedDB profile and event queue; ordered SESSION_START → ALERTS → SESSION_END; retry with back-off when back online.
 - **Failure handling:** strict timestamp validation, camera reconnect, audio failures isolated from the vision loop, atomic profile commit with rollback.
@@ -638,6 +638,7 @@ MediaPipe Face Landmarker gives 478 3D landmarks, optional 52 blendshapes, and a
 - Local MP4 recording in the Python launchers, plus the `/sessions/{id}/frame` upload endpoint. State both in the report.
 - **Gate the endpoint; don't delete it.** `backend/tests/test_fastapi_authoritative_integration.py` (lines ~403–419) tests its 401 / 403 / 404 / bad-input responses, and two other test files reference it. Put the route behind an explicit environment flag (default `false` in deployed builds) or the loopback guard, and have the tests enable the flag.
 - Make local video recording opt-in in the launchers.
+- **Done (quick-fix branch):** the frame route and the `/ws/v1/session/{id}` frame WebSocket are gated behind `REMOTE_FRAME_INGEST_ENABLED` (default `false`; the test suite enables it). On re-check, launcher recording was **already opt-in** (`--record` / `r` key; `record_session` defaults to `False`). The earlier statement that the launchers record automatically was wrong, so only the documentation was corrected.
 
 ### L9 — Unpinned WASM CDN fallback (quick win)
 - `frontend/lib/ai/mediapipe-service.ts` falls back to `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm`. A new upstream release could break a live demo.
