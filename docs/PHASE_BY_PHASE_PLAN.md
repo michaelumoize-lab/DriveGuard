@@ -76,10 +76,11 @@ ALERT DECISION ENGINE
        ┌─────┴──────────────────┐
        │                        │
        ▼                        ▼
-LOCAL USER INTERFACE       ESP32 ADAPTER
-  - OpenCV live HUD          - Serial connection (USB COM)
-  - Standalone desktop UI    - OLED status display
-                             - Buzzer / RGB LED / Vibration
+LOCAL USER INTERFACE       ESP32 ADAPTER (PLANNED)
+  - OpenCV live HUD          - Bidirectional USB-UART (115200 baud)
+  - Standalone desktop UI    - Core: SSD1306 OLED + Passive Piezo PWM
+                             - Core: 4-Pin RGB LED + Driver Ack Button
+                             - Optional I2C: DRV2605L Haptics, INA219
        │                        │
        ▼                        ▼
 LOCAL DATABASE (SQLite)    HARDWARE FAIL-SAFE
@@ -318,19 +319,20 @@ DriveGuard/
 
 ---
 
-### [ ] Phase 9 — ESP32 Hardware Integration
-- **Goal:** Transmit real-time warning commands to an external ESP32 over USB-Serial without blocking AI processing.
+### [ ] Phase 9 — ESP32 Hardware Integration *(Spec Aligned in `docs/05_embedded_hardware_subsystem.md`)*
+- **Goal:** Transmit real-time warning commands to an external ESP32-WROOM-32 over bidirectional USB-UART without blocking AI processing.
 - **Tasks:**
-  - [ ] Define lightweight, versioned binary or delimited JSON serial protocol.
-  - [ ] Build asynchronous serial worker thread with automatic port discovery, baud rate negotiation, and auto-reconnect watchdog.
-  - [ ] Map alert levels to ESP32 peripheral behaviors:
-    - Normal: Green LED, OLED displays driver status.
-    - Attention: Yellow LED, single short pulse.
-    - Warning: Red flashing LED, rapid buzzer pulse, OLED alert icon.
-    - Critical: Continuous red LED, intense buzzer pattern, vibration motor pulse.
-  - [ ] Implement fail-safe design: AI pipeline continues uninterrupted if serial cable is pulled.
-- **Deliverables:** `hardware/esp32_controller.py` and ESP32 C++ firmware in `/esp32/src`.
-- **Acceptance Criteria:** Bench-tested serial alerts trigger with < 20 ms latency; disconnecting ESP32 does not crash the Python engine.
+  - [ ] Implement aligned bidirectional 8-byte binary serial protocol (`115200 baud, 8-N-1`, XOR checksum): Host → MCU telemetry (`0xAA..0x55`) and MCU → Host heartbeat/ACK (`0xBB..0x55`).
+  - [ ] Build asynchronous Python serial worker thread (`backend/app/hardware/esp32_controller.py`, `pyserial`) with automatic port discovery, 2 s auto-reconnect watchdog, and laptop-audio fail-safe on disconnect.
+  - [ ] Implement Core ESP32 HMI peripherals (`esp32/src/`):
+    - **0.96" SSD1306 OLED (`0x3C`, GPIO 21/22):** Alert state, PERCLOS bar gauge, gaze zone, FPS, ACK latency, and link status.
+    - **Passive Piezo Buzzer (`GPIO 25`, LEDC PWM):** Frequency-graded alerts (`ATTENTION` 1.8 kHz chirp, `WARNING` 2.4↔3.2 kHz pulse, `CRITICAL` 2.5↔4.0 kHz siren, `SYSTEM_FAULT` 1.0 kHz beep).
+    - **4-Pin Common-Cathode RGB LED (`GPIO 26/27/33` + 3× 220 Ω):** Green (`NORMAL`), Breathing Blue (`CALIBRATING/STANDBY`), Slow Amber (`ATTENTION`), Fast Red (`WARNING`), Rapid Red Strobe (`CRITICAL`), Magenta/Red (`SYSTEM_FAULT`), White Flash (`ACK`).
+    - **Driver Acknowledge / Alarm-Stop Button (`GPIO 14`, `INPUT_PULLUP` ISR):** Silences current alarm episode only (never permanent mute), captures reaction time ($t_{\text{reaction}}$), sends ACK frame to host, and triggers 3.0 s unacknowledged escalation if not pressed.
+    - **Optional I²C Extensions (auto-probed at boot):** DRV2605L + LRA/ERM haptics (`0x5A`) and INA219 power monitor (`0x40`).
+  - [ ] Implement bidirectional fail-safe: 500 ms ESP32 watchdog enters `SYSTEM_FAULT` if host freezes; host continues monitoring with laptop audio + `"HARDWARE OFFLINE"` status if USB is pulled.
+- **Deliverables:** `backend/app/hardware/esp32_controller.py`, `backend/app/hardware/serial_protocol.py`, and ESP32 C++ firmware in `/esp32/src`.
+- **Acceptance Criteria:** Bench-tested serial alerts trigger with < 20 ms latency; driver ACK silences current alarm and reports reaction time; disconnecting ESP32 never crashes or mutes the Python engine.
 
 ---
 

@@ -51,7 +51,7 @@ other automotive safety standard, and it must not be relied on to keep a driver 
 
 | # | Limitation | Note |
 |---|---|---|
-| G5 | **No physical alert hardware.** The ESP32 unit (buzzer, display, LED, acknowledgement button) is designed but not built. `/dashboard/hardware` is an on-screen simulation and says so. | Alerts are laptop-only: sound and on-screen status. |
+| G5 | **No physical alert hardware.** The ESP32 unit (passive piezo buzzer, SSD1306 OLED, 4-pin RGB status LED, driver acknowledge button; optional DRV2605L haptics & INA219) is fully specified ([`05_embedded_hardware_subsystem.md`](05_embedded_hardware_subsystem.md)) but not built. `/dashboard/hardware` is an on-screen simulation and says so. | Alerts are laptop-only: sound and on-screen status. |
 | — | **No driver acknowledgement or escalation.** The driver cannot confirm a warning, so there is no "not acknowledged → escalate" step. | Planned with the hardware unit. |
 | L8 | **Voice warnings exist only in the Python engine,** as pre-recorded WAV clips generated offline. The browser plays tones without voice. | No speech is synthesised while driving. |
 
@@ -85,10 +85,10 @@ Ordered by value to the project. "Short term" items fit within Graduation Projec
 ### 2.1 Short term
 
 1. **Run the evaluation study (G2, G11).** Record 10 participants with the existing protocol, then report false alarms per hour, detection rate with confidence intervals, alert delay, the personalised vs. fixed-threshold comparison and the threshold sweep. Use the sweep to confirm or adjust the default thresholds.
-2. **Build the ESP32 alert unit (G5).** Buzzer, display, LED and an acknowledgement button, connected over USB serial. Define it so it fails safely:
-   - a heartbeat in both directions; if the laptop stops sending, the unit raises its own fault alarm;
-   - if the serial port disappears, the laptop keeps sounding its own alerts and shows "hardware offline";
-   - a warning that is not acknowledged within a few seconds escalates.
+2. **Build the ESP32 alert unit (G5).** Implement the aligned specification in [`05_embedded_hardware_subsystem.md`](05_embedded_hardware_subsystem.md): ESP32-WROOM-32, passive piezo buzzer (LEDC PWM), 0.96" SSD1306 OLED, 4-pin common-cathode RGB status LED, and driver acknowledge/alarm-stop button over bidirectional 8-byte USB serial (with DRV2605L haptics and INA219 as optional I²C extensions), enforcing:
+   - a bidirectional heartbeat (`0xAA`/`0xBB` frames); if the laptop stops sending > 500 ms, the unit enters `SYSTEM_FAULT` with its own fault alarm;
+   - if the serial port disappears, the laptop keeps sounding its own alerts, shows `"HARDWARE OFFLINE"`, and retries in the background;
+   - pressing the button silences the current alarm episode (never permanently mutes), logs reaction time, and sends an ACK frame to the host; an alert unacknowledged after 3.0 s escalates.
 3. **Benchmark the browser frame rate (G7).** The tool now exists (`/dashboard/fps-benchmark`, see the evaluation protocol §8): it measures 12 / 15 / 20 / 24 FPS on the target laptop (achieved rate, time per frame, page load, smoothness). Run it, and raise the default only if a higher rate stays within its limits.
 4. **Face-region quality check (L5).** Measure brightness and contrast on the face and eye area, not the whole frame, to catch back-lighting and glare.
 
