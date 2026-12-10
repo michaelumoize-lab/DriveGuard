@@ -2,6 +2,8 @@
 
 This directory contains one-click executable shortcuts to launch DriveGuard subsystems without needing to type long commands manually.
 
+> **Note:** `01_run_phone_camera.*` and `02_run_laptop_webcam.bat` are standalone camera test tools (`scripts/run_camera_test.py`) that write optional local `.jsonl`/MP4 recordings—not syncable dashboard sessions. Local Python AI and its outbox sync require running the dashboard on `localhost` alongside the FastAPI server (`127.0.0.1:8000`); the deployed site uses the Browser engine.
+
 You can run them in **two ways**:
 1. **Double-click** any `.bat` file directly in Windows File Explorer.
 2. **Execute from terminal** (PowerShell or Command Prompt).

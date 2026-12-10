@@ -772,6 +772,34 @@ class LocalCameraController:
     def list_session_alerts(self, session_id: str, limit: int = 200) -> List[Dict[str, Any]]:
         return self._db.list_session_alerts(session_id=session_id, limit=limit)
 
+    def list_outbox_for_driver(self, driver_id: str, limit: int = 100) -> List[Dict[str, Any]]:
+        return self._db.list_pending_outbox_for_driver(driver_id=driver_id, limit=limit)
+
+    def record_outbox_result(
+        self,
+        entity_type: str,
+        entity_id: str,
+        http_status: int,
+        error: Optional[str] = None,
+    ) -> str:
+        return self._db.record_outbox_http_result(
+            entity_type=entity_type,
+            entity_id=entity_id,
+            status_code=http_status,
+            error_code=error,
+            error_message=error,
+        )
+
+    def list_unclaimed_sessions(self, limit: int = 100) -> List[Dict[str, Any]]:
+        return self._db.list_unclaimed_sessions(limit=limit)
+
+    def claim_unowned_sessions(
+        self,
+        driver_id: str,
+        session_ids: List[str],
+    ) -> Dict[str, Any]:
+        return self._db.claim_unowned_sessions(driver_id=driver_id, session_ids=session_ids)
+
     # ------------------------------------------------------------------
     # MJPEG Preview & WebSocket Subscriber Plumbing
     # ------------------------------------------------------------------
