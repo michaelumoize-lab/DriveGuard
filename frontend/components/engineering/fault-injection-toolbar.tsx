@@ -64,13 +64,13 @@ export function FaultInjectionToolbar({
             onInjectMirrorGlance();
             toast.info("Simulating Left Mirror Glance (Yaw +25°). Verifying zero false alarms…");
           }}
-          className="h-auto py-2.5 px-3 flex flex-col items-start gap-1 text-left"
+          className="h-auto min-w-0 whitespace-normal py-2.5 px-3 flex flex-col items-start gap-1 text-left"
         >
           <div className="flex items-center gap-1.5 font-semibold text-xs">
             <Compass className="size-3.5 text-sky-400 shrink-0" aria-hidden="true" />
             <span>Mirror Glance</span>
           </div>
-          <span className="text-[11px] text-muted-foreground line-clamp-1">
+          <span className="text-[11px] text-muted-foreground line-clamp-2">
             Tests 4-zone suppression
           </span>
         </Button>
@@ -83,13 +83,13 @@ export function FaultInjectionToolbar({
             onInjectSluggishReopen();
             toast.warning("Simulating Sluggish Blink Reopen (RCR = 0.65). RCR is diagnostic only and does not trigger alerts on its own.");
           }}
-          className="h-auto py-2.5 px-3 flex flex-col items-start gap-1 text-left"
+          className="h-auto min-w-0 whitespace-normal py-2.5 px-3 flex flex-col items-start gap-1 text-left"
         >
           <div className="flex items-center gap-1.5 font-semibold text-xs">
             <Zap className="size-3.5 text-amber-400 shrink-0" aria-hidden="true" />
             <span>Sluggish Blink</span>
           </div>
-          <span className="text-[11px] text-muted-foreground line-clamp-1">
+          <span className="text-[11px] text-muted-foreground line-clamp-2">
             Tests RCR display (diagnostic)
           </span>
         </Button>
@@ -102,13 +102,13 @@ export function FaultInjectionToolbar({
             onInjectGlare();
             toast.info("Simulating Glasses Glare. Verifying geometry fallback…");
           }}
-          className="h-auto py-2.5 px-3 flex flex-col items-start gap-1 text-left"
+          className="h-auto min-w-0 whitespace-normal py-2.5 px-3 flex flex-col items-start gap-1 text-left"
         >
           <div className="flex items-center gap-1.5 font-semibold text-xs">
             <EyeOff className="size-3.5 text-purple-400 shrink-0" aria-hidden="true" />
             <span>Glasses Glare</span>
           </div>
-          <span className="text-[11px] text-muted-foreground line-clamp-1">
+          <span className="text-[11px] text-muted-foreground line-clamp-2">
             Tests reliability arbitration
           </span>
         </Button>
@@ -121,13 +121,13 @@ export function FaultInjectionToolbar({
             onInjectWatchdogTimeout();
             toast.error("Simulating Serial Heartbeat Drop. Verifying ESP32 watchdog failsafe…");
           }}
-          className="h-auto py-2.5 px-3 flex flex-col items-start gap-1 text-left"
+          className="h-auto min-w-0 whitespace-normal py-2.5 px-3 flex flex-col items-start gap-1 text-left"
         >
           <div className="flex items-center gap-1.5 font-semibold text-xs">
             <ShieldAlert className="size-3.5 text-rose-400 shrink-0" aria-hidden="true" />
             <span>Watchdog Drop</span>
           </div>
-          <span className="text-[11px] text-muted-foreground line-clamp-1">
+          <span className="text-[11px] text-muted-foreground line-clamp-2">
             Tests hardware failsafe
           </span>
         </Button>

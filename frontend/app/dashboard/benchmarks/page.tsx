@@ -61,13 +61,13 @@ export default function BenchmarksPage() {
         className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 flex items-start gap-3"
       >
         <AlertTriangle className="size-5 text-amber-500 shrink-0 mt-0.5" aria-hidden="true" />
-        <div className="space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+        <div className="min-w-0 space-y-1.5 text-xs text-muted-foreground leading-relaxed">
           <p>
             <strong className="text-foreground">Do not quote these numbers as results.</strong> They were
             produced by an older offline script (source:{" "}
-            <span className="font-mono text-foreground">{SOURCE_FILE}</span>). The data, labels and scoring
+            <span className="font-mono text-foreground break-all">{SOURCE_FILE}</span>). The data, labels and scoring
             behind them are not documented, and nobody has re-run them on the current engine. The live system
-            runs <span className="font-mono text-foreground">GEOMETRIC_AUTHORITATIVE</span> only (MediaPipe
+            runs <span className="font-mono text-foreground break-words">GEOMETRIC_AUTHORITATIVE</span> only (MediaPipe
             landmarks, 4-zone calibration and timing rules); the eye-CNN cascade measured in Table 2 is not
             part of it.
           </p>
@@ -92,7 +92,7 @@ export default function BenchmarksPage() {
           </CardHeader>
           <CardContent className="p-4 pt-1 text-xs text-muted-foreground space-y-1.5">
             <p>
-              Protocol: <span className="font-mono text-foreground">docs/evaluation/EVALUATION_PROTOCOL.md</span>
+              Protocol: <span className="font-mono text-foreground break-all">docs/evaluation/EVALUATION_PROTOCOL.md</span>
             </p>
             <p>
               Run from <span className="font-mono text-foreground">frontend/</span>:{" "}

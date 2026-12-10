@@ -106,11 +106,11 @@ export default function SyntheticTestbenchPage() {
       >
         <div className="flex items-start gap-2.5">
           <AlertTriangle className="size-5 text-amber-500 shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <Badge
                 variant="outline"
-                className="border-amber-500/60 bg-amber-500/15 text-amber-600 dark:text-amber-300 font-mono text-[11px]"
+                className="border-amber-500/60 bg-amber-500/15 text-amber-600 dark:text-amber-300 font-mono text-[11px] h-auto max-w-full whitespace-normal text-left"
               >
                 SYNTHETIC SIMULATION TESTBENCH — NOT LIVE TELEMETRY
               </Badge>
