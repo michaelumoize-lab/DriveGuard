@@ -23,6 +23,15 @@ from backend.app.core.config import settings
 
 logger = logging.getLogger("driveguard.services.local_db")
 
+UNOWNED_DRIVER_IDS = frozenset({"", "driver_default", "unclaimed"})
+
+
+def is_unowned_driver_id(driver_id: Optional[str]) -> bool:
+    """Return True if a local session's driver_id represents an unowned/launcher session."""
+    if driver_id is None:
+        return True
+    return str(driver_id).strip().lower() in UNOWNED_DRIVER_IDS
+
 
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -456,6 +465,7 @@ class LocalDB:
                 {
                     "clientSessionId": session_id,
                     "sessionCode": updated_dict.get("session_code"),
+                    "driverId": updated_dict.get("driver_id"),
                     "finalizeToken": f"fin_{updated_dict.get('session_code')}_{session_id[:8]}",
                     "durationSeconds": updated_dict.get("duration_seconds", 0),
                     "totalFrames": updated_dict.get("total_frames", 0),
@@ -683,6 +693,220 @@ class LocalDB:
             )
             self._conn.commit()
         return "PENDING"
+
+    def list_pending_outbox_for_driver(
+        self,
+        driver_id: str,
+        limit: int = 100,
+    ) -> List[Dict[str, Any]]:
+        """
+        Return pending outbox items strictly owned by `driver_id`, ordered per session
+        in strict causal order: SESSION_START -> ALERT (by timestamp_ms) -> SESSION_END.
+
+        Never returns rows belonging to another driver or unowned/default sessions.
+        """
+        cleaned_driver = str(driver_id or "").strip()
+        if is_unowned_driver_id(cleaned_driver):
+            return []
+
+        safe_limit = max(1, min(500, int(limit)))
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT
+                    o.id,
+                    o.entity_type,
+                    o.entity_id,
+                    o.payload_json,
+                    o.status,
+                    o.attempts,
+                    o.last_error,
+                    o.created_at,
+                    o.updated_at,
+                    s.session_id AS resolved_session_id,
+                    s.driver_id AS resolved_driver_id,
+                    s.started_at AS session_started_at,
+                    COALESCE(a.timestamp_ms, 0) AS alert_timestamp_ms
+                FROM local_sync_outbox o
+                LEFT JOIN local_alerts a
+                    ON o.entity_type = 'ALERT' AND o.entity_id = a.event_id
+                INNER JOIN local_sessions s
+                    ON (
+                        (o.entity_type IN ('SESSION_START', 'SESSION_END') AND o.entity_id = s.session_id)
+                        OR (o.entity_type = 'ALERT' AND a.session_id = s.session_id)
+                    )
+                WHERE o.status = 'PENDING'
+                  AND s.driver_id = ?
+                ORDER BY
+                    s.started_at ASC,
+                    s.session_id ASC,
+                    CASE o.entity_type
+                        WHEN 'SESSION_START' THEN 0
+                        WHEN 'ALERT' THEN 1
+                        WHEN 'SESSION_END' THEN 2
+                        ELSE 3
+                    END ASC,
+                    COALESCE(a.timestamp_ms, 0) ASC,
+                    o.id ASC
+                LIMIT ?
+                """,
+                (cleaned_driver, safe_limit),
+            ).fetchall()
+
+            items: List[Dict[str, Any]] = []
+            for r in rows:
+                try:
+                    payload = json.loads(r["payload_json"] or "{}")
+                    if not isinstance(payload, dict):
+                        payload = {}
+                except json.JSONDecodeError:
+                    payload = {}
+                payload["driverId"] = r["resolved_driver_id"]
+                items.append(
+                    {
+                        "id": r["id"],
+                        "entityType": r["entity_type"],
+                        "entityId": r["entity_id"],
+                        "sessionId": r["resolved_session_id"],
+                        "driverId": r["resolved_driver_id"],
+                        "payload": payload,
+                        "attempts": r["attempts"],
+                        "lastError": r["last_error"],
+                        "createdAt": r["created_at"],
+                        "updatedAt": r["updated_at"],
+                    }
+                )
+            return items
+
+    def list_unclaimed_sessions(self, limit: int = 100) -> List[Dict[str, Any]]:
+        """
+        Return basic metadata (date, duration, status) for unowned/launcher sessions
+        that still have pending outbox rows. Never returns alert details.
+        """
+        safe_limit = max(1, min(500, int(limit)))
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT
+                    s.session_id,
+                    s.session_code,
+                    s.started_at,
+                    s.ended_at,
+                    s.duration_seconds,
+                    s.status
+                FROM local_sessions s
+                WHERE (
+                    s.driver_id IS NULL
+                    OR LOWER(TRIM(s.driver_id)) IN ('', 'driver_default', 'unclaimed')
+                )
+                AND EXISTS (
+                    SELECT 1
+                    FROM local_sync_outbox o
+                    LEFT JOIN local_alerts a
+                        ON o.entity_type = 'ALERT' AND o.entity_id = a.event_id
+                    WHERE o.status = 'PENDING'
+                      AND (
+                          (o.entity_type IN ('SESSION_START', 'SESSION_END') AND o.entity_id = s.session_id)
+                          OR (o.entity_type = 'ALERT' AND a.session_id = s.session_id)
+                      )
+                )
+                ORDER BY s.started_at DESC
+                LIMIT ?
+                """,
+                (safe_limit,),
+            ).fetchall()
+
+            return [
+                {
+                    "sessionId": r["session_id"],
+                    "sessionCode": r["session_code"],
+                    "startedAt": r["started_at"],
+                    "endedAt": r["ended_at"],
+                    "durationSeconds": int(r["duration_seconds"] or 0),
+                    "status": r["status"],
+                }
+                for r in rows
+            ]
+
+    def claim_unowned_sessions(
+        self,
+        driver_id: str,
+        session_ids: List[str],
+    ) -> Dict[str, Any]:
+        """
+        Assign `driver_id` ownership strictly to currently unowned sessions (plus their
+        alerts and outbox rows). Never reassigns any session already owned by a user.
+        """
+        cleaned_driver = str(driver_id or "").strip()
+        if is_unowned_driver_id(cleaned_driver):
+            raise ValueError("A valid signed-in driverId is required to claim sessions.")
+
+        unique_ids: List[str] = []
+        seen = set()
+        for raw_sid in session_ids:
+            sid = str(raw_sid or "").strip()
+            if sid and sid not in seen:
+                seen.add(sid)
+                unique_ids.append(sid)
+
+        claimed: List[str] = []
+        skipped: List[str] = []
+        now = _utc_now_iso()
+
+        with self._lock:
+            cur = self._conn.cursor()
+            for sid in unique_ids:
+                row = cur.execute(
+                    "SELECT session_id, driver_id FROM local_sessions WHERE session_id = ?",
+                    (sid,),
+                ).fetchone()
+                if row is None or not is_unowned_driver_id(row["driver_id"]):
+                    skipped.append(sid)
+                    continue
+
+                cur.execute(
+                    "UPDATE local_sessions SET driver_id = ? WHERE session_id = ?",
+                    (cleaned_driver, sid),
+                )
+                cur.execute(
+                    "UPDATE local_alerts SET driver_id = ? WHERE session_id = ?",
+                    (cleaned_driver, sid),
+                )
+
+                outbox_rows = cur.execute(
+                    """
+                    SELECT o.id, o.payload_json
+                    FROM local_sync_outbox o
+                    LEFT JOIN local_alerts a
+                        ON o.entity_type = 'ALERT' AND o.entity_id = a.event_id
+                    WHERE (o.entity_type IN ('SESSION_START', 'SESSION_END') AND o.entity_id = ?)
+                       OR (o.entity_type = 'ALERT' AND a.session_id = ?)
+                    """,
+                    (sid, sid),
+                ).fetchall()
+
+                for orow in outbox_rows:
+                    try:
+                        payload = json.loads(orow["payload_json"] or "{}")
+                        if not isinstance(payload, dict):
+                            payload = {}
+                    except json.JSONDecodeError:
+                        payload = {}
+                    payload["driverId"] = cleaned_driver
+                    cur.execute(
+                        "UPDATE local_sync_outbox SET payload_json = ?, updated_at = ? WHERE id = ?",
+                        (json.dumps(payload), now, orow["id"]),
+                    )
+
+                claimed.append(sid)
+
+            self._conn.commit()
+
+        return {
+            "claimedSessionIds": claimed,
+            "skippedSessionIds": skipped,
+            "claimedCount": len(claimed),
+        }
 
     @staticmethod
     def _row_to_alert(row: sqlite3.Row) -> Dict[str, Any]:

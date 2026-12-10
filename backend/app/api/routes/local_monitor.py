@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any, AsyncGenerator, Dict, Optional, Union
+from typing import Any, AsyncGenerator, Dict, List, Literal, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from fastapi.responses import StreamingResponse
@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from backend.app.core.local_guard import require_loopback_http, require_loopback_ws
 from backend.app.schemas.profile import DriverProfileDTO
+from backend.app.services.local_db import is_unowned_driver_id
 from backend.app.services.local_camera_controller import (
     LocalCameraController,
     local_camera_controller,
@@ -62,6 +63,18 @@ class LocalCalibrationRecalibrateRequest(BaseModel):
 class LocalProfileReconcileRequest(BaseModel):
     driver_id: str = Field(default="driver_default", min_length=1, max_length=128)
     remote_profile: DriverProfileDTO
+
+
+class LocalOutboxResultRequest(BaseModel):
+    entityType: Literal["SESSION_START", "ALERT", "SESSION_END"]
+    entityId: str = Field(min_length=1, max_length=256)
+    httpStatus: int = Field(ge=100, le=599)
+    error: Optional[str] = Field(default=None, max_length=512)
+
+
+class LocalOutboxClaimRequest(BaseModel):
+    driverId: str = Field(min_length=1, max_length=128)
+    sessionIds: List[str] = Field(default_factory=list, max_length=200)
 
 
 # ---------------------------------------------------------------------------
@@ -222,6 +235,91 @@ async def list_local_session_alerts(
 ) -> Dict[str, Any]:
     alerts = await asyncio.to_thread(controller.list_session_alerts, session_id, limit)
     return {"session_id": session_id, "alerts": alerts, "count": len(alerts)}
+
+
+@router.get("/outbox")
+async def list_local_outbox(
+    driverId: str = Query(..., min_length=1, max_length=128),
+    limit: int = Query(default=100, ge=1, le=500),
+    controller: LocalCameraController = Depends(get_local_camera_controller),
+) -> Dict[str, Any]:
+    """
+    Return pending local SQLite outbox rows strictly owned by `driverId`, ordered per
+    session in causal order (SESSION_START -> ALERT -> SESSION_END).
+    Unowned/default driver IDs are rejected so launcher sessions are never auto-uploaded.
+    """
+    cleaned_driver = driverId.strip()
+    if is_unowned_driver_id(cleaned_driver):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="driverId must be a signed-in user identifier, not an unowned default.",
+        )
+    items = await asyncio.to_thread(
+        controller.list_outbox_for_driver, cleaned_driver, limit
+    )
+    return {
+        "driverId": cleaned_driver,
+        "items": items,
+        "count": len(items),
+    }
+
+
+@router.post("/outbox/result")
+async def report_local_outbox_result(
+    payload: LocalOutboxResultRequest,
+    controller: LocalCameraController = Depends(get_local_camera_controller),
+) -> Dict[str, Any]:
+    """Record the Next.js upload HTTP outcome back into local_sync_outbox."""
+    resulting_status = await asyncio.to_thread(
+        controller.record_outbox_result,
+        payload.entityType,
+        payload.entityId,
+        payload.httpStatus,
+        payload.error,
+    )
+    return {
+        "entityType": payload.entityType,
+        "entityId": payload.entityId,
+        "status": resulting_status,
+    }
+
+
+@router.get("/outbox/unclaimed")
+async def list_local_unclaimed_outbox(
+    limit: int = Query(default=100, ge=1, le=500),
+    controller: LocalCameraController = Depends(get_local_camera_controller),
+) -> Dict[str, Any]:
+    """
+    Return count and basic metadata (date, duration, status) of unowned/launcher sessions
+    that have pending outbox rows. Never exposes alert details.
+    """
+    sessions = await asyncio.to_thread(controller.list_unclaimed_sessions, limit)
+    return {
+        "count": len(sessions),
+        "sessions": sessions,
+    }
+
+
+@router.post("/outbox/claim")
+async def claim_local_unclaimed_sessions(
+    payload: LocalOutboxClaimRequest,
+    controller: LocalCameraController = Depends(get_local_camera_controller),
+) -> Dict[str, Any]:
+    """
+    Assign ownership of unowned local sessions (and their alerts/outbox rows) to `driverId`
+    after explicit user confirmation. Never steals already-owned sessions.
+    """
+    try:
+        return await asyncio.to_thread(
+            controller.claim_unowned_sessions,
+            payload.driverId,
+            payload.sessionIds,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
 
 
 @router.get("/preview.mjpg")

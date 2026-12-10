@@ -404,7 +404,11 @@ export async function generateSessionReportPdf(
           : "Threshold triggered";
 
       const reasonLines = wrapText(plainReasons, fontRegular, 8, CONTENT_WIDTH - 316);
-      const rowHeight = Math.max(15, reasonLines.length * 10 + 5);
+      const lineSpacing = 10;
+      const dividerBelowBaseline = 6;
+      const nextRowBelowDivider = 11;
+      const rowHeight =
+        (reasonLines.length - 1) * lineSpacing + dividerBelowBaseline + nextRowBelowDivider;
       ensureSpace(rowHeight + 4);
 
       page.drawText(sanitizePdfText(timeLabel), {
@@ -443,16 +447,18 @@ export async function generateSessionReportPdf(
           font: fontRegular,
           color: COLOR_TEXT,
         });
-        ry -= 10;
+        ry -= lineSpacing;
       }
 
-      y -= rowHeight;
+      const lastLineBaselineY = y - (reasonLines.length - 1) * lineSpacing;
+      const dividerY = lastLineBaselineY - dividerBelowBaseline;
       page.drawLine({
-        start: { x: MARGIN_X, y: y + 4 },
-        end: { x: PAGE_WIDTH - MARGIN_X, y: y + 4 },
+        start: { x: MARGIN_X, y: dividerY },
+        end: { x: PAGE_WIDTH - MARGIN_X, y: dividerY },
         thickness: 0.4,
         color: COLOR_BORDER,
       });
+      y = dividerY - nextRowBelowDivider;
     }
   }
 

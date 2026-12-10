@@ -21,6 +21,7 @@ import {
   PythonReconcileOutcome,
   reconcilePythonProfileWithServer,
 } from "@/lib/monitor/engine-adapter";
+import { notifyPythonSessionStopped } from "@/lib/monitor/python-outbox-sync";
 import type {
   BackendProcessingStatus,
   CalibrationPhase,
@@ -434,6 +435,7 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
       }
       const data = await res.json().catch(() => ({}));
       void refreshSessions();
+      notifyPythonSessionStopped();
       return Boolean(data?.camera_released ?? true);
     } catch {
       setIsRunning(false);

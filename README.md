@@ -118,8 +118,11 @@ The same detection logic exists twice, once in **TypeScript** (runs in the brows
 | Mode | Where the AI runs | Camera | Works offline | Best for |
 | :--- | :--- | :--- | :---: | :--- |
 | **Browser AI** *(default)* | In the browser (MediaPipe WebAssembly) | Webcam via the browser | Yes | Using the web app with nothing to install, including the [live demo](https://drive-guard-mu.vercel.app) |
-| **Local Python AI** | Local server on `127.0.0.1:8000` | Webcam or phone camera, opened directly | Yes | Higher frame rate; running the web dashboard against the desktop engine |
-| **Desktop launchers** | Standalone Python window ([`launchers/`](launchers/)) | Webcam or phone camera | Yes | Quick testing and **recording study sessions** |
+| **Local Python AI** | Local server on `127.0.0.1:8000` | Webcam or phone camera, opened directly | Yes | Higher frame rate; running the locally hosted web dashboard against the desktop engine |
+| **Desktop launchers** | Standalone Python window ([`launchers/`](launchers/)) | Webcam or phone camera | Yes | Camera test tools (`01_*`, `02_*`) that write optional local `.jsonl` recordings, not syncable dashboard sessions |
+
+> [!NOTE]
+> Local Python AI and its outbox sync require the dashboard to run on localhost; the deployed site uses the Browser engine. The desktop launchers (`launchers/01_*`, `02_*`) are camera test tools that write optional `.jsonl` recordings, not syncable sessions.
 
 **Frame rates.** The browser engine is deliberately limited to about 12 frames per second so it does not overload laptop processors. At that rate blink-speed details are rough, so they are shown for information only and never decide an alert on their own. The Python engine typically runs at about 14 FPS on a laptop webcam.
 

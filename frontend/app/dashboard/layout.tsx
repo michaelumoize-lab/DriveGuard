@@ -11,6 +11,11 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CommandPalette } from "@/components/command-palette";
 import { NavbarSystemHealthBadge } from "@/components/dashboard/navbar-health-badge";
+import {
+  PythonOutboxSyncBadge,
+  PythonOutboxSyncProvider,
+  PythonUnclaimedSessionsBanner,
+} from "@/components/dashboard/python-outbox-sync-ui";
 import { DashboardHeaderActions } from "@/components/dashboard/dashboard-header-actions";
 import { WorkspaceBreadcrumb } from "@/components/dashboard/workspace-breadcrumb";
 
@@ -50,6 +55,7 @@ export default async function DashboardLayout({
 
   return (
     <TooltipProvider>
+      <PythonOutboxSyncProvider userId={user.id}>
       <SidebarProvider defaultOpen={true}>
         <div className="flex h-svh w-full bg-background text-foreground overflow-hidden">
           <Sidebar user={user} />
@@ -68,9 +74,10 @@ export default async function DashboardLayout({
                 <WorkspaceBreadcrumb />
               </div>
 
-              {/* Center Section: Health Badge */}
+              {/* Center Section: Health Badge + Local Python Outbox Sync Status */}
               <div className="flex items-center gap-2 shrink-0">
                 <NavbarSystemHealthBadge />
+                <PythonOutboxSyncBadge />
               </div>
 
               {/* Right Section: Smart Actions (Adaptive Live Monitor + Alerts + Theme) */}
@@ -79,6 +86,7 @@ export default async function DashboardLayout({
 
             {/* Main Page Content */}
             <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto min-h-0 pb-safe px-safe bg-background outline-none">
+              <PythonUnclaimedSessionsBanner />
               {children}
             </main>
 
@@ -87,6 +95,7 @@ export default async function DashboardLayout({
           </SidebarInset>
         </div>
       </SidebarProvider>
+      </PythonOutboxSyncProvider>
     </TooltipProvider>
   );
 }
