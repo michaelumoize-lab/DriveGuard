@@ -8,7 +8,7 @@ export interface SanitizedSessionEndAggregates {
   warningSeconds: number | null;
   criticalSeconds: number | null;
   degradedSeconds: number | null;
-  yawnCount: number;
+  yawnCount: number | null;
   offRoadSeconds: number | null;
   avgQualityScore: number | null;
 }
@@ -46,6 +46,22 @@ function sanitizeOptionalNum(
   return Number(clamped.toFixed(decimals));
 }
 
+function sanitizeOptionalInt(
+  val: unknown,
+  min: number,
+  max: number
+): number | null {
+  if (val === undefined || val === null || val === "") {
+    return null;
+  }
+  const n = Number(val);
+  if (!Number.isFinite(n)) {
+    return null;
+  }
+  const clamped = Math.max(min, Math.min(max, n));
+  return Math.round(clamped);
+}
+
 export function sanitizeSessionEndAggregates(
   body: Record<string, unknown>,
   resolvedDurationSeconds: number
@@ -61,10 +77,7 @@ export function sanitizeSessionEndAggregates(
   const degradedSeconds = sanitizeOptionalNum(body.degradedSeconds, 0, maxStateSeconds, 3);
   const offRoadSeconds = sanitizeOptionalNum(body.offRoadSeconds, 0, maxStateSeconds, 3);
   const avgQualityScore = sanitizeOptionalNum(body.avgQualityScore, 0, 1, 3);
-  const yawnCount = Math.max(
-    0,
-    Math.round(sanitizeNum(body.yawnCount ?? body.totalYawns, 0, 0, MAX_YAWN_COUNT))
-  );
+  const yawnCount = sanitizeOptionalInt(body.yawnCount ?? body.totalYawns, 0, MAX_YAWN_COUNT);
 
   return {
     attentionSeconds,

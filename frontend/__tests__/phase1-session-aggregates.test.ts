@@ -301,7 +301,7 @@ async function main() {
     assert.equal(legacy.degradedSeconds, null);
     assert.equal(legacy.offRoadSeconds, null);
     assert.equal(legacy.avgQualityScore, null);
-    assert.equal(legacy.yawnCount, 0);
+    assert.equal(legacy.yawnCount, null);
 
     const clamped = sanitizeSessionEndAggregates(
       {
