@@ -10,7 +10,6 @@
  * it does not certify forensic ground truth of original camera measurements.
  */
 
-import { prisma } from "@/lib/prisma";
 import { assertServerOnly } from "./server-guard";
 import {
   buildReportSummarySnapshot,
@@ -31,6 +30,11 @@ import {
 } from "./sign";
 
 assertServerOnly("lib/reports/service");
+
+async function loadPrismaClient() {
+  const mod = await import("@/lib/prisma");
+  return mod.prisma;
+}
 
 export const REPORT_VERIFY_RATE_LIMIT_MAX = 10;
 export const REPORT_VERIFY_RATE_LIMIT_WINDOW_MS = 60_000;
@@ -168,6 +172,7 @@ export interface ReportsDbClient {
 
 const defaultPrismaReportsDb: ReportsDbClient = {
   async findSessionForReportCreate(sessionId) {
+    const prisma = await loadPrismaClient();
     const row = await prisma.drivingSession.findUnique({
       where: { id: sessionId },
       include: {
@@ -182,6 +187,7 @@ const defaultPrismaReportsDb: ReportsDbClient = {
   },
 
   async findSensitivityLevel(userId, engineType) {
+    const prisma = await loadPrismaClient();
     if (engineType === "BROWSER" || engineType === "PYTHON") {
       const dp = await prisma.driverProfile.findUnique({
         where: { userId_engineType: { userId, engineType } },
@@ -197,6 +203,7 @@ const defaultPrismaReportsDb: ReportsDbClient = {
   },
 
   async createSessionReport(data) {
+    const prisma = await loadPrismaClient();
     const created = await prisma.sessionReport.create({
       data: {
         sessionId: data.sessionId,
@@ -214,6 +221,7 @@ const defaultPrismaReportsDb: ReportsDbClient = {
   },
 
   async findReportBySessionId(sessionId) {
+    const prisma = await loadPrismaClient();
     const row = await prisma.sessionReport.findUnique({
       where: { sessionId },
     });
@@ -221,6 +229,7 @@ const defaultPrismaReportsDb: ReportsDbClient = {
   },
 
   async findReportById(reportId) {
+    const prisma = await loadPrismaClient();
     const row = await prisma.sessionReport.findUnique({
       where: { id: reportId },
     });
@@ -228,6 +237,7 @@ const defaultPrismaReportsDb: ReportsDbClient = {
   },
 
   async setReportRevokedAt(reportId, revokedAt) {
+    const prisma = await loadPrismaClient();
     const updated = await prisma.sessionReport.update({
       where: { id: reportId },
       data: { revokedAt },
@@ -236,6 +246,7 @@ const defaultPrismaReportsDb: ReportsDbClient = {
   },
 
   async listVerificationsForReport(reportId, limit) {
+    const prisma = await loadPrismaClient();
     const rows = await prisma.reportVerification.findMany({
       where: { reportId },
       orderBy: { createdAt: "desc" },
@@ -254,6 +265,7 @@ const defaultPrismaReportsDb: ReportsDbClient = {
   },
 
   async findReportForPdf(reportId) {
+    const prisma = await loadPrismaClient();
     const row = await prisma.sessionReport.findUnique({
       where: { id: reportId },
       include: {
@@ -286,6 +298,7 @@ const defaultPrismaReportsDb: ReportsDbClient = {
   },
 
   async countRecentVerificationsByIp(ipHash, since) {
+    const prisma = await loadPrismaClient();
     return prisma.reportVerification.count({
       where: {
         ipHash,
@@ -295,6 +308,7 @@ const defaultPrismaReportsDb: ReportsDbClient = {
   },
 
   async findReportForPublicVerify(verifyToken) {
+    const prisma = await loadPrismaClient();
     // Data minimisation: strictly omit user relation (name, email, etc.).
     const row = await prisma.sessionReport.findUnique({
       where: { verifyToken },
@@ -326,6 +340,7 @@ const defaultPrismaReportsDb: ReportsDbClient = {
   },
 
   async logVerificationAttempt(data) {
+    const prisma = await loadPrismaClient();
     await prisma.reportVerification.create({
       data: {
         reportId: data.reportId,

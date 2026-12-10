@@ -28,6 +28,7 @@ const NEVER_CACHE_PREFIXES = [
   "/dashboard",
   "/settings",
   "/onboarding",
+  "/verify",
   "/_next/image",
 ];
 
