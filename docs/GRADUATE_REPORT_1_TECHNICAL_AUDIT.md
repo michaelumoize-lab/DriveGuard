@@ -479,7 +479,7 @@ Reliable if ≥ 0.50. Tiers: HIGH ≥ 0.80, ACCEPTABLE ≥ 0.50, DEGRADED ≥ 0.
 | Push button on GPIO 14 | Silences the alarm and measures reaction time; no press within 3 s → escalate |
 | INA219 | Power measurement |
 
-**Differences from your intended architecture:** your plan lists an **RGB LED** and an **active buzzer**. The design document has **no RGB LED** and specifies a **passive** piezo (an active buzzer has a fixed tone and needs only a GPIO pin on/off, which is simpler but cannot sweep its frequency). Haptics are optional in your plan but a core part of the document. Align these before the report (G5).
+**Spec alignment update (10 Dec 2026):** Resolved. `docs/05_embedded_hardware_subsystem.md` and `docs/PHASE_BY_PHASE_PLAN.md` are now unified on one planned architecture: **Core** = ESP32-WROOM-32 + 0.96" SSD1306 OLED (`0x3C`) + **Passive Piezo Buzzer** (`GPIO 25`, LEDC PWM) + **4-pin Common-Cathode RGB Status LED** (`GPIO 26/27/33` + 3× 220 Ω) + **Driver Acknowledge / Alarm-Stop Button** (`GPIO 14`, episode-scoped silence + 3.0 s unacknowledged escalation); **Optional I²C Extensions** = DRV2605L haptics (`0x5A`) and INA219 power monitor (`0x40`). Bidirectional 8-byte UART frames (`0xAA..0x55` Host → MCU and `0xBB..0x55` MCU → Host heartbeat/ACK) and host-disconnect fail-safe behaviour are also specified. Physical build remains **PLANNED**.
 
 ## K. Software architecture
 
@@ -613,9 +613,9 @@ MediaPipe Face Landmarker gives 478 3D landmarks, optional 52 blendshapes, and a
 ### G4 — No night/IR operation (ESSENTIAL to disclose)
 - RGB-only. Research and production DMS use NIR. The system correctly goes DEGRADED in darkness, but it gives no drowsiness detection at night. Optional future work: an NIR camera with 850/940 nm illumination.
 
-### G5 — Hardware not implemented, and the design doc differs from the intended architecture (ESSENTIAL for the report)
-- Present ESP32/OLED/buzzer/LED/button as **planned**. Update `docs/05_embedded_hardware_subsystem.md` to match your chosen parts (RGB LED, active vs. passive buzzer), or change your intended list.
-- When implemented, also define: an ESP32 → laptop heartbeat and acknowledgement message, what the laptop does when the serial port disappears (keep laptop audio, show "hardware offline"), and escalation when an alert is not acknowledged.
+### G5 — Hardware not implemented (PLANNED; spec discrepancy resolved)
+- Present ESP32 / OLED / passive piezo buzzer / 4-pin RGB LED / driver acknowledge button (plus optional DRV2605L haptics and INA219 power monitor) as **planned**.
+- **Spec aligned (10 Dec 2026):** `docs/05_embedded_hardware_subsystem.md` and `docs/PHASE_BY_PHASE_PLAN.md` now match on the Core vs. Optional BOM, RGB LED state mapping, episode-scoped driver alarm-stop button with 3.0 s unacknowledged escalation, bidirectional 8-byte UART heartbeat/ACK frames (`0xAA`/`0xBB`), and host-disconnect fail-safe (keep laptop audio active, display `"HARDWARE OFFLINE"`, auto-reconnect). Physical construction and firmware remain planned for Phase 9.
 
 ### G6 — Synthetic back-filled calibration zones (RECOMMENDED)
 - `pdbp_calibration.py` (~lines 1215–1250) invents baselines for skipped zones (`sample_count=0`).
@@ -753,7 +753,7 @@ Alerts are given as graded sounds and on-screen indicators. The Python engine pl
 
 ## 14. Hardware architecture (planned)
 
-The planned hardware extension uses an ESP32 microcontroller connected to the laptop by USB serial. The laptop sends compact state messages. The ESP32 drives a buzzer, an OLED display, [an RGB status LED], an optional vibration motor and an acknowledgement button, and uses a watchdog timer to detect loss of communication. *This subsystem is at the design stage. The current software contains a simulated console only.*
+The planned hardware extension uses an ESP32-WROOM-32 microcontroller connected to the laptop by bidirectional USB serial (8-byte binary frames at 115200 baud). The laptop sends compact state telemetry and the ESP32 returns heartbeats and driver acknowledgements. The core unit drives a passive piezo buzzer (hardware PWM frequency-graded tones), a 0.96" SSD1306 OLED display, a 4-pin common-cathode RGB status LED, and a driver acknowledge / alarm-stop button (episode-scoped silence with 3.0 s unacknowledged escalation), with a 500 ms watchdog timer to detect loss of communication. Haptic vibration (DRV2605L) and power profiling (INA219) are specified as optional I²C extensions. *This subsystem is at the design stage. The current software contains a simulated console only.*
 
 ## 15. Software architecture
 
