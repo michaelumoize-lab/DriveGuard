@@ -290,6 +290,24 @@ def test_discover_yawdd_mirror_and_dash(tmp_path: Path) -> None:
     assert dash.needs_annotation and dash.camera_mount == "webcam"
 
 
+def test_discover_yawdd_talking_and_yawning_is_not_labelled_talking(tmp_path: Path) -> None:
+    # Real YawDD file names: "19-FemaleNoGlasses-Talking&Yawning.avi", "20-MaleGlasses-Talking&yawning.avi".
+    root = tmp_path / "YawDD" / "Mirror"
+    _touch(root / "Female_mirror" / "19-FemaleNoGlasses-Normal.avi")
+    _touch(root / "Female_mirror" / "19-FemaleNoGlasses-Talking.avi")
+    _touch(root / "Female_mirror" / "19-FemaleNoGlasses-Talking&Yawning.avi")
+    _touch(root / "Male_mirror" / "20-MaleGlasses-Talking&yawning.avi")
+
+    plans = {p.participant: p for p in ds.discover("yawdd", root, None)}
+    jobs = {j.session: j for j in plans["mirror_19-FemaleNoGlasses"].jobs}
+    assert jobs["talking"].whole_label == "TALKING"
+    ty = next(j for s, j in jobs.items() if "yawn" in s)
+    assert ty.whole_label is None and ty.gap_label == "EXCLUDE" and ty.needs_annotation
+    assert ty.calibration == "use_profile"
+    lone = plans["mirror_20-MaleGlasses"].jobs[0]
+    assert lone.whole_label is None and lone.needs_annotation and lone.calibration == "none"
+
+
 def test_discover_utarldd(tmp_path: Path) -> None:
     root = tmp_path / "RLDD"
     for cls in ("0", "5", "10"):
