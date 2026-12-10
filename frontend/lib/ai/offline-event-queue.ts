@@ -53,10 +53,91 @@ export interface BufferedSessionSummary {
   warningAlertsCount: number;
   criticalAlertsCount: number;
   mirrorSuppressions: number;
+  attentionSeconds?: number;
+  warningSeconds?: number;
+  criticalSeconds?: number;
+  degradedSeconds?: number;
+  yawnCount?: number;
+  offRoadSeconds?: number;
+  avgQualityScore?: number;
   attempts?: number;
 }
 
 export type PersistenceSyncStatus = "synced" | "pending" | "offline";
+
+export const OFFLINE_STARTS_STORAGE_KEY = "driveguard_buffered_starts_v2";
+export const OFFLINE_ALERTS_STORAGE_KEY = "driveguard_buffered_events_v1";
+export const OFFLINE_ENDS_STORAGE_KEY = "driveguard_buffered_session_v1";
+
+export interface UnsyncedOfflineSessionCounts {
+  starts: number;
+  alerts: number;
+  ends: number;
+  total: number;
+}
+
+/**
+ * Read-only inspection of browser `localStorage` for unsynced offline queue items
+ * belonging to a specific session (`sessionCode` and/or `clientSessionId`).
+ *
+ * Does not start timers or attach window listeners; safe to call from dashboard UI
+ * (e.g., before sealing a verifiable SessionReport).
+ */
+export function getUnsyncedOfflineSessionCounts(session: {
+  sessionCode?: string | null;
+  clientSessionId?: string | null;
+}): UnsyncedOfflineSessionCounts {
+  if (typeof localStorage === "undefined") {
+    return { starts: 0, alerts: 0, ends: 0, total: 0 };
+  }
+
+  const targetCode = session.sessionCode?.trim() || null;
+  const targetClientId = session.clientSessionId?.trim() || null;
+  if (!targetCode && !targetClientId) {
+    return { starts: 0, alerts: 0, ends: 0, total: 0 };
+  }
+
+  const matchesSession = (item: {
+    sessionCode?: unknown;
+    clientSessionId?: unknown;
+  }): boolean => {
+    const itemCode =
+      typeof item.sessionCode === "string" ? item.sessionCode.trim() : null;
+    const itemClientId =
+      typeof item.clientSessionId === "string"
+        ? item.clientSessionId.trim()
+        : null;
+    return Boolean(
+      (targetCode && itemCode === targetCode) ||
+        (targetClientId && itemClientId === targetClientId)
+    );
+  };
+
+  const readArray = (key: string): Array<Record<string, unknown>> => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+      if (parsed && typeof parsed === "object") {
+        return [parsed as Record<string, unknown>];
+      }
+      return [];
+    } catch {
+      return [];
+    }
+  };
+
+  const starts = readArray(OFFLINE_STARTS_STORAGE_KEY).filter(matchesSession).length;
+  const alerts = readArray(OFFLINE_ALERTS_STORAGE_KEY).filter(matchesSession).length;
+  const ends = readArray(OFFLINE_ENDS_STORAGE_KEY).filter(matchesSession).length;
+  return {
+    starts,
+    alerts,
+    ends,
+    total: starts + alerts + ends,
+  };
+}
 
 export function createProvisionalOfflineSession(): {
   clientSessionId: string;
@@ -84,9 +165,9 @@ export interface OfflineEventQueueOptions {
 }
 
 export class OfflineEventQueue {
-  private static readonly STARTS_STORAGE_KEY = "driveguard_buffered_starts_v2";
-  private static readonly ALERTS_STORAGE_KEY = "driveguard_buffered_events_v1";
-  private static readonly ENDS_STORAGE_KEY = "driveguard_buffered_session_v1";
+  private static readonly STARTS_STORAGE_KEY = OFFLINE_STARTS_STORAGE_KEY;
+  private static readonly ALERTS_STORAGE_KEY = OFFLINE_ALERTS_STORAGE_KEY;
+  private static readonly ENDS_STORAGE_KEY = OFFLINE_ENDS_STORAGE_KEY;
 
   private _sessionStartQueue: BufferedSessionStart[] = [];
   private _alertQueue: BufferedAlertEvent[] = [];
@@ -400,12 +481,34 @@ export class OfflineEventQueue {
             this._consecutiveFailures = 0;
             this._saveToStorage();
             this._notifyListeners();
+          } else if (res.status === 409) {
+            const body = await res.json().catch(() => null);
+            const errCode =
+              body && typeof body === "object" && "error" in body
+                ? String((body as { error?: unknown }).error ?? "")
+                : "";
+            if (errCode === "SESSION_SEALED") {
+              console.warn(
+                "[OfflineQueue] Session already sealed (409 SESSION_SEALED), dropping late alert permanently:",
+                item.eventId
+              );
+            } else {
+              console.warn(
+                `[OfflineQueue] Alert conflict (${res.status} ${errCode || "CONFLICT"}), dropping permanently:`,
+                item.eventId
+              );
+            }
+            this._alertQueue.shift();
+            this._consecutiveFailures = 0;
+            this._saveToStorage();
+            this._notifyListeners();
           } else if (res.status >= 400 && res.status < 500) {
             console.warn(
               `[OfflineQueue] Alert rejected by server (${res.status}), dropping:`,
               item.eventId
             );
             this._alertQueue.shift();
+            this._consecutiveFailures = 0;
             this._saveToStorage();
             this._notifyListeners();
           } else {

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import sqlite3
 import threading
 import uuid
@@ -82,12 +83,38 @@ class LocalDB:
                     warning_alerts_count INTEGER NOT NULL DEFAULT 0,
                     critical_alerts_count INTEGER NOT NULL DEFAULT 0,
                     mirror_suppressions INTEGER NOT NULL DEFAULT 0,
+                    attention_seconds REAL,
+                    warning_seconds REAL,
+                    critical_seconds REAL,
+                    degraded_seconds REAL,
+                    yawn_count INTEGER,
+                    off_road_seconds REAL,
+                    avg_quality_score REAL,
                     profile_uuid TEXT,
                     profile_version INTEGER,
                     sync_status TEXT NOT NULL DEFAULT 'LOCAL_ONLY'
                 );
                 """
             )
+
+            # Safe additive migration for pre-existing local SQLite databases
+            existing_session_cols = {
+                row[1] for row in cur.execute("PRAGMA table_info(local_sessions);").fetchall()
+            }
+            additive_columns = (
+                ("attention_seconds", "REAL"),
+                ("warning_seconds", "REAL"),
+                ("critical_seconds", "REAL"),
+                ("degraded_seconds", "REAL"),
+                ("yawn_count", "INTEGER"),
+                ("off_road_seconds", "REAL"),
+                ("avg_quality_score", "REAL"),
+            )
+            for col_name, col_type in additive_columns:
+                if col_name not in existing_session_cols:
+                    cur.execute(
+                        f"ALTER TABLE local_sessions ADD COLUMN {col_name} {col_type};"
+                    )
 
             cur.execute(
                 """
@@ -313,10 +340,54 @@ class LocalDB:
         total_blinks: int = 0,
         average_blink_rate: float = 0.0,
         mirror_suppressions: int = 0,
+        attention_seconds: Optional[float] = None,
+        warning_seconds: Optional[float] = None,
+        critical_seconds: Optional[float] = None,
+        degraded_seconds: Optional[float] = None,
+        yawn_count: Optional[int] = None,
+        off_road_seconds: Optional[float] = None,
+        avg_quality_score: Optional[float] = None,
         status_value: str = "COMPLETED",
     ) -> Optional[Dict[str, Any]]:
         """Idempotently finalize an active session and enqueue SESSION_END in outbox."""
         now = _utc_now_iso()
+
+        def _clean_opt_float(
+            val: Optional[float], *, min_val: float = 0.0, max_val: Optional[float] = None
+        ) -> Optional[float]:
+            if val is None:
+                return None
+            try:
+                f = float(val)
+            except (TypeError, ValueError):
+                return None
+            if not math.isfinite(f):
+                return None
+            if f < min_val:
+                f = min_val
+            if max_val is not None and f > max_val:
+                f = max_val
+            return round(f, 3)
+
+        def _clean_opt_int(val: Optional[int], *, min_val: int = 0) -> Optional[int]:
+            if val is None:
+                return None
+            try:
+                f = float(val)
+            except (TypeError, ValueError):
+                return None
+            if not math.isfinite(f):
+                return None
+            return max(min_val, int(round(f)))
+
+        clean_attention = _clean_opt_float(attention_seconds)
+        clean_warning = _clean_opt_float(warning_seconds)
+        clean_critical = _clean_opt_float(critical_seconds)
+        clean_degraded = _clean_opt_float(degraded_seconds)
+        clean_yawn_count = _clean_opt_int(yawn_count)
+        clean_off_road = _clean_opt_float(off_road_seconds)
+        clean_avg_quality = _clean_opt_float(avg_quality_score, min_val=0.0, max_val=1.0)
+
         with self._lock:
             cur = self._conn.cursor()
             existing = cur.execute(
@@ -342,7 +413,14 @@ class LocalDB:
                     max_perclos_pct = ?,
                     total_blinks = ?,
                     average_blink_rate = ?,
-                    mirror_suppressions = ?
+                    mirror_suppressions = ?,
+                    attention_seconds = ?,
+                    warning_seconds = ?,
+                    critical_seconds = ?,
+                    degraded_seconds = ?,
+                    yawn_count = ?,
+                    off_road_seconds = ?,
+                    avg_quality_score = ?
                 WHERE session_id = ?
                 """,
                 (
@@ -358,6 +436,13 @@ class LocalDB:
                     int(max(0, total_blinks)),
                     float(round(average_blink_rate, 2)),
                     int(max(0, mirror_suppressions)),
+                    clean_attention,
+                    clean_warning,
+                    clean_critical,
+                    clean_degraded,
+                    clean_yawn_count,
+                    clean_off_road,
+                    clean_avg_quality,
                     session_id,
                 ),
             )
@@ -384,6 +469,13 @@ class LocalDB:
                     "warningAlertsCount": updated_dict.get("warning_alerts_count", 0),
                     "criticalAlertsCount": updated_dict.get("critical_alerts_count", 0),
                     "mirrorSuppressions": updated_dict.get("mirror_suppressions", 0),
+                    "attentionSeconds": updated_dict.get("attention_seconds"),
+                    "warningSeconds": updated_dict.get("warning_seconds"),
+                    "criticalSeconds": updated_dict.get("critical_seconds"),
+                    "degradedSeconds": updated_dict.get("degraded_seconds"),
+                    "yawnCount": updated_dict.get("yawn_count"),
+                    "offRoadSeconds": updated_dict.get("off_road_seconds"),
+                    "avgQualityScore": updated_dict.get("avg_quality_score"),
                     "endedAt": now,
                 }
             )
@@ -499,6 +591,98 @@ class LocalDB:
                 )
             self._conn.commit()
             return updated
+
+    def mark_outbox_dropped(
+        self,
+        entity_type: str,
+        entity_id: str,
+        reason: str = "SESSION_SEALED",
+    ) -> bool:
+        """Permanently drop an outbox item (e.g., HTTP 409 SESSION_SEALED) so it is never retried."""
+        now = _utc_now_iso()
+        safe_reason = str(reason or "DROPPED")[:256]
+        with self._lock:
+            cur = self._conn.cursor()
+            cur.execute(
+                """
+                UPDATE local_sync_outbox
+                SET status = 'DROPPED', last_error = ?, updated_at = ?
+                WHERE entity_type = ? AND entity_id = ?
+                """,
+                (safe_reason, now, entity_type, entity_id),
+            )
+            updated = cur.rowcount > 0
+            if entity_type == "SESSION_END":
+                cur.execute(
+                    "UPDATE local_sessions SET sync_status = 'DROPPED' WHERE session_id = ?",
+                    (entity_id,),
+                )
+            elif entity_type == "ALERT":
+                cur.execute(
+                    "UPDATE local_alerts SET sync_status = 'DROPPED' WHERE event_id = ?",
+                    (entity_id,),
+                )
+            self._conn.commit()
+            return updated
+
+    def record_outbox_http_result(
+        self,
+        entity_type: str,
+        entity_id: str,
+        status_code: int,
+        error_code: Optional[str] = None,
+        error_message: Optional[str] = None,
+    ) -> str:
+        """
+        Apply an HTTP sync response to an outbox row and return the resulting status:
+        - 2xx -> 'SYNCED'
+        - 409 with SESSION_SEALED (or terminal 4xx excluding 401/408/429) -> 'DROPPED' (final, never retried)
+        - 401 / 408 / 429 / 5xx -> remains 'PENDING' with incremented attempts for later retry
+        """
+        code = int(status_code)
+        if 200 <= code < 300:
+            self.mark_outbox_synced(entity_type, entity_id)
+            return "SYNCED"
+
+        normalized_err = str(error_code or "").strip().upper()
+        msg_str = str(error_message or "").strip()
+
+        if code == 409 and (
+            normalized_err == "SESSION_SEALED" or "SESSION_SEALED" in msg_str.upper()
+        ):
+            logger.warning(
+                "Dropping outbox item (%s/%s) permanently: server returned 409 SESSION_SEALED.",
+                entity_type,
+                entity_id,
+            )
+            self.mark_outbox_dropped(entity_type, entity_id, reason="SESSION_SEALED")
+            return "DROPPED"
+
+        if 400 <= code < 500 and code not in (401, 408, 429):
+            reason = normalized_err or msg_str or f"HTTP_{code}"
+            logger.warning(
+                "Dropping outbox item (%s/%s) permanently after terminal HTTP %d (%s).",
+                entity_type,
+                entity_id,
+                code,
+                reason,
+            )
+            self.mark_outbox_dropped(entity_type, entity_id, reason=reason)
+            return "DROPPED"
+
+        now = _utc_now_iso()
+        err_text = (normalized_err or msg_str or f"HTTP_{code}")[:256]
+        with self._lock:
+            self._conn.execute(
+                """
+                UPDATE local_sync_outbox
+                SET attempts = attempts + 1, last_error = ?, updated_at = ?
+                WHERE entity_type = ? AND entity_id = ? AND status = 'PENDING'
+                """,
+                (err_text, now, entity_type, entity_id),
+            )
+            self._conn.commit()
+        return "PENDING"
 
     @staticmethod
     def _row_to_alert(row: sqlite3.Row) -> Dict[str, Any]:

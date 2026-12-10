@@ -31,6 +31,7 @@ model User {
   driverProfiles       DriverProfile[]
   driverProfileHistory DriverProfileHistory[]
   drivingSessions      DrivingSession[]
+  sessionReports       SessionReport[]
 
   @@map("user")
 }
@@ -236,7 +237,17 @@ model DrivingSession {
   criticalAlertsCount Int               @default(0)
   mirrorSuppressions  Int               @default(0)
 
+  // Phase 1 Verifiable Report Aggregates (nullable so pre-existing sessions show "not recorded")
+  attentionSeconds    Float?
+  warningSeconds      Float?
+  criticalSeconds     Float?
+  degradedSeconds     Float?
+  yawnCount           Int?
+  offRoadSeconds      Float?
+  avgQualityScore     Float?
+
   alerts              DrowsinessAlert[]
+  report              SessionReport?
 
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
@@ -271,4 +282,52 @@ model DrowsinessAlert {
   @@index([sessionId])
   @@index([severity])
   @@map("drowsiness_alerts")
+}
+
+// ==========================================
+// 5. VERIFIABLE SESSION REPORTS & AUDIT LOGS
+// ==========================================
+enum ReportVerificationResult {
+  VERIFIED
+  INVALID
+  REVOKED
+  EXPIRED
+  RATE_LIMITED
+}
+
+model SessionReport {
+  id            String               @id @default(cuid())
+  sessionId     String               @unique
+  session       DrivingSession       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  verifyToken   String               @unique
+  shortCode     String
+  finalHash     String
+  signature     String
+  keyId         String
+  schemaVersion Int                  @default(1)
+  summary       Json
+  revokedAt     DateTime?
+  expiresAt     DateTime?
+  createdAt     DateTime             @default(now())
+
+  verifications ReportVerification[]
+
+  @@index([userId])
+  @@map("session_reports")
+}
+
+model ReportVerification {
+  id        String                   @id @default(cuid())
+  reportId  String?
+  report    SessionReport?           @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  createdAt DateTime                 @default(now())
+  ipHash    String
+  result    ReportVerificationResult
+
+  @@index([reportId])
+  @@index([ipHash, createdAt])
+  @@map("report_verifications")
 }

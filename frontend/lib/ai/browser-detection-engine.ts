@@ -36,6 +36,10 @@ import { GuidedCalibrationEngine, RECOMMENDED_MIN_COLLECTION_SEC } from "./pdbp-
 import { computeOcularTrackingViable, TemporalAnalyzer } from "./temporal-analyzer";
 import { severityScoreForState } from "./severity";
 import {
+  SessionAggregateAccumulator,
+  type SessionAggregatesSnapshot,
+} from "./session-aggregates";
+import {
   CalibrationProgress,
   DecisionResult,
   DetectionTelemetry,
@@ -191,6 +195,8 @@ export class BrowserDetectionEngine {
   private _clientSessionId: string | null = null;
   private _finalizedSessionCodes: Set<string> = new Set();
   private _sessionStartWallMs: number | null = null;
+  private _aggregateAccumulator: SessionAggregateAccumulator =
+    new SessionAggregateAccumulator();
   private _sessionStats = {
     totalFrames: 0,
     normalFramesCount: 0,
@@ -388,6 +394,7 @@ export class BrowserDetectionEngine {
   public pause(): void {
     if (this._status !== "running") return;
     this._status = "paused";
+    this._aggregateAccumulator.resetClock();
     this._stopScheduling();
   }
 
@@ -503,6 +510,7 @@ export class BrowserDetectionEngine {
   }
 
   private _resetSessionStats(): void {
+    this._aggregateAccumulator.reset();
     this._sessionStats = {
       totalFrames: 0,
       normalFramesCount: 0,
@@ -687,6 +695,9 @@ export class BrowserDetectionEngine {
       isLookingAway: features.headPose.isLookingAway,
       inferenceFps: this._currentInferenceFps || this._config.targetInferenceFps || 12,
       inferenceLatencyMs: Number(inferenceLatencyMs.toFixed(1)),
+      qualityScore: Number(
+        Math.max(0, Math.min(1, confidence.overallConfidence)).toFixed(3)
+      ),
       runtimeMode: "browser",
       persistenceSyncStatus: this._syncStatus,
     };
@@ -778,6 +789,19 @@ export class BrowserDetectionEngine {
     ) {
       this._sessionStats.normalFramesCount++;
     }
+
+    // Accumulate Phase 1 report aggregates (mirrors Python LocalMonitoringService 1:1)
+    this._aggregateAccumulator.update({
+      timestampMs,
+      operationalState,
+      drowsinessState: decision.state,
+      alertState: alertStateEnum,
+      poseZone: features.headPose.zone,
+      headPoseValid: features.headPose.isValid,
+      hasFace,
+      totalYawnCount: features.mar.totalYawnCount,
+      qualityScore: confidence.overallConfidence,
+    });
 
     // Dispatch transition callbacks & single-channel idempotent alert persistence
     if (transition) {
@@ -932,8 +956,11 @@ export class BrowserDetectionEngine {
     };
   }
 
-  public getSessionStatsSnapshot(): typeof this._sessionStats {
-    return { ...this._sessionStats };
+  public getSessionStatsSnapshot(): typeof this._sessionStats & SessionAggregatesSnapshot {
+    return {
+      ...this._sessionStats,
+      ...this._aggregateAccumulator.snapshot(),
+    };
   }
 
   public async flushOfflineQueue(): Promise<void> {
@@ -978,6 +1005,7 @@ export class BrowserDetectionEngine {
         : elapsedFallbackSec;
 
     const finalizeToken = `fin_${code}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const aggregates = this._aggregateAccumulator.snapshot();
 
     this._offlineQueue.enqueueSessionEnd({
       sessionCode: code,
@@ -994,6 +1022,13 @@ export class BrowserDetectionEngine {
       warningAlertsCount: stats.warningCount,
       criticalAlertsCount: stats.criticalCount,
       mirrorSuppressions: stats.mirrorSuppressions,
+      attentionSeconds: aggregates.attentionSeconds,
+      warningSeconds: aggregates.warningSeconds,
+      criticalSeconds: aggregates.criticalSeconds,
+      degradedSeconds: aggregates.degradedSeconds,
+      yawnCount: aggregates.yawnCount,
+      offRoadSeconds: aggregates.offRoadSeconds,
+      avgQualityScore: aggregates.avgQualityScore,
     });
 
     this._sessionCode = null;

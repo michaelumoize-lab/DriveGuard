@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "@/lib/get-session";
 import { prisma } from "@/lib/prisma";
+import {
+  sanitizeNum,
+  sanitizeSessionEndAggregates,
+} from "@/lib/sessions/sanitize-session-aggregates";
 
 interface LockedSessionRow {
   id: string;
@@ -19,14 +23,13 @@ interface LockedSessionRow {
   warningAlertsCount: number;
   criticalAlertsCount: number;
   mirrorSuppressions: number;
-}
-
-function sanitizeNum(val: unknown, fallback: number, min?: number, max?: number): number {
-  const n = Number(val);
-  if (!Number.isFinite(n)) return fallback;
-  if (min !== undefined && n < min) return min;
-  if (max !== undefined && n > max) return max;
-  return n;
+  attentionSeconds: number | null;
+  warningSeconds: number | null;
+  criticalSeconds: number | null;
+  degradedSeconds: number | null;
+  yawnCount: number | null;
+  offRoadSeconds: number | null;
+  avgQualityScore: number | null;
 }
 
 export async function POST(req: NextRequest) {
@@ -103,6 +106,10 @@ export async function POST(req: NextRequest) {
       0,
       Math.round(sanitizeNum(mirrorSuppressions, 0))
     );
+    const sanitizedAggregates = sanitizeSessionEndAggregates(
+      body && typeof body === "object" ? (body as Record<string, unknown>) : {},
+      resolvedDuration
+    );
 
     let resolvedEndedAt = new Date();
     if (typeof endedAt === "string" && endedAt.trim().length > 0) {
@@ -134,7 +141,14 @@ export async function POST(req: NextRequest) {
               "normalFramesCount",
               "warningAlertsCount",
               "criticalAlertsCount",
-              "mirrorSuppressions"
+              "mirrorSuppressions",
+              "attentionSeconds",
+              "warningSeconds",
+              "criticalSeconds",
+              "degradedSeconds",
+              "yawnCount",
+              "offRoadSeconds",
+              "avgQualityScore"
             FROM public.driving_sessions
             WHERE "clientSessionId" = ${trimmedClientSessionId}
             LIMIT 1
@@ -157,7 +171,14 @@ export async function POST(req: NextRequest) {
               "normalFramesCount",
               "warningAlertsCount",
               "criticalAlertsCount",
-              "mirrorSuppressions"
+              "mirrorSuppressions",
+              "attentionSeconds",
+              "warningSeconds",
+              "criticalSeconds",
+              "degradedSeconds",
+              "yawnCount",
+              "offRoadSeconds",
+              "avgQualityScore"
             FROM public.driving_sessions
             WHERE "sessionCode" = ${trimmedSessionCode!}
             LIMIT 1
@@ -212,6 +233,13 @@ export async function POST(req: NextRequest) {
             existing.mirrorSuppressions,
             Math.round(resolvedMirrorSuppressions)
           ),
+          attentionSeconds: sanitizedAggregates.attentionSeconds ?? existing.attentionSeconds,
+          warningSeconds: sanitizedAggregates.warningSeconds ?? existing.warningSeconds,
+          criticalSeconds: sanitizedAggregates.criticalSeconds ?? existing.criticalSeconds,
+          degradedSeconds: sanitizedAggregates.degradedSeconds ?? existing.degradedSeconds,
+          yawnCount: sanitizedAggregates.yawnCount ?? existing.yawnCount,
+          offRoadSeconds: sanitizedAggregates.offRoadSeconds ?? existing.offRoadSeconds,
+          avgQualityScore: sanitizedAggregates.avgQualityScore ?? existing.avgQualityScore,
         },
       });
 

@@ -360,6 +360,7 @@ export interface DetectionTelemetry {
   isLookingAway: boolean;
   inferenceFps: number;
   inferenceLatencyMs: number;
+  qualityScore?: number;
   runtimeMode: "browser" | "remote";
   persistenceSyncStatus: "synced" | "pending" | "offline";
 }

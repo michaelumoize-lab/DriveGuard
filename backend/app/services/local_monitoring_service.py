@@ -24,6 +24,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 import json
 import logging
+import math
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
 
@@ -283,9 +284,126 @@ class ProcessedTelemetrySnapshot:
     # Recorded so sessions can be replayed exactly by the evaluation tooling.
     ear_reopen_threshold: Optional[float] = None
     perclos_threshold: Optional[float] = None
+    # Normalized frame quality/confidence score in [0.0, 1.0] for session summaries.
+    quality_score: float = 0.0
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
+
+
+MAX_AGGREGATE_DT_SEC: float = 2.0
+
+
+class SessionAggregateAccumulator:
+    """
+    Per-frame session aggregate accumulator mirrored 1:1 with
+    `frontend/lib/ai/session-aggregates.ts` (`SessionAggregateAccumulator`).
+
+    Accumulates state durations (`attention_seconds`, `warning_seconds`,
+    `critical_seconds`, `degraded_seconds`), `yawn_count`, `off_road_seconds`,
+    and `avg_quality_score` strictly from already-emitted telemetry signals
+    without altering any detection math, thresholds, or DecisionEngine rules.
+    """
+
+    def __init__(self) -> None:
+        self._last_timestamp_ms: Optional[float] = None
+        self._attention_seconds: float = 0.0
+        self._warning_seconds: float = 0.0
+        self._critical_seconds: float = 0.0
+        self._degraded_seconds: float = 0.0
+        self._yawn_count: int = 0
+        self._off_road_seconds: float = 0.0
+        self._quality_score_sum: float = 0.0
+        self._quality_frame_count: int = 0
+
+    def reset(self) -> None:
+        self._last_timestamp_ms = None
+        self._attention_seconds = 0.0
+        self._warning_seconds = 0.0
+        self._critical_seconds = 0.0
+        self._degraded_seconds = 0.0
+        self._yawn_count = 0
+        self._off_road_seconds = 0.0
+        self._quality_score_sum = 0.0
+        self._quality_frame_count = 0
+
+    def reset_clock(self) -> None:
+        self._last_timestamp_ms = None
+
+    def update(
+        self,
+        *,
+        timestamp_ms: float,
+        operational_state: str,
+        drowsiness_state: str,
+        alert_state: str,
+        pose_zone: str,
+        head_pose_valid: bool,
+        has_face: bool,
+        total_yawn_count: int,
+        quality_score: float,
+    ) -> None:
+        dt_sec = 0.0
+        if isinstance(timestamp_ms, (int, float)) and math.isfinite(timestamp_ms):
+            if self._last_timestamp_ms is not None and timestamp_ms > self._last_timestamp_ms:
+                raw_dt_sec = (timestamp_ms - self._last_timestamp_ms) / 1000.0
+                dt_sec = min(raw_dt_sec, MAX_AGGREGATE_DT_SEC)
+            if self._last_timestamp_ms is None or timestamp_ms >= self._last_timestamp_ms:
+                self._last_timestamp_ms = float(timestamp_ms)
+
+        op_state = str(operational_state or "").upper()
+        drowsy_state = str(drowsiness_state or "").upper()
+        emitted_alert = str(alert_state or "").upper()
+        zone = str(pose_zone or "").upper()
+
+        is_monitoring_active = (
+            op_state == "MONITORING_ACTIVE" and drowsy_state != "INSUFFICIENT_DATA"
+        )
+
+        if not is_monitoring_active:
+            self._degraded_seconds += dt_sec
+        elif emitted_alert == "CRITICAL":
+            self._critical_seconds += dt_sec
+        elif emitted_alert == "WARNING":
+            self._warning_seconds += dt_sec
+        elif emitted_alert == "ATTENTION":
+            self._attention_seconds += dt_sec
+        # Otherwise emitted state is NORMAL (computed as duration minus the rest).
+
+        if (
+            is_monitoring_active
+            and has_face
+            and head_pose_valid
+            and zone not in ("CENTER", "UNKNOWN", "")
+        ):
+            self._off_road_seconds += dt_sec
+
+        if isinstance(total_yawn_count, (int, float)) and math.isfinite(total_yawn_count) and total_yawn_count >= 0:
+            self._yawn_count = max(self._yawn_count, int(round(total_yawn_count)))
+
+        clamped_quality = (
+            max(0.0, min(1.0, float(quality_score)))
+            if isinstance(quality_score, (int, float)) and math.isfinite(quality_score)
+            else 0.0
+        )
+        self._quality_score_sum += clamped_quality
+        self._quality_frame_count += 1
+
+    def snapshot(self) -> Dict[str, Any]:
+        avg_quality = (
+            max(0.0, min(1.0, self._quality_score_sum / self._quality_frame_count))
+            if self._quality_frame_count > 0
+            else 0.0
+        )
+        return {
+            "attention_seconds": round(max(0.0, self._attention_seconds), 3),
+            "warning_seconds": round(max(0.0, self._warning_seconds), 3),
+            "critical_seconds": round(max(0.0, self._critical_seconds), 3),
+            "degraded_seconds": round(max(0.0, self._degraded_seconds), 3),
+            "yawn_count": max(0, int(self._yawn_count)),
+            "off_road_seconds": round(max(0.0, self._off_road_seconds), 3),
+            "avg_quality_score": round(avg_quality, 3),
+        }
 
 
 @dataclass(frozen=True)
@@ -427,6 +545,7 @@ class LocalMonitoringService:
 
         self._latest_telemetry: Optional[ProcessedTelemetrySnapshot] = None
         self._frames_processed: int = 0
+        self._session_aggregates = SessionAggregateAccumulator()
 
     def _load_initial_profile(
         self,
@@ -677,6 +796,14 @@ class LocalMonitoringService:
         """Return the most recent processed telemetry snapshot (never contains raw video)."""
         return self._latest_telemetry
 
+    def get_session_aggregates(self) -> Dict[str, Any]:
+        """Return accumulated Phase 1 session summary metrics for the current monitoring run."""
+        return self._session_aggregates.snapshot()
+
+    def reset_session_aggregates(self) -> None:
+        """Reset per-session aggregate counters."""
+        self._session_aggregates.reset()
+
     def process_adapted_frame(
         self,
         adapted: AdaptedFrame,
@@ -883,6 +1010,20 @@ class LocalMonitoringService:
             if self.alert_manager.active_reason is not None
             else None
         )
+        quality_score = float(np.clip(assessment.confidence.overall_confidence, 0.0, 1.0))
+
+        # 7b. Accumulate Phase 1 report aggregates (mirrors BrowserDetectionEngine 1:1)
+        self._session_aggregates.update(
+            timestamp_ms=timestamp_ms,
+            operational_state=assessment.operational_state.value,
+            drowsiness_state=assessment.state.value,
+            alert_state=self.alert_manager.current_state.value,
+            pose_zone=features.head_pose.zone.value,
+            head_pose_valid=bool(features.head_pose.is_valid),
+            has_face=bool(landmark.has_face),
+            total_yawn_count=int(features.mar.total_yawn_count),
+            quality_score=quality_score,
+        )
 
         # 8. Build processed telemetry snapshot (no raw video)
         telemetry = ProcessedTelemetrySnapshot(
@@ -935,6 +1076,7 @@ class LocalMonitoringService:
             shadow_right_cnn=shadow_obs.right_eye.cnn_predicted_class if shadow_obs else None,
             shadow_binoc_agreement=shadow_obs.binocular_agreement if shadow_obs else None,
             shadow_latency_ms=shadow_obs.inference_latency_ms if shadow_obs else 0.0,
+            quality_score=round(quality_score, 3),
         )
         self._latest_telemetry = telemetry
 

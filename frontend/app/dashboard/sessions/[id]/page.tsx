@@ -14,6 +14,11 @@ import {
   type ReplayAlertEvent,
 } from "@/components/dashboard/session-replay-timeline";
 import {
+  SessionReportCard,
+  type SessionReportSummaryView,
+  type VerificationLogRow,
+} from "@/components/dashboard/session-report-card";
+import {
   Activity,
   ArrowLeft,
   CheckCircle2,
@@ -46,6 +51,19 @@ export default async function SessionDetailPage({ params }: SessionDetailPagePro
       include: {
         alerts: {
           orderBy: [{ createdAt: "asc" }, { timestampMs: "asc" }],
+        },
+        report: {
+          include: {
+            verifications: {
+              orderBy: { createdAt: "desc" },
+              take: 25,
+              select: {
+                id: true,
+                createdAt: true,
+                result: true,
+              },
+            },
+          },
         },
       },
     }),
@@ -93,6 +111,30 @@ export default async function SessionDetailPage({ params }: SessionDetailPagePro
 
   const durationMins = Math.floor(drivingSession.durationSeconds / 60);
   const durationSecs = drivingSession.durationSeconds % 60;
+
+  const initialReport: SessionReportSummaryView | null = drivingSession.report
+    ? {
+        id: drivingSession.report.id,
+        sessionId: drivingSession.report.sessionId,
+        verifyToken: drivingSession.report.verifyToken,
+        shortCode: drivingSession.report.shortCode,
+        keyId: drivingSession.report.keyId,
+        revokedAt: drivingSession.report.revokedAt
+          ? drivingSession.report.revokedAt.toISOString()
+          : null,
+        expiresAt: drivingSession.report.expiresAt
+          ? drivingSession.report.expiresAt.toISOString()
+          : null,
+        createdAt: drivingSession.report.createdAt.toISOString(),
+      }
+    : null;
+
+  const initialVerifications: VerificationLogRow[] =
+    drivingSession.report?.verifications.map((v) => ({
+      id: v.id,
+      createdAt: v.createdAt.toISOString(),
+      result: v.result,
+    })) ?? [];
 
   const exportRows = alerts.map((a) => ({
     sessionCode: drivingSession.sessionCode,
@@ -263,6 +305,16 @@ export default async function SessionDetailPage({ params }: SessionDetailPagePro
           </CardContent>
         </Card>
       </div>
+
+      {/* Verifiable Session Report (PDF + QR Verification) */}
+      <SessionReportCard
+        sessionId={drivingSession.id}
+        sessionCode={drivingSession.sessionCode}
+        clientSessionId={drivingSession.clientSessionId ?? null}
+        sessionStatus={drivingSession.status}
+        initialReport={initialReport}
+        initialVerifications={initialVerifications}
+      />
 
       {/* Interactive Replay & Detection Timeline */}
       <SessionReplayTimeline
