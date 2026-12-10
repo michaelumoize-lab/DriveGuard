@@ -173,6 +173,7 @@ export interface FrameTelemetry {
   runtime_mode?: string;
   runtimeMode?: string;
   inference_latency_ms: number;
+  quality_score?: number;
   network_roundtrip_ms?: number;
   timing?: TimingBreakdown | null;
 }
@@ -366,6 +367,13 @@ export interface SessionEndPayload {
   warningAlertsCount: number;
   criticalAlertsCount: number;
   mirrorSuppressions: number;
+  attentionSeconds?: number;
+  warningSeconds?: number;
+  criticalSeconds?: number;
+  degradedSeconds?: number;
+  yawnCount?: number;
+  offRoadSeconds?: number;
+  avgQualityScore?: number;
   // Backward-compatible legacy aliases
   durationSec?: number;
   totalFrames?: number;

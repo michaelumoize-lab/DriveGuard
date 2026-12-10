@@ -410,6 +410,8 @@ export function normalizeLocalTelemetryPayload(raw: Record<string, unknown>): Fr
     timestamp_ms: Number(raw.timestamp_ms ?? Date.now()),
     fps: Number(raw.fps ?? 0),
     inference_latency_ms: Number(raw.inference_latency_ms ?? 0),
+    quality_score:
+      typeof raw.quality_score === "number" ? Number(raw.quality_score) : undefined,
     face_detected: Boolean(raw.face_detected),
     operational_state: opState,
     engine_type: "PYTHON",

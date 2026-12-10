@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { SessionAggregateAccumulator } from "@/lib/ai/session-aggregates";
 import type { FrameTelemetry, SessionEndPayload } from "@/types/telemetry";
 import type { TelemetryHistoryPoint } from "@/components/monitor/live-telemetry-chart";
 
@@ -45,6 +46,9 @@ export function useMonitorSessionLifecycle() {
   const [hasActiveSession, setHasActiveSession] = useState(false);
   const sessionStartWallMsRef = useRef<number>(0);
   const sessionStatsRef = useRef<SessionStatsAccumulator>(createEmptyStats());
+  const aggregateAccumulatorRef = useRef<SessionAggregateAccumulator>(
+    new SessionAggregateAccumulator()
+  );
 
   const [chartHistory, setChartHistory] = useState<TelemetryHistoryPoint[]>([]);
   const lastChartSampleMsRef = useRef<number>(0);
@@ -52,6 +56,7 @@ export function useMonitorSessionLifecycle() {
   const resetSessionStats = useCallback(() => {
     sessionStartWallMsRef.current = Date.now();
     sessionStatsRef.current = createEmptyStats();
+    aggregateAccumulatorRef.current.reset();
   }, []);
 
   const clearChartHistory = useCallback(() => {
@@ -89,6 +94,36 @@ export function useMonitorSessionLifecycle() {
       stats.mirrorSuppressions++;
     }
 
+    const opState =
+      telemetry.operational_state ??
+      (telemetry.state === "MONITORING_UNAVAILABLE" ? "DEGRADED" : "MONITORING_ACTIVE");
+    const drowsyState =
+      telemetry.drowsiness_state ??
+      (telemetry.state === "MONITORING_UNAVAILABLE" ? "INSUFFICIENT_DATA" : telemetry.state);
+    const alertState =
+      telemetry.alert_state ??
+      (telemetry.state === "MONITORING_UNAVAILABLE" ? "NORMAL" : telemetry.state);
+    const qualityScore =
+      typeof telemetry.quality_score === "number"
+        ? telemetry.quality_score
+        : typeof telemetry.cascade?.geom_reliability === "number"
+          ? telemetry.cascade.geom_reliability
+          : telemetry.face_detected
+            ? 1.0
+            : 0.0;
+
+    aggregateAccumulatorRef.current.update({
+      timestampMs: telemetry.timestamp_ms,
+      operationalState: opState,
+      drowsinessState: drowsyState,
+      alertState,
+      poseZone: telemetry.pose_zone,
+      headPoseValid: Boolean(telemetry.face_detected && telemetry.pose_zone !== "UNKNOWN"),
+      hasFace: Boolean(telemetry.face_detected),
+      totalYawnCount: telemetry.eye_metrics?.total_yawn_count ?? 0,
+      qualityScore,
+    });
+
     // Append to 60s rolling chart buffer at ~2 Hz (max 120 points = 60 seconds)
     const nowMs = Date.now();
     if (nowMs - lastChartSampleMsRef.current >= 500) {
@@ -120,6 +155,7 @@ export function useMonitorSessionLifecycle() {
           ? Math.max(1, Math.round((Date.now() - sessionStartWallMsRef.current) / 1000))
           : Math.max(1, fallbackDurationSec);
       const frames = Math.max(1, stats.totalFrames);
+      const aggregates = aggregateAccumulatorRef.current.snapshot();
 
       return {
         sessionCode,
@@ -134,6 +170,13 @@ export function useMonitorSessionLifecycle() {
         warningAlertsCount: stats.warningCount,
         criticalAlertsCount: stats.criticalCount,
         mirrorSuppressions: stats.mirrorSuppressions,
+        attentionSeconds: aggregates.attentionSeconds,
+        warningSeconds: aggregates.warningSeconds,
+        criticalSeconds: aggregates.criticalSeconds,
+        degradedSeconds: aggregates.degradedSeconds,
+        yawnCount: aggregates.yawnCount,
+        offRoadSeconds: aggregates.offRoadSeconds,
+        avgQualityScore: aggregates.avgQualityScore,
         durationSec: Math.max(fallbackDurationSec, elapsedSec),
         totalFrames: stats.totalFrames,
         maxPerclos: Number(stats.maxPerclos.toFixed(2)),

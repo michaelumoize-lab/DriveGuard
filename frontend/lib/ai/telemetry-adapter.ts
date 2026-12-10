@@ -141,6 +141,7 @@ export function convertBrowserTelemetryToFrameTelemetry(
     runtime_mode: "browser",
     runtimeMode: "browser",
     inference_latency_ms: t.inferenceLatencyMs,
+    quality_score: t.qualityScore,
     network_roundtrip_ms: 0.0,
     timing: {
       queue_latency_ms: 0.0,

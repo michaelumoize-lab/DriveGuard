@@ -53,6 +53,13 @@ export interface BufferedSessionSummary {
   warningAlertsCount: number;
   criticalAlertsCount: number;
   mirrorSuppressions: number;
+  attentionSeconds?: number;
+  warningSeconds?: number;
+  criticalSeconds?: number;
+  degradedSeconds?: number;
+  yawnCount?: number;
+  offRoadSeconds?: number;
+  avgQualityScore?: number;
   attempts?: number;
 }
 

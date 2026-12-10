@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "@/lib/get-session";
 import { prisma } from "@/lib/prisma";
+import {
+  sanitizeNum,
+  sanitizeSessionEndAggregates,
+} from "@/lib/sessions/sanitize-session-aggregates";
 
 interface LockedSessionRow {
   id: string;
@@ -19,14 +23,6 @@ interface LockedSessionRow {
   warningAlertsCount: number;
   criticalAlertsCount: number;
   mirrorSuppressions: number;
-}
-
-function sanitizeNum(val: unknown, fallback: number, min?: number, max?: number): number {
-  const n = Number(val);
-  if (!Number.isFinite(n)) return fallback;
-  if (min !== undefined && n < min) return min;
-  if (max !== undefined && n > max) return max;
-  return n;
 }
 
 export async function POST(req: NextRequest) {
@@ -103,6 +99,14 @@ export async function POST(req: NextRequest) {
       0,
       Math.round(sanitizeNum(mirrorSuppressions, 0))
     );
+    // Phase 1 session report aggregates: accepted, sanitised, and clamped here.
+    // Persisting these 7 fields to DrivingSession activates in Phase 2 once the
+    // Prisma schema update & Neon migration are approved and applied.
+    const sanitizedAggregates = sanitizeSessionEndAggregates(
+      body && typeof body === "object" ? (body as Record<string, unknown>) : {},
+      resolvedDuration
+    );
+    void sanitizedAggregates;
 
     let resolvedEndedAt = new Date();
     if (typeof endedAt === "string" && endedAt.trim().length > 0) {

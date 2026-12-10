@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import sqlite3
 import threading
 import uuid
@@ -82,12 +83,38 @@ class LocalDB:
                     warning_alerts_count INTEGER NOT NULL DEFAULT 0,
                     critical_alerts_count INTEGER NOT NULL DEFAULT 0,
                     mirror_suppressions INTEGER NOT NULL DEFAULT 0,
+                    attention_seconds REAL,
+                    warning_seconds REAL,
+                    critical_seconds REAL,
+                    degraded_seconds REAL,
+                    yawn_count INTEGER,
+                    off_road_seconds REAL,
+                    avg_quality_score REAL,
                     profile_uuid TEXT,
                     profile_version INTEGER,
                     sync_status TEXT NOT NULL DEFAULT 'LOCAL_ONLY'
                 );
                 """
             )
+
+            # Safe additive migration for pre-existing local SQLite databases
+            existing_session_cols = {
+                row[1] for row in cur.execute("PRAGMA table_info(local_sessions);").fetchall()
+            }
+            additive_columns = (
+                ("attention_seconds", "REAL"),
+                ("warning_seconds", "REAL"),
+                ("critical_seconds", "REAL"),
+                ("degraded_seconds", "REAL"),
+                ("yawn_count", "INTEGER"),
+                ("off_road_seconds", "REAL"),
+                ("avg_quality_score", "REAL"),
+            )
+            for col_name, col_type in additive_columns:
+                if col_name not in existing_session_cols:
+                    cur.execute(
+                        f"ALTER TABLE local_sessions ADD COLUMN {col_name} {col_type};"
+                    )
 
             cur.execute(
                 """
@@ -313,10 +340,54 @@ class LocalDB:
         total_blinks: int = 0,
         average_blink_rate: float = 0.0,
         mirror_suppressions: int = 0,
+        attention_seconds: Optional[float] = None,
+        warning_seconds: Optional[float] = None,
+        critical_seconds: Optional[float] = None,
+        degraded_seconds: Optional[float] = None,
+        yawn_count: Optional[int] = None,
+        off_road_seconds: Optional[float] = None,
+        avg_quality_score: Optional[float] = None,
         status_value: str = "COMPLETED",
     ) -> Optional[Dict[str, Any]]:
         """Idempotently finalize an active session and enqueue SESSION_END in outbox."""
         now = _utc_now_iso()
+
+        def _clean_opt_float(
+            val: Optional[float], *, min_val: float = 0.0, max_val: Optional[float] = None
+        ) -> Optional[float]:
+            if val is None:
+                return None
+            try:
+                f = float(val)
+            except (TypeError, ValueError):
+                return None
+            if not math.isfinite(f):
+                return None
+            if f < min_val:
+                f = min_val
+            if max_val is not None and f > max_val:
+                f = max_val
+            return round(f, 3)
+
+        def _clean_opt_int(val: Optional[int], *, min_val: int = 0) -> Optional[int]:
+            if val is None:
+                return None
+            try:
+                f = float(val)
+            except (TypeError, ValueError):
+                return None
+            if not math.isfinite(f):
+                return None
+            return max(min_val, int(round(f)))
+
+        clean_attention = _clean_opt_float(attention_seconds)
+        clean_warning = _clean_opt_float(warning_seconds)
+        clean_critical = _clean_opt_float(critical_seconds)
+        clean_degraded = _clean_opt_float(degraded_seconds)
+        clean_yawn_count = _clean_opt_int(yawn_count)
+        clean_off_road = _clean_opt_float(off_road_seconds)
+        clean_avg_quality = _clean_opt_float(avg_quality_score, min_val=0.0, max_val=1.0)
+
         with self._lock:
             cur = self._conn.cursor()
             existing = cur.execute(
@@ -342,7 +413,14 @@ class LocalDB:
                     max_perclos_pct = ?,
                     total_blinks = ?,
                     average_blink_rate = ?,
-                    mirror_suppressions = ?
+                    mirror_suppressions = ?,
+                    attention_seconds = ?,
+                    warning_seconds = ?,
+                    critical_seconds = ?,
+                    degraded_seconds = ?,
+                    yawn_count = ?,
+                    off_road_seconds = ?,
+                    avg_quality_score = ?
                 WHERE session_id = ?
                 """,
                 (
@@ -358,6 +436,13 @@ class LocalDB:
                     int(max(0, total_blinks)),
                     float(round(average_blink_rate, 2)),
                     int(max(0, mirror_suppressions)),
+                    clean_attention,
+                    clean_warning,
+                    clean_critical,
+                    clean_degraded,
+                    clean_yawn_count,
+                    clean_off_road,
+                    clean_avg_quality,
                     session_id,
                 ),
             )
@@ -384,6 +469,13 @@ class LocalDB:
                     "warningAlertsCount": updated_dict.get("warning_alerts_count", 0),
                     "criticalAlertsCount": updated_dict.get("critical_alerts_count", 0),
                     "mirrorSuppressions": updated_dict.get("mirror_suppressions", 0),
+                    "attentionSeconds": updated_dict.get("attention_seconds"),
+                    "warningSeconds": updated_dict.get("warning_seconds"),
+                    "criticalSeconds": updated_dict.get("critical_seconds"),
+                    "degradedSeconds": updated_dict.get("degraded_seconds"),
+                    "yawnCount": updated_dict.get("yawn_count"),
+                    "offRoadSeconds": updated_dict.get("off_road_seconds"),
+                    "avgQualityScore": updated_dict.get("avg_quality_score"),
                     "endedAt": now,
                 }
             )

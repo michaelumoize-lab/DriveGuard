@@ -12,10 +12,12 @@ Verifies:
 from __future__ import annotations
 
 from pathlib import Path
+import sqlite3
 import pytest
 
 from backend.app.schemas.profile import DriverProfileDTO, ZoneBaselineDTO
 from backend.app.services.local_db import LocalDB
+from backend.app.services.local_monitoring_service import SessionAggregateAccumulator
 from backend.app.services.profile_store import ProfileStore, compute_profile_content_hash
 
 
@@ -180,3 +182,184 @@ def test_profile_store_versioning_archival_and_reconciliation(tmp_path: Path) ->
     # Reconciling identical profile again -> UNCHANGED
     rec_same = store.reconcile_profile("driver_ver", remote_newer)
     assert rec_same["action"] == "UNCHANGED"
+
+
+def test_local_db_migrates_legacy_sessions_and_persists_phase1_aggregates_in_outbox(tmp_path: Path) -> None:
+    db_file = tmp_path / "legacy_local.db"
+
+    # Simulate a pre-Phase-1 SQLite database without the 7 new report aggregate columns
+    conn = sqlite3.connect(str(db_file))
+    try:
+        conn.execute(
+            """
+            CREATE TABLE local_sessions (
+                session_id TEXT PRIMARY KEY,
+                session_code TEXT UNIQUE NOT NULL,
+                driver_id TEXT NOT NULL,
+                engine_type TEXT NOT NULL DEFAULT 'PYTHON',
+                camera_source TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'ACTIVE',
+                started_at TEXT NOT NULL,
+                ended_at TEXT,
+                duration_seconds INTEGER NOT NULL DEFAULT 0,
+                total_frames INTEGER NOT NULL DEFAULT 0,
+                normal_frames_count INTEGER NOT NULL DEFAULT 0,
+                average_fps REAL NOT NULL DEFAULT 0.0,
+                average_latency_ms REAL NOT NULL DEFAULT 0.0,
+                average_perclos_pct REAL NOT NULL DEFAULT 0.0,
+                max_perclos_pct REAL NOT NULL DEFAULT 0.0,
+                total_blinks INTEGER NOT NULL DEFAULT 0,
+                average_blink_rate REAL NOT NULL DEFAULT 0.0,
+                warning_alerts_count INTEGER NOT NULL DEFAULT 0,
+                critical_alerts_count INTEGER NOT NULL DEFAULT 0,
+                mirror_suppressions INTEGER NOT NULL DEFAULT 0,
+                profile_uuid TEXT,
+                profile_version INTEGER,
+                sync_status TEXT NOT NULL DEFAULT 'LOCAL_ONLY'
+            );
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO local_sessions (
+                session_id, session_code, driver_id, engine_type, camera_source,
+                status, started_at, duration_seconds
+            ) VALUES ('legacy-1', 'DRV-PY-LEGACY-1', 'driver_old', 'PYTHON', '0', 'COMPLETED', '2026-11-01T00:00:00Z', 42);
+            """
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    # Opening LocalDB must safely ALTER TABLE to add nullable columns while keeping legacy row intact
+    db = LocalDB(db_path=db_file)
+    try:
+        legacy = db.get_session("legacy-1")
+        assert legacy is not None
+        assert legacy["duration_seconds"] == 42
+        assert legacy["attention_seconds"] is None
+        assert legacy["warning_seconds"] is None
+        assert legacy["critical_seconds"] is None
+        assert legacy["degraded_seconds"] is None
+        assert legacy["yawn_count"] is None
+        assert legacy["off_road_seconds"] is None
+        assert legacy["avg_quality_score"] is None
+
+        created = db.create_session(driver_id="driver_agg", camera_source="0")
+        sid = created["session_id"]
+
+        ended = db.end_session(
+            sid,
+            duration_seconds=60,
+            total_frames=600,
+            normal_frames_count=420,
+            average_fps=10.0,
+            average_latency_ms=14.5,
+            average_perclos_pct=8.2,
+            max_perclos_pct=24.0,
+            total_blinks=14,
+            average_blink_rate=14.0,
+            mirror_suppressions=3,
+            attention_seconds=6.5,
+            warning_seconds=4.25,
+            critical_seconds=2.1,
+            degraded_seconds=1.5,
+            yawn_count=2,
+            off_road_seconds=5.75,
+            avg_quality_score=0.9125,
+        )
+        assert ended is not None
+        assert ended["attention_seconds"] == pytest.approx(6.5)
+        assert ended["warning_seconds"] == pytest.approx(4.25)
+        assert ended["critical_seconds"] == pytest.approx(2.1)
+        assert ended["degraded_seconds"] == pytest.approx(1.5)
+        assert ended["yawn_count"] == 2
+        assert ended["off_road_seconds"] == pytest.approx(5.75)
+        assert ended["avg_quality_score"] == pytest.approx(0.912, abs=0.001)
+
+        outbox = db.list_pending_outbox()
+        end_items = [o for o in outbox if o["entity_type"] == "SESSION_END" and o["entity_id"] == sid]
+        assert len(end_items) == 1
+        payload = end_items[0]["payload"]
+        assert payload["attentionSeconds"] == pytest.approx(6.5)
+        assert payload["warningSeconds"] == pytest.approx(4.25)
+        assert payload["criticalSeconds"] == pytest.approx(2.1)
+        assert payload["degradedSeconds"] == pytest.approx(1.5)
+        assert payload["yawnCount"] == 2
+        assert payload["offRoadSeconds"] == pytest.approx(5.75)
+        assert payload["avgQualityScore"] == pytest.approx(0.912, abs=0.001)
+    finally:
+        db.close()
+
+
+def test_session_aggregate_accumulator_matches_expected_buckets_and_dt_cap() -> None:
+    acc = SessionAggregateAccumulator()
+    # Frame 0 (anchor ts=1000 -> dt=0)
+    acc.update(
+        timestamp_ms=1000.0,
+        operational_state="MONITORING_ACTIVE",
+        drowsiness_state="NORMAL",
+        alert_state="NORMAL",
+        pose_zone="CENTER",
+        head_pose_valid=True,
+        has_face=True,
+        total_yawn_count=0,
+        quality_score=1.0,
+    )
+    # +0.5s ATTENTION while looking at LEFT_MIRROR
+    acc.update(
+        timestamp_ms=1500.0,
+        operational_state="MONITORING_ACTIVE",
+        drowsiness_state="ATTENTION",
+        alert_state="ATTENTION",
+        pose_zone="LEFT_MIRROR",
+        head_pose_valid=True,
+        has_face=True,
+        total_yawn_count=1,
+        quality_score=0.8,
+    )
+    # +0.5s WARNING while looking at DASHBOARD
+    acc.update(
+        timestamp_ms=2000.0,
+        operational_state="MONITORING_ACTIVE",
+        drowsiness_state="DROWSINESS_WARNING",
+        alert_state="WARNING",
+        pose_zone="DASHBOARD",
+        head_pose_valid=True,
+        has_face=True,
+        total_yawn_count=1,
+        quality_score=0.9,
+    )
+    # +0.5s CRITICAL while CENTER
+    acc.update(
+        timestamp_ms=2500.0,
+        operational_state="MONITORING_ACTIVE",
+        drowsiness_state="CRITICAL_WARNING",
+        alert_state="CRITICAL",
+        pose_zone="CENTER",
+        head_pose_valid=True,
+        has_face=True,
+        total_yawn_count=2,
+        quality_score=0.7,
+    )
+    # +5.0s jump in DEGRADED -> capped at MAX_AGGREGATE_DT_SEC (2.0s), NOT counted as off-road
+    acc.update(
+        timestamp_ms=7500.0,
+        operational_state="DEGRADED",
+        drowsiness_state="INSUFFICIENT_DATA",
+        alert_state="CRITICAL",
+        pose_zone="LEFT_MIRROR",
+        head_pose_valid=False,
+        has_face=False,
+        total_yawn_count=2,
+        quality_score=0.1,
+    )
+
+    snap = acc.snapshot()
+    assert snap["attention_seconds"] == pytest.approx(0.5)
+    assert snap["warning_seconds"] == pytest.approx(0.5)
+    assert snap["critical_seconds"] == pytest.approx(0.5)
+    assert snap["degraded_seconds"] == pytest.approx(2.0)
+    assert snap["yawn_count"] == 2
+    assert snap["off_road_seconds"] == pytest.approx(1.0)
+    assert snap["avg_quality_score"] == pytest.approx(0.7)

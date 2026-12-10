@@ -276,7 +276,12 @@ class LocalCameraController:
                     logger.warning("Error closing local camera: %s", exc)
                 self._camera = None
 
+            service_aggregates: Optional[Dict[str, Any]] = None
             if self._service is not None:
+                try:
+                    service_aggregates = self._service.get_session_aggregates()
+                except Exception as exc:
+                    logger.warning("Error reading LocalMonitoringService aggregates: %s", exc)
                 try:
                     self._service.close()
                 except Exception as exc:
@@ -299,6 +304,7 @@ class LocalCameraController:
                     if self._stats["total_frames"] > 0
                     else 0.0
                 )
+                agg = service_aggregates or {}
                 finalized_session = self._db.end_session(
                     sid,
                     duration_seconds=elapsed_sec,
@@ -311,6 +317,13 @@ class LocalCameraController:
                     total_blinks=self._stats["total_blinks"],
                     average_blink_rate=avg_blink_rate,
                     mirror_suppressions=self._stats["mirror_suppressions"],
+                    attention_seconds=agg.get("attention_seconds"),
+                    warning_seconds=agg.get("warning_seconds"),
+                    critical_seconds=agg.get("critical_seconds"),
+                    degraded_seconds=agg.get("degraded_seconds"),
+                    yawn_count=agg.get("yawn_count"),
+                    off_road_seconds=agg.get("off_road_seconds"),
+                    avg_quality_score=agg.get("avg_quality_score"),
                 )
                 self._active_session = None
 
@@ -492,6 +505,7 @@ class LocalCameraController:
             "timestamp_ms": int(round(snap.timestamp_ms)),
             "fps": round(min(60.0, inst_fps), 1),
             "inference_latency_ms": round(float(snap.inference_latency_ms), 2),
+            "quality_score": round(float(snap.quality_score), 3),
             "face_detected": bool(snap.face_detected),
             "operational_state": snap.operational_state,
             "state": (
