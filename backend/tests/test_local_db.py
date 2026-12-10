@@ -17,7 +17,6 @@ import pytest
 
 from backend.app.schemas.profile import DriverProfileDTO, ZoneBaselineDTO
 from backend.app.services.local_db import LocalDB
-from backend.app.services.local_monitoring_service import SessionAggregateAccumulator
 from backend.app.services.profile_store import ProfileStore, compute_profile_content_hash
 
 
@@ -293,6 +292,9 @@ def test_local_db_migrates_legacy_sessions_and_persists_phase1_aggregates_in_out
 
 
 def test_session_aggregate_accumulator_matches_expected_buckets_and_dt_cap() -> None:
+    import backend.app.ai  # noqa: F401 — initialize package before local_monitoring_service
+    from backend.app.services.local_monitoring_service import SessionAggregateAccumulator
+
     acc = SessionAggregateAccumulator()
     # Frame 0 (anchor ts=1000 -> dt=0)
     acc.update(
@@ -363,3 +365,75 @@ def test_session_aggregate_accumulator_matches_expected_buckets_and_dt_cap() -> 
     assert snap["yawn_count"] == 2
     assert snap["off_road_seconds"] == pytest.approx(1.0)
     assert snap["avg_quality_score"] == pytest.approx(0.7)
+
+
+def test_local_db_outbox_drops_409_session_sealed_permanently_and_retries_5xx(tmp_path: Path) -> None:
+    db_file = tmp_path / "outbox_sealed.db"
+    db = LocalDB(db_path=db_file)
+    try:
+        sess = db.create_session(driver_id="driver_sealed", camera_source="0")
+        sid = sess["session_id"]
+        scode = sess["session_code"]
+
+        db.record_alert(
+            event_id="evt_sealed_drop",
+            session_id=sid,
+            session_code=scode,
+            driver_id="driver_sealed",
+            severity="WARNING",
+            previous_state="NORMAL",
+            new_state="WARNING",
+            risk_score=0.65,
+            ear_value=0.18,
+            perclos_pct=19.0,
+            pose_zone="CENTER",
+            reasons=["PERCLOS_ELEVATED"],
+            timestamp_ms=1733821320000,
+        )
+        db.record_alert(
+            event_id="evt_retry_503",
+            session_id=sid,
+            session_code=scode,
+            driver_id="driver_sealed",
+            severity="CRITICAL",
+            previous_state="WARNING",
+            new_state="CRITICAL",
+            risk_score=0.92,
+            ear_value=0.12,
+            perclos_pct=28.0,
+            pose_zone="DASHBOARD",
+            reasons=["SUSTAINED_EYE_CLOSURE"],
+            timestamp_ms=1733821350000,
+        )
+
+        # 409 SESSION_SEALED must be treated as final (DROPPED) so it never retries forever
+        status_sealed = db.record_outbox_http_result(
+            "ALERT",
+            "evt_sealed_drop",
+            status_code=409,
+            error_code="SESSION_SEALED",
+        )
+        assert status_sealed == "DROPPED"
+
+        # 503 transient failure must stay PENDING with attempts incremented
+        status_503 = db.record_outbox_http_result(
+            "ALERT",
+            "evt_retry_503",
+            status_code=503,
+            error_message="Service Unavailable",
+        )
+        assert status_503 == "PENDING"
+
+        pending = db.list_pending_outbox()
+        pending_alert_ids = [p["entity_id"] for p in pending if p["entity_type"] == "ALERT"]
+        assert "evt_sealed_drop" not in pending_alert_ids
+        assert "evt_retry_503" in pending_alert_ids
+        retry_row = next(p for p in pending if p["entity_id"] == "evt_retry_503")
+        assert retry_row["attempts"] == 1
+
+        alerts = db.list_session_alerts(sid)
+        by_id = {a["event_id"]: a for a in alerts}
+        assert by_id["evt_sealed_drop"]["sync_status"] == "DROPPED"
+        assert by_id["evt_retry_503"]["sync_status"] == "LOCAL_ONLY"
+    finally:
+        db.close()

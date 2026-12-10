@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
   Ban,
   CheckCircle2,
   Copy,
@@ -14,6 +15,10 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
+import {
+  getUnsyncedOfflineSessionCounts,
+  type UnsyncedOfflineSessionCounts,
+} from "@/lib/ai/offline-event-queue";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -67,6 +72,8 @@ export interface VerificationLogRow {
 
 interface SessionReportCardProps {
   sessionId: string;
+  sessionCode: string;
+  clientSessionId?: string | null;
   sessionStatus: "ACTIVE" | "COMPLETED";
   initialReport: SessionReportSummaryView | null;
   initialVerifications: VerificationLogRow[];
@@ -101,6 +108,8 @@ function verificationBadgeProps(result: VerificationLogRow["result"]): {
 
 export function SessionReportCard({
   sessionId,
+  sessionCode,
+  clientSessionId,
   sessionStatus,
   initialReport,
   initialVerifications,
@@ -112,6 +121,35 @@ export function SessionReportCard({
   const [isRevoking, setIsRevoking] = useState(false);
   const [isRefreshingLog, setIsRefreshingLog] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [unsyncedCounts, setUnsyncedCounts] = useState<UnsyncedOfflineSessionCounts>({
+    starts: 0,
+    alerts: 0,
+    ends: 0,
+    total: 0,
+  });
+
+  const refreshUnsyncedCounts = useCallback(() => {
+    setUnsyncedCounts(
+      getUnsyncedOfflineSessionCounts({
+        sessionCode,
+        clientSessionId: clientSessionId ?? null,
+      })
+    );
+  }, [sessionCode, clientSessionId]);
+
+  useEffect(() => {
+    refreshUnsyncedCounts();
+    if (typeof window === "undefined") return;
+    const handleRefresh = () => refreshUnsyncedCounts();
+    window.addEventListener("storage", handleRefresh);
+    window.addEventListener("online", handleRefresh);
+    window.addEventListener("focus", handleRefresh);
+    return () => {
+      window.removeEventListener("storage", handleRefresh);
+      window.removeEventListener("online", handleRefresh);
+      window.removeEventListener("focus", handleRefresh);
+    };
+  }, [refreshUnsyncedCounts]);
 
   const fetchVerifications = useCallback(async (reportId: string) => {
     setIsRefreshingLog(true);
@@ -259,33 +297,106 @@ export function SessionReportCard({
         )}
 
         {!report ? (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg border border-border/70 bg-muted/30 p-4">
-            <div className="flex flex-col gap-1">
-              <p className="text-sm font-medium text-foreground">
-                {sessionStatus === "COMPLETED"
-                  ? "No verifiable report has been sealed for this session yet."
-                  : "Session must be completed and synced before sealing."}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {sessionStatus === "COMPLETED"
-                  ? "Sealing creates a permanent SHA-256 chain over the stored session summary and alerts, signs it with the server Ed25519 key, and unlocks PDF download with a QR verification code."
-                  : "Offline or in-progress sessions can generate a verifiable report only after syncing a completed session to the server."}
-              </p>
-            </div>
+          <div className="flex flex-col gap-4">
+            {unsyncedCounts.total > 0 && (
+              <Alert role="alert">
+                <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                <AlertTitle>Unsynced offline items detected for this session</AlertTitle>
+                <AlertDescription className="flex flex-col gap-2">
+                  <span>
+                    This browser still has{" "}
+                    <span className="font-mono font-semibold text-foreground">
+                      {unsyncedCounts.total}
+                    </span>{" "}
+                    unsynced offline queue{" "}
+                    {unsyncedCounts.total === 1 ? "item" : "items"} for session{" "}
+                    <span className="font-mono">{sessionCode}</span>
+                    {unsyncedCounts.alerts > 0
+                      ? ` (${unsyncedCounts.alerts} pending ${unsyncedCounts.alerts === 1 ? "alert" : "alerts"})`
+                      : ""}
+                    . Sealing the report now locks the session permanently—any late-synced alerts will be rejected (409 SESSION_SEALED) and excluded from the report. Wait for sync to finish first if you want them included.
+                  </span>
+                  <div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={refreshUnsyncedCounts}
+                    >
+                      <RefreshCw data-icon="inline-start" aria-hidden="true" />
+                      Recheck offline queue
+                    </Button>
+                  </div>
+                </AlertDescription>
+              </Alert>
+            )}
 
-            <Button
-              type="button"
-              onClick={handleCreateReport}
-              disabled={sessionStatus !== "COMPLETED" || isCreating}
-              className="min-h-11 sm:min-h-9 shrink-0"
-            >
-              {isCreating ? (
-                <Spinner data-icon="inline-start" />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg border border-border/70 bg-muted/30 p-4">
+              <div className="flex flex-col gap-1">
+                <p className="text-sm font-medium text-foreground">
+                  {sessionStatus === "COMPLETED"
+                    ? "No verifiable report has been sealed for this session yet."
+                    : "Session must be completed and synced before sealing."}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {sessionStatus === "COMPLETED"
+                    ? "Sealing creates a permanent SHA-256 chain over the stored session summary and alerts, signs it with the server Ed25519 key, and unlocks PDF download with a QR verification code."
+                    : "Offline or in-progress sessions can generate a verifiable report only after syncing a completed session to the server."}
+                </p>
+              </div>
+
+              {unsyncedCounts.total > 0 && sessionStatus === "COMPLETED" ? (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      type="button"
+                      disabled={isCreating}
+                      className="min-h-11 sm:min-h-9 shrink-0"
+                    >
+                      {isCreating ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <FileCheck2 data-icon="inline-start" aria-hidden="true" />
+                      )}
+                      {isCreating ? "Sealing report..." : "Create verifiable report"}
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Seal report with unsynced offline items?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Your browser offline queue still has{" "}
+                        <span className="font-mono font-semibold text-foreground">
+                          {unsyncedCounts.total}
+                        </span>{" "}
+                        unsynced {unsyncedCounts.total === 1 ? "item" : "items"} for this session.
+                        Sealing locks the session so late alerts will be dropped permanently (409 SESSION_SEALED) and omitted from this report.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel autoFocus>Wait for sync</AlertDialogCancel>
+                      <AlertDialogAction onClick={handleCreateReport}>
+                        Seal report anyway
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               ) : (
-                <FileCheck2 data-icon="inline-start" aria-hidden="true" />
+                <Button
+                  type="button"
+                  onClick={handleCreateReport}
+                  disabled={sessionStatus !== "COMPLETED" || isCreating}
+                  className="min-h-11 sm:min-h-9 shrink-0"
+                >
+                  {isCreating ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <FileCheck2 data-icon="inline-start" aria-hidden="true" />
+                  )}
+                  {isCreating ? "Sealing report..." : "Create verifiable report"}
+                </Button>
               )}
-              {isCreating ? "Sealing report..." : "Create verifiable report"}
-            </Button>
+            </div>
           </div>
         ) : (
           <>

@@ -24,10 +24,21 @@ import { NextRequest } from "next/server";
 import { __setGetServerSessionMock, type ServerSessionResult } from "../lib/get-session";
 import {
   __setReportsDbMock,
+  extractTrustedClientIp,
   verifyPublicReportToken,
   type ReportsDbClient,
   type VerificationStatus,
 } from "../lib/reports";
+import {
+  __setAlertLogDbMock,
+  type AlertLogDbClient,
+} from "../lib/sessions/alert-log-service";
+import {
+  OfflineEventQueue,
+  OFFLINE_ALERTS_STORAGE_KEY,
+  getUnsyncedOfflineSessionCounts,
+} from "../lib/ai/offline-event-queue";
+import { POST as logAlertPost } from "../app/api/alerts/log/route";
 import { POST as createReportPost } from "../app/api/reports/route";
 import { GET as downloadReportPdfGet } from "../app/api/reports/[id]/pdf/route";
 import { POST as revokeReportPost } from "../app/api/reports/[id]/revoke/route";
@@ -331,7 +342,41 @@ function createInMemoryReportsDb() {
     },
   };
 
-  return { db, sessions, reports, verifications };
+  const alertLogDb: AlertLogDbClient = {
+    async findDrivingSession(lookup) {
+      const match = Array.from(sessions.values()).find((s) =>
+        lookup.sessionCode ? s.sessionCode === lookup.sessionCode : false
+      );
+      return match ? { id: match.id, userId: match.userId } : null;
+    },
+    async insertAlertIfUnsealed(userId, payload) {
+      const s = sessions.get(payload.sessionId);
+      if (!s || s.userId !== userId) {
+        return { status: 409, error: "Session not found" };
+      }
+      const existingReport = Array.from(reports.values()).find(
+        (r) => r.sessionId === payload.sessionId
+      );
+      if (existingReport) {
+        return { status: 409, error: "SESSION_SEALED" };
+      }
+      const newId = `alrt_${s.alerts.length + 1}`;
+      s.alerts.push({
+        id: newId,
+        timestampMs: payload.timestampMs,
+        createdAt: new Date(),
+        severity: payload.severity,
+        earValue: payload.earValue,
+        perclosPct: payload.perclosPct,
+        poseZone: payload.poseZone,
+        reasons: [...payload.reasons],
+        eventId: payload.eventId,
+      });
+      return { status: 200, alertId: newId, deduplicated: false };
+    },
+  };
+
+  return { db, alertLogDb, sessions, reports, verifications };
 }
 
 async function main() {
@@ -356,6 +401,7 @@ async function main() {
 
   const store = createInMemoryReportsDb();
   __setReportsDbMock(store.db);
+  __setAlertLogDbMock(store.alertLogDb);
 
   try {
     // 1. Unauthenticated -> 401 across all owner routes
@@ -528,21 +574,162 @@ async function main() {
       assert.match(store.verifications[0].ipHash, /^[0-9a-f]{64}$/);
     });
 
-    // 8. Tampering with DB alert causes verify to return INVALID
-    await runTest("8. Mutating a stored alert in DB causes verifyPublicReportToken to return INVALID", async () => {
+    // 8. Tampering with DB alert causes verify to return INVALID with record: null
+    await runTest("8. Mutating a stored alert in DB causes verifyPublicReportToken to return INVALID (record: null)", async () => {
       const ses = store.sessions.get("ses_completed_1")!;
       const origEar = ses.alerts[0].earValue;
       ses.alerts[0].earValue = 0.25;
       try {
         const outcome = await verifyPublicReportToken(createdVerifyToken, "203.0.113.11");
         assert.equal(outcome.status, "INVALID");
+        assert.equal(outcome.record, null);
       } finally {
         ses.alerts[0].earValue = origEar;
       }
     });
 
-    // 9. Revoking report makes verify return REVOKED, and verification log hides ipHash
-    await runTest("9. POST /api/reports/[id]/revoke makes verify return REVOKED; verifications log omits ipHash", async () => {
+    // 8b. Alert logged after sealing returns 409 SESSION_SEALED, inserts nothing, chain remains VERIFIED
+    await runTest("8b. POST /api/alerts/log on a sealed session returns 409 SESSION_SEALED and preserves VERIFIED chain", async () => {
+      __setGetServerSessionMock(async () =>
+        makeMockSession("user_alice", "Alice Secret Driver", "alice@example.com")
+      );
+      const ses = store.sessions.get("ses_completed_1")!;
+      const countBefore = ses.alerts.length;
+
+      const lateRes = await logAlertPost(
+        new NextRequest("http://localhost:3000/api/alerts/log", {
+          method: "POST",
+          body: JSON.stringify({
+            sessionCode: "DRV-ALICE-001",
+            eventId: "evt_late_offline_alert",
+            severity: "CRITICAL",
+            riskScore: 0.91,
+            earValue: 0.14,
+            perclosPct: 29.0,
+            poseZone: "CENTER",
+            reasons: ["SUSTAINED_EYE_CLOSURE"],
+            timestampMs: 1733821550000,
+          }),
+        })
+      );
+      assert.equal(lateRes.status, 409);
+      const lateBody = await lateRes.json();
+      assert.equal(lateBody.error, "SESSION_SEALED");
+      assert.equal(ses.alerts.length, countBefore, "No alert row may be inserted after sealing");
+
+      const stillValid = await verifyPublicReportToken(createdVerifyToken, "203.0.113.15");
+      assert.equal(stillValid.status, "VERIFIED");
+      assert.ok(stillValid.record);
+    });
+
+    // 8c. Browser OfflineEventQueue treats 409 SESSION_SEALED as final (drop, never retry) & unsynced counter works
+    await runTest("8c. OfflineEventQueue drops 409 SESSION_SEALED permanently and unsynced session counter detects pending items", async () => {
+      const memStorage = new Map<string, string>();
+      const fakeLocalStorage = {
+        getItem: (k: string) => memStorage.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          memStorage.set(k, v);
+        },
+        removeItem: (k: string) => {
+          memStorage.delete(k);
+        },
+        clear: () => memStorage.clear(),
+        key: (i: number) => Array.from(memStorage.keys())[i] ?? null,
+        get length() {
+          return memStorage.size;
+        },
+      };
+
+      const origLocalStorage = (globalThis as Record<string, unknown>).localStorage;
+      const origFetch = globalThis.fetch;
+      let fetchCalls = 0;
+
+      (globalThis as Record<string, unknown>).localStorage = fakeLocalStorage;
+      globalThis.fetch = (async () => {
+        fetchCalls++;
+        return new Response(JSON.stringify({ error: "SESSION_SEALED" }), {
+          status: 409,
+          headers: { "Content-Type": "application/json" },
+        });
+      }) as typeof fetch;
+
+      try {
+        // Seed localStorage directly to test read-only dashboard counter
+        fakeLocalStorage.setItem(
+          OFFLINE_ALERTS_STORAGE_KEY,
+          JSON.stringify([
+            {
+              eventId: "evt_pending_for_alice",
+              sessionCode: "DRV-ALICE-001",
+              severity: "WARNING",
+              riskScore: 0.6,
+              earValue: 0.19,
+              perclosPct: 16.0,
+              poseZone: "CENTER",
+              reasons: ["PERCLOS_ELEVATED"],
+              cascadeDecision: "GEOMETRIC_AUTHORITATIVE",
+              timestampMs: 1733821560000,
+              attempts: 0,
+            },
+            {
+              eventId: "evt_other_session",
+              sessionCode: "DRV-OTHER-999",
+              severity: "WARNING",
+              riskScore: 0.6,
+              earValue: 0.19,
+              perclosPct: 16.0,
+              poseZone: "CENTER",
+              reasons: ["PERCLOS_ELEVATED"],
+              cascadeDecision: "GEOMETRIC_AUTHORITATIVE",
+              timestampMs: 1733821560000,
+              attempts: 0,
+            },
+          ])
+        );
+
+        const counts = getUnsyncedOfflineSessionCounts({ sessionCode: "DRV-ALICE-001" });
+        assert.equal(counts.alerts, 1);
+        assert.equal(counts.total, 1);
+
+        // Now flush through OfflineEventQueue and confirm 409 SESSION_SEALED drops items without retry
+        const queue = new OfflineEventQueue({ autoFlushIntervalMs: 0 });
+        try {
+          await queue.flush();
+          assert.equal(queue.pendingCount, 0, "409 SESSION_SEALED must drop alerts permanently");
+          assert.equal(queue.consecutiveFailures, 0);
+          assert.equal(fetchCalls, 2, "Each queued alert should be attempted exactly once and dropped");
+
+          const countsAfter = getUnsyncedOfflineSessionCounts({ sessionCode: "DRV-ALICE-001" });
+          assert.equal(countsAfter.total, 0);
+        } finally {
+          queue.dispose();
+        }
+      } finally {
+        if (origLocalStorage === undefined) {
+          delete (globalThis as Record<string, unknown>).localStorage;
+        } else {
+          (globalThis as Record<string, unknown>).localStorage = origLocalStorage;
+        }
+        globalThis.fetch = origFetch;
+      }
+    });
+
+    // 8d. Expired report returns EXPIRED with record: null (reveals no data)
+    await runTest("8d. Expired report returns EXPIRED with record: null", async () => {
+      const rep = store.reports.get(createdReportId)!;
+      const origExpiresAt = rep.expiresAt;
+      rep.expiresAt = new Date("2020-01-01T00:00:00.000Z");
+      try {
+        const outcome = await verifyPublicReportToken(createdVerifyToken, "203.0.113.16");
+        assert.equal(outcome.status, "EXPIRED");
+        assert.equal(outcome.record, null, "EXPIRED report must not reveal any record metadata");
+      } finally {
+        rep.expiresAt = origExpiresAt;
+      }
+    });
+
+    // 9. Revoking report makes verify return REVOKED with record: null, and verification log hides ipHash
+    await runTest("9. POST /api/reports/[id]/revoke makes verify return REVOKED (record: null); verifications log omits ipHash", async () => {
       __setGetServerSessionMock(async () =>
         makeMockSession("user_alice", "Alice Secret Driver", "alice@example.com")
       );
@@ -558,6 +745,7 @@ async function main() {
 
       const afterRevoke = await verifyPublicReportToken(createdVerifyToken, "203.0.113.12");
       assert.equal(afterRevoke.status, "REVOKED");
+      assert.equal(afterRevoke.record, null, "REVOKED report must not reveal any record metadata");
 
       const logRes = await listVerificationsGet(
         new NextRequest(`http://localhost:3000/api/reports/${createdReportId}/verifications`),
@@ -565,7 +753,7 @@ async function main() {
       );
       assert.equal(logRes.status, 200);
       const logBody = await logRes.json();
-      assert.equal(logBody.verifications.length, 3);
+      assert.equal(logBody.verifications.length, 5);
       for (const item of logBody.verifications) {
         assert.equal("ipHash" in item, false, "ipHash must NEVER be returned to client");
         assert.ok(item.createdAt);
@@ -573,20 +761,69 @@ async function main() {
       }
     });
 
-    // 10. Rate limit returns RATE_LIMITED after threshold
-    await runTest("10. Rate limit returns RATE_LIMITED after 10 attempts per ipHash per minute", async () => {
-      const attackerIp = "198.51.100.99";
+    // 10. Rate limit returns RATE_LIMITED after threshold & spoofed x-forwarded-for cannot reset it
+    await runTest("10. Rate limit returns RATE_LIMITED after 10 attempts and spoofed x-forwarded-for cannot bypass it", async () => {
+      // 10a. Spoofing x-forwarded-for when platform sets x-real-ip cannot reset limit
+      const realClientIp = "198.51.100.77";
       for (let i = 0; i < 10; i++) {
-        const res = await verifyPublicReportToken(createdVerifyToken, attackerIp);
+        const hdrs = new Headers({
+          "x-forwarded-for": `10.0.0.${i + 1}, ${realClientIp}`,
+          "x-real-ip": realClientIp,
+        });
+        const extracted = extractTrustedClientIp(hdrs);
+        assert.equal(extracted, realClientIp);
+        const res = await verifyPublicReportToken(createdVerifyToken, extracted);
+        assert.equal(res.status, "REVOKED");
+        assert.equal(res.record, null);
+      }
+      const spoofed11th = extractTrustedClientIp(
+        new Headers({
+          "x-forwarded-for": "203.0.113.250",
+          "x-real-ip": realClientIp,
+        })
+      );
+      assert.equal(spoofed11th, realClientIp);
+      const blockedRealIp = await verifyPublicReportToken(createdVerifyToken, spoofed11th);
+      assert.equal(blockedRealIp.status, "RATE_LIMITED");
+      assert.equal(blockedRealIp.record, null);
+
+      // 10b. Without x-real-ip, spoofed leftmost x-forwarded-for entries cannot reset limit
+      // because extractTrustedClientIp reads the rightmost (proxy-appended) IP.
+      const proxyAppendedIp = "198.51.100.88";
+      for (let i = 0; i < 10; i++) {
+        const hdrs = new Headers({
+          "x-forwarded-for": `192.0.2.${i + 1}, ${proxyAppendedIp}`,
+        });
+        const extracted = extractTrustedClientIp(hdrs);
+        assert.equal(extracted, proxyAppendedIp);
+        const res = await verifyPublicReportToken(createdVerifyToken, extracted);
         assert.equal(res.status, "REVOKED");
       }
-      const blocked = await verifyPublicReportToken(createdVerifyToken, attackerIp);
-      assert.equal(blocked.status, "RATE_LIMITED");
-      assert.equal(blocked.record, null);
+      const spoofedXff11th = extractTrustedClientIp(
+        new Headers({
+          "x-forwarded-for": `192.0.2.99, 198.51.100.1, ${proxyAppendedIp}`,
+        })
+      );
+      assert.equal(spoofedXff11th, proxyAppendedIp);
+      const blockedXff = await verifyPublicReportToken(createdVerifyToken, spoofedXff11th);
+      assert.equal(blockedXff.status, "RATE_LIMITED");
+      assert.equal(blockedXff.record, null);
+
+      // 10c. x-vercel-forwarded-for takes precedence over spoofed x-forwarded-for
+      assert.equal(
+        extractTrustedClientIp(
+          new Headers({
+            "x-vercel-forwarded-for": "198.51.100.200",
+            "x-forwarded-for": "1.2.3.4",
+            "x-real-ip": "5.6.7.8",
+          })
+        ),
+        "198.51.100.200"
+      );
     });
 
-    // 11. Verify page and dashboard UI privacy & architecture contracts
-    await runTest("11. /verify/[token] page enforces noindex, data minimisation, and disclaimer; UI has no crypto", () => {
+    // 11. Verify page, alert-log service, and dashboard UI privacy & architecture contracts
+    await runTest("11. /verify/[token], /api/alerts/log, and dashboard UI enforce privacy, IP trust, and sealed-session guards", () => {
       const frontendRoot = path.resolve(__dirname, "..");
       const verifyPageSrc = fs.readFileSync(
         path.join(frontendRoot, "app", "verify", "[token]", "page.tsx"),
@@ -596,23 +833,36 @@ async function main() {
         path.join(frontendRoot, "components", "dashboard", "session-report-card.tsx"),
         "utf8"
       );
+      const alertLogServiceSrc = fs.readFileSync(
+        path.join(frontendRoot, "lib", "sessions", "alert-log-service.ts"),
+        "utf8"
+      );
 
-      // Verify page must be noindex, dynamic Server Component, no auth redirect, no PII fields
+      // Verify page must be noindex, dynamic Server Component, no auth redirect, no PII fields,
+      // only render record on VERIFIED, and use extractTrustedClientIp
       assert.equal(verifyPageSrc.includes('"use client"'), false);
       assert.ok(verifyPageSrc.includes("index: false"), "Verify page must set robots noindex");
       assert.ok(verifyPageSrc.includes('dynamic = "force-dynamic"'));
       assert.ok(verifyPageSrc.includes("REPORT_DISCLAIMER_TEXT"));
+      assert.ok(verifyPageSrc.includes("extractTrustedClientIp"));
+      assert.ok(verifyPageSrc.includes('outcome.status === "VERIFIED" && outcome.record'));
       assert.equal(verifyPageSrc.includes("getServerSession"), false, "Verify page must remain public");
       assert.equal(verifyPageSrc.includes("driverName"), false, "Verify page must never display driver name");
       assert.equal(verifyPageSrc.includes("email"), false, "Verify page must never display email");
       assert.equal(verifyPageSrc.includes("userId"), false, "Verify page must never display userId");
       assert.equal(verifyPageSrc.includes("ipHash"), false, "Verify page must never display ipHash");
 
-      // Report card must stay free of hashing/signing logic and include confirmation dialog + disclaimer
+      // Alert log service must check sessionReport inside the transaction and return SESSION_SEALED
+      assert.ok(alertLogServiceSrc.includes("tx.sessionReport.findUnique"));
+      assert.ok(alertLogServiceSrc.includes('"SESSION_SEALED"'));
+
+      // Report card must stay free of hashing/signing logic, warn on unsynced offline items,
+      // and include confirmation dialog + disclaimer
       assert.equal(reportCardSrc.includes("node:crypto"), false);
       assert.equal(reportCardSrc.includes("createHash"), false);
       assert.equal(reportCardSrc.includes("signHash"), false);
-      assert.ok(reportCardSrc.includes("AlertDialog"), "Revoke must use confirmation dialog");
+      assert.ok(reportCardSrc.includes("getUnsyncedOfflineSessionCounts"));
+      assert.ok(reportCardSrc.includes("AlertDialog"), "Revoke/unsynced confirm must use confirmation dialog");
       assert.ok(
         reportCardSrc.includes(
           "Supporting record generated by an academic prototype. Not certified forensic evidence."
@@ -623,6 +873,7 @@ async function main() {
   } finally {
     __setGetServerSessionMock(null);
     __setReportsDbMock(null);
+    __setAlertLogDbMock(null);
     if (origKey !== undefined) process.env.REPORT_SIGNING_PRIVATE_KEY = origKey;
     else delete process.env.REPORT_SIGNING_PRIVATE_KEY;
     if (origKeyId !== undefined) process.env.REPORT_SIGNING_KEY_ID = origKeyId;

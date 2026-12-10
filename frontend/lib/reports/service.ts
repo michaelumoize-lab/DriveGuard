@@ -676,7 +676,7 @@ export async function verifyPublicReportToken(
       ipHash,
       result: "REVOKED",
     });
-    return { status: "REVOKED", record: minimalRecord };
+    return { status: "REVOKED", record: null };
   }
 
   if (report.expiresAt !== null && report.expiresAt.getTime() <= now.getTime()) {
@@ -685,7 +685,7 @@ export async function verifyPublicReportToken(
       ipHash,
       result: "EXPIRED",
     });
-    return { status: "EXPIRED", record: minimalRecord };
+    return { status: "EXPIRED", record: null };
   }
 
   if (!summary) {
@@ -727,6 +727,6 @@ export async function verifyPublicReportToken(
 
   return {
     status: finalStatus,
-    record: minimalRecord,
+    record: finalStatus === "VERIFIED" ? minimalRecord : null,
   };
 }

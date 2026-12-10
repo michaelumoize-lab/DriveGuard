@@ -592,6 +592,98 @@ class LocalDB:
             self._conn.commit()
             return updated
 
+    def mark_outbox_dropped(
+        self,
+        entity_type: str,
+        entity_id: str,
+        reason: str = "SESSION_SEALED",
+    ) -> bool:
+        """Permanently drop an outbox item (e.g., HTTP 409 SESSION_SEALED) so it is never retried."""
+        now = _utc_now_iso()
+        safe_reason = str(reason or "DROPPED")[:256]
+        with self._lock:
+            cur = self._conn.cursor()
+            cur.execute(
+                """
+                UPDATE local_sync_outbox
+                SET status = 'DROPPED', last_error = ?, updated_at = ?
+                WHERE entity_type = ? AND entity_id = ?
+                """,
+                (safe_reason, now, entity_type, entity_id),
+            )
+            updated = cur.rowcount > 0
+            if entity_type == "SESSION_END":
+                cur.execute(
+                    "UPDATE local_sessions SET sync_status = 'DROPPED' WHERE session_id = ?",
+                    (entity_id,),
+                )
+            elif entity_type == "ALERT":
+                cur.execute(
+                    "UPDATE local_alerts SET sync_status = 'DROPPED' WHERE event_id = ?",
+                    (entity_id,),
+                )
+            self._conn.commit()
+            return updated
+
+    def record_outbox_http_result(
+        self,
+        entity_type: str,
+        entity_id: str,
+        status_code: int,
+        error_code: Optional[str] = None,
+        error_message: Optional[str] = None,
+    ) -> str:
+        """
+        Apply an HTTP sync response to an outbox row and return the resulting status:
+        - 2xx -> 'SYNCED'
+        - 409 with SESSION_SEALED (or terminal 4xx excluding 401/408/429) -> 'DROPPED' (final, never retried)
+        - 401 / 408 / 429 / 5xx -> remains 'PENDING' with incremented attempts for later retry
+        """
+        code = int(status_code)
+        if 200 <= code < 300:
+            self.mark_outbox_synced(entity_type, entity_id)
+            return "SYNCED"
+
+        normalized_err = str(error_code or "").strip().upper()
+        msg_str = str(error_message or "").strip()
+
+        if code == 409 and (
+            normalized_err == "SESSION_SEALED" or "SESSION_SEALED" in msg_str.upper()
+        ):
+            logger.warning(
+                "Dropping outbox item (%s/%s) permanently: server returned 409 SESSION_SEALED.",
+                entity_type,
+                entity_id,
+            )
+            self.mark_outbox_dropped(entity_type, entity_id, reason="SESSION_SEALED")
+            return "DROPPED"
+
+        if 400 <= code < 500 and code not in (401, 408, 429):
+            reason = normalized_err or msg_str or f"HTTP_{code}"
+            logger.warning(
+                "Dropping outbox item (%s/%s) permanently after terminal HTTP %d (%s).",
+                entity_type,
+                entity_id,
+                code,
+                reason,
+            )
+            self.mark_outbox_dropped(entity_type, entity_id, reason=reason)
+            return "DROPPED"
+
+        now = _utc_now_iso()
+        err_text = (normalized_err or msg_str or f"HTTP_{code}")[:256]
+        with self._lock:
+            self._conn.execute(
+                """
+                UPDATE local_sync_outbox
+                SET attempts = attempts + 1, last_error = ?, updated_at = ?
+                WHERE entity_type = ? AND entity_id = ? AND status = 'PENDING'
+                """,
+                (err_text, now, entity_type, entity_id),
+            )
+            self._conn.commit()
+        return "PENDING"
+
     @staticmethod
     def _row_to_alert(row: sqlite3.Row) -> Dict[str, Any]:
         d = dict(row)

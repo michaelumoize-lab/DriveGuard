@@ -14,6 +14,7 @@ import {
   REPORT_DISCLAIMER_TEXT,
   REPORT_INTEGRITY_NOTE,
   ReportSigningConfigError,
+  extractTrustedClientIp,
   verifyPublicReportToken,
   type PublicVerificationOutcome,
   type VerificationStatus,
@@ -49,17 +50,6 @@ export const metadata: Metadata = {
 
 interface VerifyPageProps {
   params: Promise<{ token: string }>;
-}
-
-function extractClientIp(hdrs: Headers): string {
-  const xff = hdrs.get("x-forwarded-for");
-  if (xff) {
-    const first = xff.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  const realIp = hdrs.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-  return "unknown";
 }
 
 function formatDuration(seconds: number): string {
@@ -147,7 +137,7 @@ function getStatusPresentation(status: VerificationStatus): StatusPresentation {
 export default async function VerifyReportPage({ params }: VerifyPageProps) {
   const { token } = await params;
   const reqHeaders = await headers();
-  const clientIp = extractClientIp(reqHeaders);
+  const clientIp = extractTrustedClientIp(reqHeaders);
 
   let outcome: PublicVerificationOutcome | null = null;
   let serviceUnavailable = false;
@@ -229,7 +219,7 @@ export default async function VerifyReportPage({ params }: VerifyPageProps) {
               </CardDescription>
             </CardHeader>
 
-            {outcome.record && (
+            {outcome.status === "VERIFIED" && outcome.record && (
               <>
                 <Separator />
                 <CardContent className="pt-5 flex flex-col gap-4">

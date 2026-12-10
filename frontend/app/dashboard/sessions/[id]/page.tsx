@@ -309,6 +309,8 @@ export default async function SessionDetailPage({ params }: SessionDetailPagePro
       {/* Verifiable Session Report (PDF + QR Verification) */}
       <SessionReportCard
         sessionId={drivingSession.id}
+        sessionCode={drivingSession.sessionCode}
+        clientSessionId={drivingSession.clientSessionId ?? null}
         sessionStatus={drivingSession.status}
         initialReport={initialReport}
         initialVerifications={initialVerifications}
