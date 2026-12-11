@@ -209,28 +209,11 @@ export function CalibrationViewport({
             )}
           </Badge>
 
-          {!embeddedInOnboarding && (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={onToggleFullscreen}
-              className="size-11 sm:size-8 p-0 text-muted-foreground hover:text-foreground"
-              title={isFullscreen ? "Exit fullscreen" : "Fullscreen view"}
-              aria-label={isFullscreen ? "Exit fullscreen view" : "Enter fullscreen view"}
-            >
-              {isFullscreen ? (
-                <Minimize2 className="size-4" aria-hidden="true" />
-              ) : (
-                <Maximize2 className="size-4" aria-hidden="true" />
-              )}
-            </Button>
-          )}
         </div>
       </CardHeader>
 
-      {/* Camera Video Stage */}
-      <div className="relative bg-black flex-1 flex items-center justify-center overflow-hidden min-h-[240px] sm:min-h-[320px]">
+      {/* Camera Video Stage: same framed CameraView card as the Live Monitor */}
+      <div className="relative flex-1 flex items-center justify-center p-3 sm:p-4 bg-muted/20">
         {isCameraErrorState && cameraError ? (
           <div className="w-full p-4 sm:p-6">
             <CameraErrorDisplay error={cameraError} onRetry={onRetryCamera} />
@@ -421,7 +404,7 @@ export function CalibrationViewport({
               variant="outline"
               onClick={onSwitchFacing}
               disabled={isCalibrating}
-              className="min-h-[44px] min-w-[44px] rounded-xl border-border"
+              className="size-11 rounded-xl border-border"
               title="Switch front or rear camera"
               aria-label="Switch between front and rear camera"
             >
@@ -434,7 +417,7 @@ export function CalibrationViewport({
               variant="outline"
               onClick={onToggleMirror}
               aria-pressed={isMirrored}
-              className={`min-h-[44px] min-w-[44px] rounded-xl border-border ${
+              className={`size-11 rounded-xl border-border ${
                 isMirrored ? "bg-primary/10 border-primary/40 text-primary" : ""
               }`}
               title={isMirrored ? "Disable mirror preview" : "Enable mirror preview"}
@@ -443,13 +426,27 @@ export function CalibrationViewport({
               <FlipHorizontal className="size-4" aria-hidden="true" />
             </Button>
 
+            {!embeddedInOnboarding && (
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                onClick={onToggleFullscreen}
+                className="size-11 rounded-xl border-border"
+                title="Fullscreen view"
+                aria-label="Enter fullscreen view"
+              >
+                <Maximize2 className="size-4" aria-hidden="true" />
+              </Button>
+            )}
+
             {isCameraActive && !isCalibrating && (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 onClick={onStopCamera}
-                className="min-h-[44px] rounded-xl border-border text-xs gap-1.5 px-3"
+                className="min-h-11 rounded-xl border-border text-xs gap-1.5 px-3"
                 title="Turn off camera preview"
                 aria-label="Turn off camera preview"
               >

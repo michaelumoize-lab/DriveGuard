@@ -234,15 +234,18 @@ def discover_yawdd(root: Path, annotations: Optional[Dict[str, List[LabelSegment
 
     plans: List[ParticipantPlan] = []
     for subject, clips in sorted(groups.items()):
-        has_normal = any(k.startswith("normal") for k in clips)
+        has_normal = any(k.startswith("normal") and "yawn" not in k for k in clips)
         jobs: List[VideoJob] = []
         for kind in sorted(clips, key=lambda k: (not k.startswith("normal"), k)):
             video = clips[kind]
             ann = annotations.get(video.stem.lower(), [])
             meta = {"name": "YawDD", "subset": "mirror", "clip_type": kind, "file": video.name}
-            if kind.startswith("normal"):
+            # Any clip with yawns in it (e.g. "Talking&Yawning") must not get a whole-clip
+            # negative label, or its real yawn alerts would be scored as false alarms.
+            has_yawns = "yawn" in kind
+            if kind.startswith("normal") and not has_yawns:
                 jobs.append(VideoJob(video, kind, "calibrate", "NORMAL_DRIVING", "angled", meta, ann))
-            elif kind.startswith("talking"):
+            elif kind.startswith("talking") and not has_yawns:
                 jobs.append(VideoJob(video, kind, "use_profile" if has_normal else "none", "TALKING", "angled", meta, ann))
             else:
                 # Yawning clips also contain talking/neutral time; only annotated spans are scored.

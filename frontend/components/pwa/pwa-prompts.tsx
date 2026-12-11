@@ -7,7 +7,6 @@ import { SwUpdateNotice } from "./sw-update-notice";
 const SUPPRESSED_PREFIXES = [
   "/dashboard/live-monitor",
   "/dashboard/calibration",
-  "/dashboard/camera-simulation",
   "/local-monitor",
   "/onboarding",
   "/auth",

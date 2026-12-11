@@ -264,27 +264,8 @@ export function InspectorWorkspace({
           )}
         </TabsContent>
 
-        {/* Tab 3: Testbench (Live PDBP Comparison, Audio Tier Test & Link to Isolated Synthetic Testbench) */}
+        {/* Tab 3: Testbench (Live PDBP Comparison, Audio Tier Test) */}
         <TabsContent value="testbench" className="mt-0 flex flex-col gap-3.5 focus-visible:outline-none">
-          <Card className="border-border/80 bg-muted/20">
-            <CardContent className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div className="space-y-0.5">
-                <div className="font-semibold text-foreground flex items-center gap-1.5">
-                  <FlaskConical className="size-3.5 text-primary shrink-0" aria-hidden="true" />
-                  <span>Synthetic Fault Simulations Moved to Engineering Lab</span>
-                </div>
-                <p className="text-muted-foreground">
-                  To keep production live monitoring 100% authentic, synthetic fault scenarios run in an isolated simulation workspace.
-                </p>
-              </div>
-              <Button asChild size="sm" variant="outline" className="min-h-11 sm:h-8 sm:min-h-0 text-xs shrink-0">
-                <Link href="/dashboard/synthetic-testbench">
-                  Open Synthetic Testbench <ArrowRight className="size-3.5 ml-1" aria-hidden="true" />
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
-
           {/* PDBP vs Fixed 0.22 Rule Benchmark */}
           <Card className="border-border/80">
             <CardHeader className="p-3.5 pb-2 border-b border-border/60">
@@ -466,11 +447,7 @@ export function InspectorWorkspace({
                 </Badge>
               </div>
               <p className="text-[11px] text-muted-foreground leading-relaxed pt-1">
-                Production alerts are driven deterministically by 4-zone calibrated EAR, sub-frame blink kinematics, rolling PERCLOS, MAR yawns, and 6-DoF head pose. Offline historical ablation experiments live under{" "}
-                <Link href="/dashboard/benchmarks" className="text-primary hover:underline">
-                  Historical Benchmarks
-                </Link>
-                .
+                Production alerts are driven deterministically by 4-zone calibrated EAR, sub-frame blink kinematics, rolling PERCLOS, MAR yawns, and 6-DoF head pose. Older offline MobileNetV3 experiments are research history and are not used here.
               </p>
             </CardContent>
           </Card>

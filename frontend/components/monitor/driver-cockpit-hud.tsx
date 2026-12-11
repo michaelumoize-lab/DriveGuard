@@ -134,7 +134,7 @@ export function DriverCockpitHUD({
                 />
                 <div className="min-w-0">
                   <div className="font-medium text-foreground">Personal eye calibration</div>
-                  <div className="text-[11px] text-muted-foreground truncate">
+                  <div className="text-[11px] text-muted-foreground leading-snug text-pretty">
                     {isCalibrated
                       ? "Calibrated to your natural eye shape"
                       : "Takes about 35 seconds for accurate drowsiness alerts"}

@@ -166,8 +166,8 @@ export default function HardwareConsolePage() {
           {/* UART Binary Protocol Inspector */}
           <Card className="border-border/80 shadow-xs">
             <CardHeader className="p-4 border-b border-border/60">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <Radio className="size-4 text-primary" />
                   <CardTitle className="text-sm font-bold text-foreground">
                     Live 8-Byte Packed Binary UART Frame Inspector
@@ -225,8 +225,8 @@ export default function HardwareConsolePage() {
           {/* SSD1306 0.96" OLED HUD Screen Simulator */}
           <Card className="border-border/80 shadow-xs">
             <CardHeader className="p-4 border-b border-border/60">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <Activity className="size-4 text-primary" />
                   <CardTitle className="text-sm font-bold text-foreground">
                     SSD1306 0.96&quot; Monochrome OLED HUD Simulator (I2C: 0x3C)
@@ -322,7 +322,7 @@ export default function HardwareConsolePage() {
                 When a warning sounds, the driver touches the steering acknowledgment button. Microsecond reaction time is measured to evaluate cognitive impairment:
               </p>
 
-              <div className="p-3 rounded-xl border border-sky-500/30 bg-sky-500/5 font-mono flex items-center justify-between">
+              <div className="p-3 rounded-xl border border-sky-500/30 bg-sky-500/5 font-mono flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-[10px] text-muted-foreground block">LAST REACTION TIME</span>
                   <span className="text-xl font-bold text-sky-400">{reactionTimerMs} ms</span>
@@ -336,7 +336,7 @@ export default function HardwareConsolePage() {
                 size="sm"
                 variant="outline"
                 onClick={simulateDriverAck}
-                className="w-full text-xs font-mono"
+                className="w-full h-auto min-h-11 sm:min-h-8 py-2 whitespace-normal text-xs font-mono"
               >
                 <CheckCircle2 className="size-3.5 mr-1.5 text-emerald-500" />
                 Simulate Steering Wheel Button Press

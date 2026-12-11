@@ -125,9 +125,6 @@ export function FinalCtaFooter({ isAuthenticated }: FinalCtaFooterProps) {
             </span>
 
             <div className="flex flex-wrap items-center gap-4">
-              <Link href="/dashboard/benchmarks" className="hover:text-foreground transition-colors">
-                Historical Benchmarks
-              </Link>
               <Link href="/dashboard/hardware" className="hover:text-foreground transition-colors">
                 Hardware Co-Processor
               </Link>

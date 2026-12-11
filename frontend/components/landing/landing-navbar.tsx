@@ -7,6 +7,7 @@ import { ArrowUpRight, Menu, X } from "lucide-react";
 import { Logo } from "@/components/logo";
 import {
   LandingHeaderAuth,
+  LandingMobileMenuActions,
   type LandingHeaderUser,
 } from "@/components/landing/landing-header-auth";
 import { scrollToSection } from "@/lib/smooth-scroll";
@@ -215,6 +216,7 @@ export function LandingNavbar({ user }: LandingNavbarProps) {
               <span>Documentation</span>
               <ArrowUpRight className="size-4 opacity-70" aria-hidden="true" />
             </Link>
+            <LandingMobileMenuActions user={user} onNavigate={() => setMobileMenuOpen(false)} />
           </motion.nav>
         )}
       </AnimatePresence>
