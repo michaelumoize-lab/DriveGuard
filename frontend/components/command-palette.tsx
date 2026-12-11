@@ -27,10 +27,9 @@ import {
   Sparkles,
   CircleHelp,
   Check,
-  BarChart3,
+  Gauge,
   Cpu,
   Brain,
-  Video,
 } from "lucide-react";
 
 export function CommandPalette() {
@@ -133,11 +132,11 @@ export function CommandPalette() {
           {/* Research & System */}
           <CommandGroup heading="Research & System">
             <CommandItem
-              onSelect={() => runCommand(() => router.push("/dashboard/benchmarks"))}
+              onSelect={() => runCommand(() => router.push("/dashboard/project-overview"))}
               className="gap-2.5 cursor-pointer"
             >
-              <BarChart3 className="w-4 h-4 text-muted-foreground" />
-              <span>Historical Benchmarks</span>
+              <Sparkles className="w-4 h-4 text-muted-foreground" />
+              <span>Project Overview</span>
             </CommandItem>
             <CommandItem
               onSelect={() => runCommand(() => router.push("/dashboard/hardware"))}
@@ -147,11 +146,11 @@ export function CommandPalette() {
               <span>Hardware Co-Processor (ESP32)</span>
             </CommandItem>
             <CommandItem
-              onSelect={() => runCommand(() => router.push("/dashboard/camera-simulation"))}
+              onSelect={() => runCommand(() => router.push("/dashboard/fps-benchmark"))}
               className="gap-2.5 cursor-pointer"
             >
-              <Video className="w-4 h-4 text-muted-foreground" />
-              <span>Camera Simulation</span>
+              <Gauge className="w-4 h-4 text-muted-foreground" />
+              <span>Frame-Rate Benchmark</span>
             </CommandItem>
             <CommandItem
               onSelect={() => runCommand(() => router.push("/dashboard/defense-guide"))}

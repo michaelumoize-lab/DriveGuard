@@ -204,18 +204,16 @@ export function CameraView({
 
       {/* Idle / Stopped Standby Overlay */}
       {isIdle && (
-        <div className="absolute inset-0 bg-background/95 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center z-10 space-y-4">
-          <div className="p-4 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
-            <Camera className="size-9" aria-hidden="true" />
+        <div className="absolute inset-0 bg-background/95 backdrop-blur-xs flex flex-col items-center justify-center p-4 sm:p-6 text-center z-10 gap-3 sm:gap-4">
+          <div className="p-3 sm:p-4 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
+            <Camera className="size-7 sm:size-9" aria-hidden="true" />
           </div>
           <div className="space-y-1 max-w-xs">
             <h3 className="font-bold text-foreground text-base tracking-tight">
               Driver Camera Ready
             </h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              {isPortrait
-                ? "Portrait camera view ready for front-facing driver monitoring."
-                : "Video stays private on your device by default with audio recording disabled."}
+              Video is processed on this device and never uploaded. The microphone isn&apos;t used.
             </p>
           </div>
 
@@ -230,7 +228,7 @@ export function CameraView({
             </button>
           )}
 
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+          <div className="hidden sm:flex items-center gap-2 text-[11px] text-muted-foreground">
             <ShieldCheck className="size-3.5 text-emerald-500" aria-hidden="true" />
             <span>Private feed · Microphone off</span>
           </div>

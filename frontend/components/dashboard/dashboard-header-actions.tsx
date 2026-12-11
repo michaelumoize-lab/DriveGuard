@@ -16,7 +16,7 @@ export function DashboardHeaderActions({
   criticalAlertsCount,
 }: DashboardHeaderActionsProps) {
   const pathname = usePathname();
-  const isLiveMonitor = pathname === "/dashboard/live-monitor" || pathname === "/dashboard/camera-simulation";
+  const isLiveMonitor = pathname === "/dashboard/live-monitor";
 
   const formattedAlertCount =
     criticalAlertsCount > 99 ? "99+" : criticalAlertsCount.toString();

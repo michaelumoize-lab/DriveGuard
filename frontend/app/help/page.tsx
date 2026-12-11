@@ -41,7 +41,7 @@ export default async function PublicHelpPage() {
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Home</span>
             </Link>
-            <LandingHeaderAuth user={user} />
+            <LandingHeaderAuth user={user} compact />
           </div>
         </div>
       </header>

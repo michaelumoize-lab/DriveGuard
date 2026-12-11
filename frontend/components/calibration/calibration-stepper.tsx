@@ -142,7 +142,7 @@ export function CalibrationStepper({
                   />
                 )}
               </div>
-              <div className="text-[11px] opacity-80 truncate mt-0.5">
+              <div className="text-[11px] opacity-80 mt-0.5 leading-snug text-pretty">
                 {zone.subtitle}
               </div>
             </li>

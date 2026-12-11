@@ -19,9 +19,7 @@ import {
   Cpu,
   Gauge,
   Sparkles,
-  BarChart3,
   Brain,
-  Camera,
   FlaskConical,
   Sun,
   Moon,
@@ -125,11 +123,6 @@ const engineeringNavItems: NavItem[] = [
         icon: Sparkles,
       },
       {
-        title: "Historical Benchmarks",
-        href: "/dashboard/benchmarks",
-        icon: BarChart3,
-      },
-      {
         title: "Frame-Rate Benchmark",
         href: "/dashboard/fps-benchmark",
         icon: Gauge,
@@ -138,16 +131,6 @@ const engineeringNavItems: NavItem[] = [
         title: "Hardware Co-Processor",
         href: "/dashboard/hardware",
         icon: Cpu,
-      },
-      {
-        title: "Camera Simulation",
-        href: "/dashboard/camera-simulation",
-        icon: Camera,
-      },
-      {
-        title: "Synthetic Testbench",
-        href: "/dashboard/synthetic-testbench",
-        icon: FlaskConical,
       },
       {
         title: "Defense Companion",

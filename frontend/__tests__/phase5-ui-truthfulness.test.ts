@@ -3,8 +3,9 @@
  *
  * Verifies every Phase 5 contract from driveguard_final_implementation_plan.md:
  * 1. Zero fabricated ONNX readiness or false CNN-arbitration claims in production UI.
- * 2. No-op FaultInjectionToolbar and ExperimentSelector removed from Live Monitor;
- *    isolated Synthetic Testbench exists and is linked from Sidebar.
+ * 2. No-op FaultInjectionToolbar and ExperimentSelector removed from Live Monitor.
+ * 3. Retired research pages (Historical Benchmarks, Synthetic Testbench, Camera
+ *    Simulation) stay deleted and are not linked from navigation or docs pages.
  * 3. Operational State and Drowsiness State are clearly separated in Monitor Inspector.
  * 4. Hardware console explicitly declares SIMULATED HARDWARE CONSOLE with zero fake
  *    "UART LINK: 115200 BAUD [ACTIVE]" badge.
@@ -12,8 +13,8 @@
  *    sensitivity presets (1.20s / 1.50s / 1.80s) with no "MEDIUM" or "Using Fallback Defaults".
  * 6. Project Overview counts strictly the 4 spatial zones (excluding metadata keys).
  * 7. Settings and Onboarding both standardize on RELAXED | STANDARD | HIGH.
- * 8. Benchmarks, Defense Guide, and Help have zero raw unrendered $...$ LaTeX in JSX
- *    (preserving intentional LaTeX export string in benchmarks) and truthful uvicorn command.
+ * 8. Defense Guide and Help have zero raw unrendered $...$ LaTeX in JSX and a truthful
+ *    uvicorn command.
  */
 
 import assert from "node:assert/strict";
@@ -54,10 +55,6 @@ test("2. Live Monitor & InspectorWorkspace do not mount no-op FaultInjectionTool
   assert.equal(monitor.includes("ExperimentSelector"), false, "UnifiedLiveMonitor must not reference ExperimentSelector");
 
   assert.ok(
-    inspector.includes("/dashboard/synthetic-testbench"),
-    "InspectorWorkspace should link users to the isolated Synthetic Testbench"
-  );
-  assert.ok(
     inspector.includes("Operational State") && inspector.includes("Drowsiness State"),
     "InspectorWorkspace must display Operational State and Drowsiness State separately"
   );
@@ -67,26 +64,30 @@ test("2. Live Monitor & InspectorWorkspace do not mount no-op FaultInjectionTool
   );
 });
 
-test("3. Isolated Synthetic Testbench exists with clear non-live banner and Sidebar link", () => {
-  const testbench = readFrontend("app/dashboard/synthetic-testbench/page.tsx");
-  const sidebar = readFrontend("components/sidebar.tsx");
-
-  assert.ok(
-    testbench.includes("SYNTHETIC SIMULATION TESTBENCH"),
-    "Synthetic testbench must carry a prominent SYNTHETIC SIMULATION TESTBENCH banner"
-  );
-  assert.ok(
-    testbench.includes("NOT LIVE TELEMETRY"),
-    "Synthetic testbench must explicitly state NOT LIVE TELEMETRY"
-  );
-  assert.ok(
-    testbench.includes("FaultInjectionToolbar"),
-    "Synthetic testbench must mount FaultInjectionToolbar"
-  );
-  assert.ok(
-    sidebar.includes("/dashboard/synthetic-testbench"),
-    "Sidebar must link to /dashboard/synthetic-testbench"
-  );
+test("3. Retired research pages stay deleted and unlinked", () => {
+  const retired = ["benchmarks", "synthetic-testbench", "camera-simulation"];
+  for (const page of retired) {
+    assert.equal(
+      fs.existsSync(path.join(FRONTEND_ROOT, "app/dashboard", page)),
+      false,
+      `app/dashboard/${page} was retired and must not come back`
+    );
+  }
+  const linkers = [
+    "components/sidebar.tsx",
+    "components/command-palette.tsx",
+    "components/dashboard/workspace-breadcrumb.tsx",
+    "components/landing/final-cta-footer.tsx",
+    "components/monitor/inspector-workspace.tsx",
+    "app/dashboard/help/page.tsx",
+    "app/dashboard/defense-guide/page.tsx",
+  ];
+  for (const file of linkers) {
+    const src = readFrontend(file);
+    for (const page of retired) {
+      assert.equal(src.includes(`/dashboard/${page}`), false, `${file} must not link /dashboard/${page}`);
+    }
+  }
 });
 
 test("4. Hardware console explicitly declares SIMULATED HARDWARE CONSOLE without fake active UART badge", () => {
@@ -162,19 +163,9 @@ test("7. Driver Preferences Form and Onboarding Wizard standardize on RELAXED | 
   );
 });
 
-test("8. Benchmarks, Defense Guide, and Help have zero raw unrendered LaTeX and accurate runtime documentation", () => {
-  const benchmarks = readFrontend("app/dashboard/benchmarks/page.tsx");
+test("8. Defense Guide and Help have zero raw unrendered LaTeX and accurate runtime documentation", () => {
   const defense = readFrontend("app/dashboard/defense-guide/page.tsx");
   const help = readFrontend("app/dashboard/help/page.tsx");
-
-  // Strip the intentional copy-to-clipboard LaTeX thesis snippet before checking rendered JSX
-  const benchmarksJsx = benchmarks.replace(/const latexTableSnippet = `[\s\S]*?`;/, "");
-  assert.equal(/\$[^$\n]+\$/.test(benchmarksJsx), false, "benchmarks/page.tsx JSX must not contain raw unrendered $...$ LaTeX");
-  assert.ok(benchmarks.includes("GEOMETRIC_AUTHORITATIVE"), "benchmarks/page.tsx must clarify production GEOMETRIC_AUTHORITATIVE mode");
-  // Historical, unreproduced figures must be labelled as such and never offered for copy into a report.
-  assert.ok(benchmarks.includes("Do not quote these numbers as results"), "benchmarks/page.tsx must warn that its figures are unverified");
-  assert.equal(/latex|clipboard|thesis report/i.test(benchmarks), false, "benchmarks/page.tsx must not offer LaTeX/clipboard export of unverified figures");
-  assert.equal(benchmarks.includes("calculatedFaPerHour"), false, "benchmarks/page.tsx must not show a made-up false-alarm estimate slider");
 
   assert.equal(/\$[^$\n]+\$/.test(defense), false, "defense-guide/page.tsx must not contain raw unrendered $...$ LaTeX");
   assert.ok(defense.includes("GEOMETRIC_AUTHORITATIVE"), "defense-guide/page.tsx must clarify production GEOMETRIC_AUTHORITATIVE mode");
@@ -187,10 +178,6 @@ test("8. Benchmarks, Defense Guide, and Help have zero raw unrendered LaTeX and 
   assert.ok(
     help.includes("uvicorn backend.app.main:app"),
     "help/page.tsx must document the working uvicorn backend.app.main:app command"
-  );
-  assert.ok(
-    help.includes("/dashboard/synthetic-testbench"),
-    "help/page.tsx must document the Synthetic Testbench portal"
   );
 });
 

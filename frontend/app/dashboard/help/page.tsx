@@ -1,400 +1,468 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Search,
-  Sparkles,
-  Server,
-  Camera,
-  ExternalLink,
-  CheckCircle2,
-  AlertTriangle,
-  ShieldCheck,
-  ShieldAlert,
-  Activity,
-  Cpu,
-  Layers,
-  ArrowRight,
-  HelpCircle,
-  Eye,
-  Sliders,
-  Terminal,
-  Zap,
-} from "lucide-react";
+import { ArrowRight, CircleHelp, ExternalLink, Search, Terminal } from "lucide-react";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+type Category = "start" | "calibration" | "alerts" | "engines" | "research" | "troubleshooting";
+
+const CATEGORIES: Array<{ value: "all" | Category; label: string }> = [
+  { value: "all", label: "All topics" },
+  { value: "start", label: "Getting started" },
+  { value: "calibration", label: "Calibration" },
+  { value: "alerts", label: "Alerts & metrics" },
+  { value: "engines", label: "AI engines" },
+  { value: "research", label: "Research pages" },
+  { value: "troubleshooting", label: "Troubleshooting" },
+];
 
 interface HelpTopic {
   id: string;
-  category: "getting-started" | "calibration" | "monitoring" | "ai-cascade" | "troubleshooting";
+  category: Category;
   title: string;
   summary: string;
-  badge?: string;
+  /** Extra words that should match a search (not shown). */
+  keywords: string;
   content: React.ReactNode;
 }
 
+const prose = "space-y-3 text-sm text-muted-foreground leading-relaxed";
+const list = "list-disc pl-5 space-y-1.5";
+const code = "font-mono text-[12px] text-foreground bg-muted px-1 py-0.5 rounded break-words";
+const pre =
+  "mt-1.5 p-2.5 rounded-lg bg-muted font-mono text-xs text-foreground overflow-x-auto whitespace-pre max-w-full";
+
+function PageLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex items-center gap-1 font-medium text-primary hover:underline underline-offset-4"
+    >
+      {children}
+      <ArrowRight className="size-3.5" aria-hidden="true" />
+    </Link>
+  );
+}
+
+const TOPICS: HelpTopic[] = [
+  {
+    id: "what-is-driveguard",
+    category: "start",
+    title: "What DriveGuard does",
+    summary: "A personal, on-device drowsiness early-warning system that runs on a phone or laptop camera.",
+    keywords: "overview about project mediapipe landmarks",
+    content: (
+      <div className={prose}>
+        <p>
+          DriveGuard watches the driver&apos;s face through an ordinary camera and warns early when signs of
+          drowsiness or distraction appear. MediaPipe Face Landmarker finds 478 face points in every frame; from
+          them DriveGuard measures eye openness (EAR), mouth opening (MAR, for yawns), head direction and blinks.
+        </p>
+        <p>
+          Instead of one fixed &ldquo;eyes closed&rdquo; limit for everyone, it first learns how your eyes look
+          in 4 normal driving head positions, then judges every frame against your own baseline for the zone
+          your head is in. Decisions come from clear rules (<span className={code}>GEOMETRIC_AUTHORITATIVE</span>),
+          so every alert carries a reason you can read.
+        </p>
+        <p>
+          Read the full design on the <PageLink href="/dashboard/project-overview">Project Overview</PageLink>.
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: "first-drive",
+    category: "start",
+    title: "Your first session, step by step",
+    summary: "Mount the camera, calibrate once, then start Live Monitoring.",
+    keywords: "quick start mount phone camera setup begin",
+    content: (
+      <div className={prose}>
+        <ol className="list-decimal pl-5 space-y-1.5">
+          <li>
+            <strong className="text-foreground">Mount the camera</strong> so it sees your whole face at normal
+            driving distance: a windshield, vent or dashboard mount works. Look down the road, not at the lens.
+          </li>
+          <li>
+            <strong className="text-foreground">Calibrate</strong> on the{" "}
+            <PageLink href="/dashboard/calibration">Calibration</PageLink> page (about 35 seconds).
+          </li>
+          <li>
+            <strong className="text-foreground">Start monitoring</strong> on{" "}
+            <PageLink href="/dashboard/live-monitor">Live Monitoring</PageLink>. A 5-point readiness check
+            (camera feed, face tracking, eye calibration, AI engine, alert audio) must pass first.
+          </li>
+          <li>
+            <strong className="text-foreground">Review</strong> the drive afterwards under{" "}
+            <PageLink href="/dashboard/sessions">Driving Sessions</PageLink> and{" "}
+            <PageLink href="/dashboard/alerts">Fatigue Alerts</PageLink>.
+          </li>
+        </ol>
+        <p>
+          While monitoring runs, the browser keeps the screen awake. Low light, glare and a blurry lens are flagged
+          on the camera preview so you can fix the setup.
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: "calibration-guide",
+    category: "calibration",
+    title: "How the 4-zone calibration works",
+    summary: "About 35 seconds across road ahead, both mirrors and the dashboard.",
+    keywords: "zones center left mirror right mirror dashboard baseline mad median recalibrate",
+    content: (
+      <div className={prose}>
+        <p>
+          Turning your head changes how open your eyes look to the camera. A mirror check can make wide-awake eyes
+          look half closed, which is why a single fixed limit raises false alarms. Calibration records your eyes in
+          each position. Only steady, well-aligned frames count:
+        </p>
+        <ul className={list}>
+          <li><strong className="text-foreground">CENTER, 20 s:</strong> look down the road. Sets your main baseline and your natural blink pattern.</li>
+          <li><strong className="text-foreground">LEFT_MIRROR, 5 s:</strong> glance at the left mirror (at least 14° of head turn).</li>
+          <li><strong className="text-foreground">RIGHT_MIRROR, 5 s:</strong> glance at the right or rear-view mirror.</li>
+          <li><strong className="text-foreground">DASHBOARD, 5 s:</strong> glance down at the instrument cluster.</li>
+        </ul>
+        <p>
+          Each zone stores the median open-eye value and its spread (scaled median absolute deviation), so a few odd
+          frames can&apos;t skew it, and a personal &ldquo;eyes closed&rdquo; limit is derived from them. Blinks made
+          during the road step set your blink duration and rate; with fewer than 2 blinks, typical values are used.
+        </p>
+        <p>
+          Baselines don&apos;t change during a drive. Recalibrate if the lighting, your seat or the camera position
+          changes noticeably.
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: "calibration-engines",
+    category: "calibration",
+    title: "Browser and Python profiles are separate",
+    summary: "Each AI engine keeps its own calibration, so calibrate in the engine you drive with.",
+    keywords: "profile engine type python browser calibrate twice",
+    content: (
+      <div className={prose}>
+        <p>
+          Browser AI and Local Python AI see the camera differently, so each has its own calibration profile. One
+          never overwrites the other. The dashboard shows the status of both. If you switch engines, calibrate once
+          in the new one too.
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: "alert-levels",
+    category: "alerts",
+    title: "Alert levels and what triggers them",
+    summary: "NORMAL, ATTENTION, WARNING and CRITICAL, with the Standard preset's limits.",
+    keywords: "critical warning attention normal microsleep perclos look away yawn sound mute sensitivity preset relaxed standard high",
+    content: (
+      <div className={prose}>
+        <ul className={list}>
+          <li><strong className="text-foreground">NORMAL:</strong> no fatigue signs.</li>
+          <li><strong className="text-foreground">ATTENTION:</strong> early signs: PERCLOS above 8 %, eyes closed for 0.5 s, or a yawn (1.5–8 s of wide mouth opening).</li>
+          <li><strong className="text-foreground">WARNING:</strong> PERCLOS above 15 %, frequent yawning, or looking away from the road for more than 3.5 s (5 s while checking a mirror).</li>
+          <li><strong className="text-foreground">CRITICAL:</strong> eyes closed for 1.5 s or more (a microsleep), or PERCLOS above 30 %. The alarm repeats while it lasts.</li>
+        </ul>
+        <p>
+          The microsleep limit depends on the sensitivity preset in Settings: HIGH 1.20 s, STANDARD 1.50 s,
+          RELAXED 1.80 s. A level only drops back after the signs have stayed clear for a short recovery time, so
+          alerts don&apos;t flicker.
+        </p>
+        <p>
+          Sound can be muted from the monitor controls. Muting silences every level, including CRITICAL, so
+          keep sound on while driving.
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: "metrics-explained",
+    category: "alerts",
+    title: "What the numbers on screen mean",
+    summary: "EAR, PERCLOS, blinks, head pose and the severity score.",
+    keywords: "ear perclos blink duration head pose yaw pitch risk score severity telemetry",
+    content: (
+      <div className={prose}>
+        <ul className={list}>
+          <li><strong className="text-foreground">EAR (Eye Aspect Ratio):</strong> eyelid height divided by eye width. It falls as the eye closes; DriveGuard compares it with your own baseline, not a fixed number.</li>
+          <li><strong className="text-foreground">PERCLOS:</strong> the share of the last 60 seconds your eyes spent mostly closed.</li>
+          <li><strong className="text-foreground">Blinks:</strong> duration and how quickly the eye reopens. Slow, long blinks are an early fatigue sign.</li>
+          <li><strong className="text-foreground">Head pose:</strong> yaw (left/right) and pitch (up/down), used to pick the zone you are looking at.</li>
+          <li><strong className="text-foreground">Severity score:</strong> the alert level written as a number (NORMAL 0, ATTENTION 0.33, WARNING 0.67, CRITICAL 1). It is not a probability.</li>
+        </ul>
+      </div>
+    ),
+  },
+  {
+    id: "engines",
+    category: "engines",
+    title: "Browser AI vs Local Python AI",
+    summary: "Two independent engines with the same rules. Browser AI needs no setup.",
+    keywords: "wasm python fastapi uvicorn local engine switch launcher webcam phone camera",
+    content: (
+      <div className={prose}>
+        <ul className={list}>
+          <li>
+            <strong className="text-foreground">Browser AI (default):</strong> runs MediaPipe in your browser.
+            Nothing to install, and it keeps working offline. Sessions made offline are queued and sync once
+            you&apos;re back online.
+          </li>
+          <li>
+            <strong className="text-foreground">Local Python AI:</strong> a FastAPI service on your own computer
+            that opens the camera itself (laptop webcam or an IP phone camera). From the repository root:
+            <pre className={pre}>LOCAL_CAMERA_API_ENABLED=true python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000</pre>
+            <span className="block mt-1.5">On Windows PowerShell:</span>
+            <pre className={pre}>$env:LOCAL_CAMERA_API_ENABLED=&quot;true&quot;; .\.venv311\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000</pre>
+            <span className="block mt-1.5">
+              Then choose <strong className="text-foreground">Local Python AI</strong> in the Live Monitor. Only
+              the computer itself (127.0.0.1) can reach it.
+            </span>
+          </li>
+        </ul>
+        <p>
+          Both engines apply the same calculations and rules, checked against each other by an automated parity
+          test. Switching engines releases the camera from one before the other opens it.
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: "privacy",
+    category: "engines",
+    title: "Privacy: what is stored and what never leaves your device",
+    summary: "Video stays on your device. Only numbers are saved to your account.",
+    keywords: "privacy video upload storage database data delete",
+    content: (
+      <div className={prose}>
+        <p>
+          Camera frames are processed in memory on your device, in the browser or on your own computer, and are
+          never uploaded or saved to the database. The microphone isn&apos;t used.
+        </p>
+        <p>
+          Your account stores only numbers: calibration baselines, session summaries and alert records. A telemetry
+          recording (<span className={code}>Export .jsonl</span>) stays in the browser until you download it yourself.
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: "research-pages",
+    category: "research",
+    title: "Research & System pages",
+    summary: "Project Overview, Frame-Rate Benchmark, the simulated hardware console and the Defense Companion.",
+    keywords: "benchmark fps frame rate hardware esp32 defense viva examiner overview",
+    content: (
+      <div className={prose}>
+        <ul className={list}>
+          <li>
+            <strong className="text-foreground">Project Overview:</strong> problem, design, alert rules and risks,
+            with your own usage figures. <PageLink href="/dashboard/project-overview">Open</PageLink>
+          </li>
+          <li>
+            <strong className="text-foreground">Frame-Rate Benchmark:</strong> measures how fast Browser AI runs on
+            this device. <PageLink href="/dashboard/fps-benchmark">Open</PageLink>
+          </li>
+          <li>
+            <strong className="text-foreground">Hardware Co-Processor:</strong> a <em>simulated</em> console for
+            the planned ESP32 alert unit (vibration, small screen, buzzer). No real hardware is connected.{" "}
+            <PageLink href="/dashboard/hardware">Open</PageLink>
+          </li>
+          <li>
+            <strong className="text-foreground">Defense Companion:</strong> the project&apos;s contributions and 10
+            likely examiner questions with answers. <PageLink href="/dashboard/defense-guide">Open</PageLink>
+          </li>
+        </ul>
+      </div>
+    ),
+  },
+  {
+    id: "trouble-camera",
+    category: "troubleshooting",
+    title: "The camera won't start or no face is found",
+    summary: "Permissions, another app holding the camera, and framing.",
+    keywords: "camera permission denied blocked black screen no face detected lighting",
+    content: (
+      <div className={prose}>
+        <ul className={list}>
+          <li>Allow camera access when the browser asks. If you blocked it, allow it again from the lock icon in the address bar.</li>
+          <li>Close other apps or tabs using the camera. If Local Python AI is running, it holds the camera; switch back to Browser AI in the Live Monitor.</li>
+          <li>&ldquo;No face detected&rdquo;: move so your whole face is inside the frame, and add light in front of you rather than behind.</li>
+          <li>Pick a different camera or switch front/rear with the buttons under the preview.</li>
+        </ul>
+      </div>
+    ),
+  },
+  {
+    id: "trouble-python",
+    category: "troubleshooting",
+    title: "Local Python AI won't connect",
+    summary: "Check the service is running and that local camera access is enabled.",
+    keywords: "python connect error 127.0.0.1 8000 backend offline connecting",
+    content: (
+      <div className={prose}>
+        <ul className={list}>
+          <li>Make sure the uvicorn command above is still running and reports port 8000.</li>
+          <li>
+            <span className={code}>LOCAL_CAMERA_API_ENABLED</span> must be <span className={code}>true</span>, or the
+            local camera routes stay switched off.
+          </li>
+          <li>Open DriveGuard on the same computer (localhost). The local engine refuses other devices.</li>
+          <li>The service&apos;s API reference is at http://127.0.0.1:8000/docs while it runs.</li>
+        </ul>
+      </div>
+    ),
+  },
+  {
+    id: "trouble-alerts",
+    category: "troubleshooting",
+    title: "Too many or too few alerts",
+    summary: "Recalibrate, check the setup, or change the sensitivity preset.",
+    keywords: "false alarm sensitivity too many alerts no sound audio",
+    content: (
+      <div className={prose}>
+        <ul className={list}>
+          <li>Recalibrate after moving the camera, changing seats or a big change in lighting.</li>
+          <li>Glasses with strong reflections can hide the eyes; tilt the camera slightly or reduce glare.</li>
+          <li>Change the sensitivity preset in Settings: RELAXED gives fewer alerts, HIGH alerts sooner.</li>
+          <li>No sound? Tap the speaker button once: browsers only allow audio after you interact with the page.</li>
+        </ul>
+      </div>
+    ),
+  },
+  {
+    id: "disclaimer",
+    category: "start",
+    title: "Safety notice",
+    summary: "DriveGuard is an academic prototype, not a certified safety device.",
+    keywords: "disclaimer certified iso 26262 safety prototype",
+    content: (
+      <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-sm leading-relaxed text-amber-700 dark:text-amber-300">
+        DriveGuard is an academic Computer Engineering prototype. It is not a certified automotive safety system
+        (such as ISO 26262 or Euro NCAP). Never use it as a reason to keep driving while tired: stop and rest.
+      </div>
+    ),
+  },
+];
+
 export default function HelpPage() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
-
-  const topics: HelpTopic[] = [
-    {
-      id: "what-is-driveguard",
-      category: "getting-started",
-      title: "What is DriveGuard?",
-      summary: "Overview of DriveGuard's Personalised Adaptive AI Driver Drowsiness Early Warning System.",
-      badge: "Core Architecture",
-      content: (
-        <div className="space-y-4 text-sm text-muted-foreground leading-relaxed">
-          <p>
-            <strong className="text-foreground">DriveGuard</strong> is a final-year Computer Engineering project
-            delivering a personalized, adaptive driver fatigue monitoring and early warning system.
-          </p>
-          <p>
-            Unlike conventional systems that rely on a single, brittle static threshold (such as EAR &lt; 0.22),
-            DriveGuard tailors drowsiness detection to each driver&apos;s individual facial geometry, spatial head pose,
-            and natural blink dynamics across 4 distinct cabin zones.
-          </p>
-          <div className="p-3 rounded-xl border border-primary/20 bg-primary/5 space-y-2">
-            <div className="font-semibold text-foreground text-xs uppercase tracking-wider flex items-center gap-2">
-              <Zap className="size-3.5 text-primary" /> Core Subsystems
-            </div>
-            <ul className="list-disc pl-5 space-y-1 text-xs">
-              <li><strong>MediaPipe Tasks 478 3D Mesh:</strong> Real-time 6DoF head pose estimation and iris tracking.</li>
-              <li><strong>4-Zone Pose-Conditioned Baselines:</strong> CENTER, LEFT MIRROR, RIGHT MIRROR, DASHBOARD.</li>
-              <li><strong>Dual-Engine Geometric-Authoritative AI:</strong> Independent Browser WASM and Local/Remote Python MediaPipe + PDBP pipelines (passive neural shadow observer disabled in production).</li>
-              <li><strong>Sub-Frame Blink Kinematics:</strong> Duration, Reopening Velocity (RCR), and rolling 60s PERCLOS.</li>
-              <li><strong>Explainable Hysteresis FSM:</strong> NORMAL, WARNING, CRITICAL states with human-readable reason codes.</li>
-            </ul>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "calibration-guide",
-      category: "calibration",
-      title: "Guided ~35-Second 4-Zone Calibration",
-      summary: "How to establish your personal behavioral baselines across all 4 spatial zones with zero blinking delay.",
-      badge: "Calibration",
-      content: (
-        <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
-          <p>
-            Head pose changes facial perspective. When glancing at a side mirror or dashboard, the Eye Aspect Ratio (EAR)
-            naturally narrows even when the driver is fully awake. Conventional systems produce false alarms during these glances.
-          </p>
-          <div className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20 text-xs">
-            <strong className="text-foreground block mb-1">Streamlined Calibration Optimization:</strong>
-            There is no separate 2-minute blinking test: staring at a camera for that long tends to make blinking unnatural. Instead, the natural blinks you make during the 20-second road-ahead step are measured to set your blink duration, blink rate, blink depth and baseline PERCLOS. If fewer than 2 blinks are measured, population defaults are used (blink duration 235 ms). Blink speed ratio (RCR) is always a population default (0.95), because it needs a velocity profile. Baselines are fixed at calibration and are not adapted during a drive; recalibrate if lighting or seating changes noticeably.
-          </div>
-          <p>
-            DriveGuard&apos;s guided calibration captures your unique baseline across 4 zones in about 35 seconds of steady, aligned time:
-          </p>
-          <ol className="list-decimal pl-5 space-y-1 text-xs">
-            <li><strong>CENTER (20 s):</strong> Looking straight ahead at the roadway. Establishes your primary anchor baseline (B₀), normal median EAR and natural blink baseline.</li>
-            <li><strong>LEFT MIRROR (5 s):</strong> Glancing toward your driver-side mirror (at least +14° of head turn).</li>
-            <li><strong>RIGHT MIRROR (5 s):</strong> Glancing toward your passenger-side mirror (at least -14° of head turn).</li>
-            <li><strong>DASHBOARD (5 s):</strong> Glancing down toward the instrument cluster (Pitch ≈ -14°).</li>
-          </ol>
-          <p className="text-xs">
-            The calibration wizard uses real-time <strong>target-acquisition spatial gating</strong>: samples are only gathered
-            when your head orientation is properly aligned with the active target zone!
-          </p>
-        </div>
-      ),
-    },
-    {
-      id: "camera-and-positioning",
-      category: "getting-started",
-      title: "Camera Mounting & Optical Diagnostics",
-      summary: "Guidelines for in-cabin phone mounting, reticle alignment, and optical environment badges.",
-      badge: "Camera & Optics",
-      content: (
-        <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
-          <p>
-            DriveGuard is designed for real automotive cockpits with obliquely mounted smartphone cameras (e.g., windshield suction mount, air vent clip, or dashboard mount).
-          </p>
-          <div className="space-y-2 text-xs">
-            <div>
-              <strong className="text-foreground">Mounting &amp; Framing Rule:</strong> Look naturally forward down the road, NOT directly at the phone lens. The camera should capture your head with a face-height ratio between 18% and 50% of the frame.
-            </div>
-            <div>
-              <strong className="text-foreground">Optical Quality Monitoring:</strong> The camera feed continuously samples mean luminance (40–210) to flag dark cabins or glare, and computes the Laplacian edge variance (≥ 75) to detect lens defocus or motion blur.
-            </div>
-            <div>
-              <strong className="text-foreground">Screen Wake Lock:</strong> While monitoring is active, the browser automatically acquires a Screen Wake Lock to prevent your phone screen from dimming or locking while driving.
-            </div>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "preflight-interlock-gate",
-      category: "monitoring",
-      title: "Automotive Pre-Flight Readiness Interlock Gate",
-      summary: "Why monitoring sessions require a 5-point subsystem readiness handshake before recording begins.",
-      badge: "Safety Architecture",
-      content: (
-        <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
-          <p>
-            In accordance with ISO 26262 functional safety, DriveGuard will not begin recording a driving session until all 5 critical subsystems pass their readiness handshake:
-          </p>
-          <ol className="list-decimal pl-5 space-y-1 text-xs">
-            <li><strong>Camera Feed:</strong> Optical video stream is active, negotiated, and not severely degraded.</li>
-            <li><strong>MediaPipe WASM / Vision Runtime:</strong> 478-landmark 3D face mesh perception engine is loaded in memory and primed.</li>
-            <li><strong>Geometric &amp; Temporal AI Pipeline:</strong> Calibrated 4-zone PDBP baselines, head pose estimator, and temporal PERCLOS/blink kinematics are verified in runtime memory.</li>
-            <li><strong>Persistence &amp; Backend Sync:</strong> Checks API/database connectivity; in Browser AI mode, sessions remain operational offline via the local <code className="font-mono">OFFLINE_QUEUED</code> store and sync automatically once reconnected.</li>
-            <li><strong>Audio Synthesizer:</strong> Web Audio context is initialized for acoustic warning sweeps.</li>
-          </ol>
-          <p className="text-xs">
-            This prevents orphaned sessions from polluting the database before computer vision and backend telemetry links are fully operational.
-          </p>
-        </div>
-      ),
-    },
-    {
-      id: "academic-suite-guide",
-      category: "ai-cascade",
-      title: "Academic Research Suite & Viva Voce Guide",
-      summary: "How to use the Ablation Lab, Hardware Co-Processor console, and Defense Companion.",
-      badge: "Academic Suite",
-      content: (
-        <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
-          <p>
-            DriveGuard includes dedicated academic and engineering portals built for external examiner evaluations and capstone defenses—kept strictly separate from live production monitoring:
-          </p>
-          <ul className="list-disc pl-5 space-y-1.5 text-xs">
-            <li>
-              <strong>Historical Benchmarks (`/dashboard/benchmarks`):</strong> Shows results from an earlier offline research pipeline, kept for reference only. They have not been reproduced on the current engine, so do not quote them; measured results come from the evaluation study and the Frame-Rate Benchmark.
-            </li>
-            <li>
-              <strong>Synthetic Testbench (`/dashboard/synthetic-testbench`):</strong> Isolated in-memory fault-injection sandbox for previewing mirror glance, sluggish reopen, glare defocus, and watchdog scenarios without touching live sessions or the database.
-            </li>
-            <li>
-              <strong>Simulated Hardware Co-Processor (`/dashboard/hardware`):</strong> Browser-simulated protocol console demonstrating 8-byte packed binary UART frames, DRV2605L haptic actuator pulses, SSD1306 OLED HUD emulation, and INA219 power profiles (no physical MCU required).
-            </li>
-            <li>
-              <strong>Defense Companion (`/dashboard/defense-guide`):</strong> Provides detailed academic answers to the 5 classic examiner questions (why not 3D CNNs, handling narrow eye shapes, dataset leakage prevention).
-            </li>
-          </ul>
-        </div>
-      ),
-    },
-    {
-      id: "ai-cascade-modes",
-      category: "ai-cascade",
-      title: "Offline Research Cascade Modes (Exp A, B, C)",
-      summary: "Understand the three experimental ablation modes evaluated in the thesis research study.",
-      badge: "Research Ablations",
-      content: (
-        <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
-          <p>
-            In our offline ablation study, we evaluated three experimental arbitration modes to measure CPU power efficiency versus detection accuracy. <strong>Live production monitoring uses Geometric Authoritative mode</strong> (4-zone PDBP + temporal kinematics, with passive shadow disabled):
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-            <div className="p-3 rounded-lg border border-primary/30 bg-primary/5">
-              <div className="font-semibold text-primary text-xs">Exp A: Geometric Only (Production Basis)</div>
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Deterministic MediaPipe 478-landmark 3D geometry, 4-zone PDBP, and temporal kinematics. Lowest CPU footprint (~2.5 ms).
-              </p>
-            </div>
-            <div className="p-3 rounded-lg border border-border bg-card">
-              <div className="font-semibold text-foreground text-xs">Exp B: CNN Always (Offline Research)</div>
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Runs MobileNetV3-Small on every frame during offline dataset evaluation. Higher compute cost on edge CPUs.
-              </p>
-            </div>
-            <div className="p-3 rounded-lg border border-border bg-card">
-              <div className="font-semibold text-foreground text-xs">Exp C: Adaptive Cascade (Offline Research)</div>
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Evaluates geometric analysis first and gates MobileNetV3 on ambiguous frames, reducing neural invocations in an earlier offline experiment (historical figure, not verified on the current engine).
-              </p>
-            </div>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "metrics-explained",
-      category: "monitoring",
-      title: "Understanding Telemetry Metrics (EAR & PERCLOS)",
-      summary: "Definitions of Eye Aspect Ratio, PERCLOS, Blink Rate, and Fatigue Risk Score.",
-      badge: "Diagnostics",
-      content: (
-        <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
-          <div className="space-y-2 text-xs">
-            <div>
-              <strong className="text-foreground">Eye Aspect Ratio (EAR):</strong> Ratio of vertical eyelid distances to horizontal eye width. Fully open eyes typically produce an EAR of 0.28 - 0.35; closed eyes drop below 0.18.
-            </div>
-            <div>
-              <strong className="text-foreground">PERCLOS (Percentage of Eye Closure):</strong> The gold-standard metric for driver drowsiness, measured over a rolling 60-second window. Values above 15% indicate drowsiness; values above 25% indicate severe fatigue.
-            </div>
-            <div>
-              <strong className="text-foreground">Blink Duration:</strong> Normal blinks last 150 - 250 ms. Micro-sleeps or drowsy slow eyelid closures exceed 400 - 800 ms.
-            </div>
-            <div>
-              <strong className="text-foreground">Composite Risk Score:</strong> A fused score between 0.0 and 1.0 combining PERCLOS, prolonged closure, head nodding pitch, and blink kinematics.
-            </div>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "backend-troubleshooting",
-      category: "troubleshooting",
-      title: "Connecting Local vs Cloud AI Backend",
-      summary: "Resolve connection issues between Next.js and the FastAPI computer vision engine.",
-      badge: "Troubleshooting",
-      content: (
-        <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
-          <p>
-            DriveGuard supports two independent, offline-ready AI engines: <strong>Browser AI (WASM)</strong> and <strong>Local Python AI (OpenCV/MediaPipe)</strong>:
-          </p>
-          <ul className="list-disc pl-5 space-y-1.5 text-xs">
-            <li>
-              <strong>Browser AI (Default, Zero-Backend Required):</strong> Runs MediaPipe Tasks WASM directly in your browser—works even completely offline without starting Python.
-            </li>
-            <li>
-              <strong>Local Python Engine (Recommended for Native OpenCV &amp; Phone Camera Evaluation):</strong> Start the FastAPI engine locally from the repository root with local camera access enabled:
-              <pre className="mt-1 p-2 rounded bg-muted font-mono text-xs overflow-x-auto">LOCAL_CAMERA_API_ENABLED=true python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000</pre>
-              <span className="block mt-1 text-[11px]">
-                On Windows PowerShell: <code className="font-mono">$env:LOCAL_CAMERA_API_ENABLED=&quot;true&quot;; python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000</code>
-              </span>
-              Then select <strong>Local Python AI</strong> in the Live Monitor engine selector.
-            </li>
-          </ul>
-        </div>
-      ),
-    },
-    {
-      id: "privacy-and-safety-disclaimer",
-      category: "getting-started",
-      title: "Privacy Architecture & Safety Prototype Disclaimer",
-      summary: "How camera frames are processed in memory, what telemetry is stored, and prototype safety notices.",
-      badge: "Privacy & Safety",
-      content: (
-        <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
-          <div className="space-y-2 text-xs">
-            <div>
-              <strong className="text-foreground">In-Memory Ephemeral Video Processing:</strong> Video frames are processed strictly in volatile RAM on your device (either in Browser WASM or locally on 127.0.0.1:8000 via OpenCV) to extract 478 facial landmarks. Raw video recordings and camera images are never uploaded to third-party servers or stored in PostgreSQL.
-            </div>
-            <div>
-              <strong className="text-foreground">Stored Telemetry & User Control:</strong> Only numeric 4-zone calibration baselines (`DriverProfile`), aggregate session statistics (`DrivingSession`), and state-transition safety alert metadata (`DrowsinessAlert`) are stored in Neon PostgreSQL under your authenticated account.
-            </div>
-            <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-300">
-              <strong>Important Safety Disclaimer:</strong> DriveGuard is an academic computer engineering research platform and prototype driver monitoring system. It is not a certified automotive ADAS medical or safety device (e.g., ISO 26262 / Euro NCAP). Never rely on DriveGuard to continue driving while fatigued.
-            </div>
-          </div>
-        </div>
-      ),
-    },
-  ];
+  const [selectedCategory, setSelectedCategory] = useState<"all" | Category>("all");
 
   const filteredTopics = useMemo(() => {
-    return topics.filter((t) => {
+    const q = searchQuery.trim().toLowerCase();
+    return TOPICS.filter((t) => {
       const matchCat = selectedCategory === "all" || t.category === selectedCategory;
       const matchSearch =
-        searchQuery.trim() === "" ||
-        t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.summary.toLowerCase().includes(searchQuery.toLowerCase());
+        q === "" || [t.title, t.summary, t.keywords].join(" ").toLowerCase().includes(q);
       return matchCat && matchSearch;
     });
-  }, [topics, selectedCategory, searchQuery]);
+  }, [selectedCategory, searchQuery]);
+
+  const categoryLabel = (c: Category) => CATEGORIES.find((x) => x.value === c)?.label ?? c;
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 space-y-6 max-w-5xl mx-auto">
-      {/* Header */}
+    <div className="p-4 sm:p-6 md:p-8 space-y-6 max-w-4xl mx-auto w-full">
       <div className="space-y-2">
-        <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
-          <HelpCircle className="size-3.5" />
-          <span>DriveGuard Help & Documentation</span>
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-          System Guide & Knowledge Base
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground text-balance">
+          Help &amp; guide
         </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
-          Everything you need to know about DriveGuard&apos;s computer vision pipeline, 4-zone calibration, AI cascades, and real-time telemetry.
+        <p className="text-sm text-muted-foreground max-w-2xl text-pretty">
+          How to set up DriveGuard, calibrate, read the alerts, and fix common problems.
         </p>
       </div>
 
-      {/* Search Input */}
       <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+        <Search
+          className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none"
+          aria-hidden="true"
+        />
         <Input
-          type="text"
-          placeholder="Search topics, metrics, or troubleshooting guides..."
+          type="search"
+          aria-label="Search help topics"
+          placeholder="Search help, e.g. calibration, PERCLOS, camera"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-10 h-11 bg-card/60 backdrop-blur-sm"
+          className="pl-10 h-11"
         />
       </div>
 
-      {/* Category Tabs */}
-      <Tabs value={selectedCategory} onValueChange={setSelectedCategory} className="w-full">
-        <TabsList className="grid grid-cols-2 sm:grid-cols-5 h-auto p-1 gap-1">
-          <TabsTrigger value="all" className="text-xs py-1.5">All Topics</TabsTrigger>
-          <TabsTrigger value="getting-started" className="text-xs py-1.5">Overview</TabsTrigger>
-          <TabsTrigger value="calibration" className="text-xs py-1.5">Calibration</TabsTrigger>
-          <TabsTrigger value="monitoring" className="text-xs py-1.5">Metrics</TabsTrigger>
-          <TabsTrigger value="troubleshooting" className="text-xs py-1.5">Support</TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      {/* Topics Accordion */}
-      <div className="space-y-4">
-        {filteredTopics.length === 0 ? (
-          <Card className="p-8 text-center text-muted-foreground">
-            <HelpCircle className="size-8 mx-auto mb-2 text-muted-foreground/60" />
-            <p className="text-sm font-medium">No matching documentation topics found.</p>
-            <p className="text-xs mt-1">Try searching for &quot;calibration&quot;, &quot;EAR&quot;, or &quot;cascade&quot;.</p>
-          </Card>
-        ) : (
-          <Accordion type="single" collapsible defaultValue={filteredTopics[0]?.id} className="space-y-3">
-            {filteredTopics.map((topic) => (
-              <AccordionItem
-                key={topic.id}
-                value={topic.id}
-                className="border border-border/80 rounded-xl px-4 py-1 bg-card/60 backdrop-blur-xs shadow-xs"
-              >
-                <AccordionTrigger className="hover:no-underline py-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left w-full pr-4">
-                    <span className="font-semibold text-foreground text-sm">{topic.title}</span>
-                    {topic.badge && (
-                      <Badge variant="outline" className="text-[10px] self-start sm:self-auto font-mono">
-                        {topic.badge}
-                      </Badge>
-                    )}
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="pt-2 pb-4 border-t border-border/40">
-                  {topic.content}
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
-        )}
+      <div role="group" aria-label="Filter topics by category" className="flex flex-wrap gap-2">
+        {CATEGORIES.map((c) => {
+          const active = selectedCategory === c.value;
+          return (
+            <button
+              key={c.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setSelectedCategory(c.value)}
+              className={cn(
+                "min-h-9 px-3 rounded-full border text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                active
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-card text-muted-foreground border-border hover:text-foreground hover:bg-muted"
+              )}
+            >
+              {c.label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Quick API / Live Links Card */}
+      {filteredTopics.length === 0 ? (
+        <Card className="p-8 text-center text-muted-foreground">
+          <CircleHelp className="size-8 mx-auto mb-2 text-muted-foreground/60" aria-hidden="true" />
+          <p className="text-sm font-medium">No topics match your search.</p>
+          <p className="text-xs mt-1">Try &quot;calibration&quot;, &quot;camera&quot; or &quot;PERCLOS&quot;.</p>
+        </Card>
+      ) : (
+        <Accordion type="single" collapsible className="space-y-3">
+          {filteredTopics.map((topic) => (
+            <AccordionItem
+              key={topic.id}
+              value={topic.id}
+              className="border border-border/80 rounded-xl px-4 bg-card shadow-xs last:border-b"
+            >
+              <AccordionTrigger className="hover:no-underline py-3.5 gap-3">
+                <span className="flex flex-col gap-1 text-left min-w-0">
+                  <span className="font-semibold text-foreground text-sm text-pretty">{topic.title}</span>
+                  <span className="text-xs font-normal text-muted-foreground text-pretty">{topic.summary}</span>
+                </span>
+                <Badge variant="outline" className="hidden md:inline-flex ml-auto shrink-0 text-[10px] font-normal">
+                  {categoryLabel(topic.category)}
+                </Badge>
+              </AccordionTrigger>
+              <AccordionContent className="pt-3 pb-4 border-t border-border/40">{topic.content}</AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      )}
+
       <Card className="border-border/80 bg-muted/20">
-        <CardContent className="p-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
-              <Terminal className="size-5" />
+        <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
+              <Terminal className="size-5" aria-hidden="true" />
             </div>
-            <div>
-              <div className="font-semibold text-foreground">Interactive FastAPI Swagger Documentation</div>
-              <div className="text-muted-foreground">Inspect raw DTO schemas, REST endpoints, and WebSocket specifications.</div>
+            <div className="min-w-0">
+              <div className="font-semibold text-foreground">Backend API reference</div>
+              <div className="text-muted-foreground text-pretty">
+                REST endpoints and WebSocket messages of the Python service.
+              </div>
             </div>
           </div>
-          <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 shrink-0">
+          <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-8 gap-1.5 shrink-0 self-start sm:self-auto">
             <a href="https://driveguard-x048.onrender.com/docs" target="_blank" rel="noopener noreferrer">
-              Open /docs <ExternalLink className="size-3.5" />
+              Open API docs <ExternalLink className="size-3.5" aria-hidden="true" />
             </a>
           </Button>
         </CardContent>

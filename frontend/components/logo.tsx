@@ -2,9 +2,12 @@ import Image from "next/image";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export const LOGO_BLACK_BG = "/logo-black-bg.png";
-export const LOGO_WHITE_BG = "/logo-white-bg.png";
-export const LOGO_WITHOUT_BG = "/logo-without-bg.png";
+// "Zone reticle" mark: open ring = windscreen, ticks = LEFT_MIRROR / RIGHT_MIRROR /
+// DASHBOARD calibration zones, pupil = CENTER, amber bar = closing eyelid.
+// Vector sources; PNG rasters of the same art remain in /public for external use.
+export const LOGO_BLACK_BG = "/logo-tile-dark.svg";
+export const LOGO_WHITE_BG = "/logo-tile-light.svg";
+export const LOGO_WITHOUT_BG = "/logo-mark-light.svg";
 
 export interface LogoProps extends React.HTMLAttributes<HTMLDivElement> {
   size?: number;
@@ -21,9 +24,9 @@ export interface LogoProps extends React.HTMLAttributes<HTMLDivElement> {
  * DriveGuard Brand Logo Component
  *
  * Automatically renders brand logo assets based on the active theme:
- * - Light Mode: /logo-white-bg.png
- * - Dark Mode:  /logo-black-bg.png
- * - Transparent: /logo-without-bg.png
+ * - Light Mode: /logo-tile-light.svg
+ * - Dark Mode:  /logo-tile-dark.svg
+ * - Transparent: /logo-mark-light.svg
  *
  * Built with Next.js Image and zero-flicker CSS theme switching.
  */
@@ -57,6 +60,7 @@ export function Logo({
           height={finalHeight}
           className={cn("w-full h-full object-contain", imageClassName)}
           priority={priority}
+          unoptimized
         />
       </div>
     );
@@ -78,6 +82,7 @@ export function Logo({
           height={finalHeight}
           className={cn("w-full h-full object-contain", imageClassName)}
           priority={priority}
+          unoptimized
         />
       </div>
     );
@@ -99,6 +104,7 @@ export function Logo({
           height={finalHeight}
           className={cn("w-full h-full object-contain", imageClassName)}
           priority={priority}
+          unoptimized
         />
       </div>
     );
@@ -123,6 +129,7 @@ export function Logo({
         height={finalHeight}
         className={cn("w-full h-full object-contain dark:hidden", imageClassName)}
         priority={priority}
+        unoptimized
       />
       {/* Dark Theme Logo */}
       <Image
@@ -132,6 +139,7 @@ export function Logo({
         height={finalHeight}
         className={cn("w-full h-full object-contain hidden dark:block", imageClassName)}
         priority={priority}
+        unoptimized
       />
     </div>
   );

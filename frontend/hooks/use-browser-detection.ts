@@ -67,9 +67,9 @@ export function useBrowserDetection(options: UseBrowserDetectionOptions = {}) {
   const [syncStatus, setSyncStatus] = useState<PersistenceSyncStatus>("synced");
   const [profileSyncStatus, setProfileSyncStatus] =
     useState<BrowserProfileSyncState>("LOCAL_ONLY");
-  const [storageMode, setStorageMode] = useState<BrowserProfileStorageMode>(
-    profileStore.storageMode
-  );
+  // Same initial value on server and client (avoids a hydration mismatch); the profile
+  // hydration effect below replaces it with profileStore.storageMode after mount.
+  const [storageMode, setStorageMode] = useState<BrowserProfileStorageMode>("INDEXED_DB");
   const [activeProfile, setActiveProfile] = useState<DriverBehaviourProfileData | null>(null);
   const [isCalibrated, setIsCalibrated] = useState<boolean>(false);
   const [recordedFrameCount, setRecordedFrameCount] = useState<number>(0);
