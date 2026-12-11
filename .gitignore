@@ -70,5 +70,12 @@ skills-lock.json
 data/
 
 # Local report binaries
-docs/DriveGuard_Graduation_Project_I_Report.docx
+docs/DriveGuard_Graduation_Project_I_Report*
+
+# Office lock files (created while a document is open)
+~$*
+
+# Poster build output: Chrome profile and the PNG export_poster.py regenerates
+docs/poster/.chrome-tmp/
+docs/poster/*_300dpi.png
 
