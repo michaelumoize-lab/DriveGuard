@@ -1,0 +1,5 @@
+# GitHub language statistics (Linguist): count the DriveGuard system code only.
+# The research notebook keeps its saved outputs (plots, logs) as evidence for the
+# legacy mobilenetv3_eye.onnx weights; those bytes are not application code.
+backend/research/** linguist-documentation
+*.ipynb linguist-detectable=false
