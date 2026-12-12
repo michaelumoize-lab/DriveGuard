@@ -123,7 +123,7 @@ def _base_config(args: argparse.Namespace) -> VideoRunConfig:
 
 
 def _preview(args: argparse.Namespace) -> PreviewOptions:
-    return PreviewOptions(enabled=args.preview, realtime=args.realtime, hud_mode=args.hud_mode)
+    return PreviewOptions(enabled=args.preview, realtime=args.realtime, hud_mode=args.hud_mode, layout=args.layout)
 
 
 def run_single(args: argparse.Namespace) -> int:
@@ -244,6 +244,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--preview", action="store_true", help="Show the live HUD while processing (same view as the webcam launcher)")
     parser.add_argument("--realtime", action="store_true", help="With --preview: play at the video's own speed")
     parser.add_argument("--hud-mode", choices=["driver", "diagnostics"], default="diagnostics", help="Initial HUD view (toggle with d)")
+    parser.add_argument(
+        "--layout",
+        choices=["overlay", "dashboard", "driver"],
+        default="overlay",
+        help="With --preview: 'overlay' (default), 'dashboard' (detailed) or 'driver' view (cycle with l)",
+    )
     return parser
 
 

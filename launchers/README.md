@@ -43,11 +43,84 @@ URL resolution priority:
    ```
 4. **Configuration File**: Saved in `launchers/phone_url.txt` after every selection.
 
+### Phone over USB (Android)
+
+Steadier than Wi-Fi and charges the phone. One-time setup: turn on **USB debugging** on the phone
+(Developer options), install Google's Android SDK Platform-Tools (`adb`), plug in and allow the
+prompt. Then start DroidCam / IP Webcam on the phone and use a `127.0.0.1` URL:
+
+```cmd
+launchers\01_run_phone_camera.bat http://127.0.0.1:8080/video
+```
+
+For a `127.0.0.1` / `localhost` URL, `01_run_phone_camera.bat` renews the adb port forward
+(`adb forward tcp:<port> tcp:<port>`) on every run, because the forward is lost whenever the phone
+reconnects. It finds `adb` via `DRIVEGUARD_ADB`, `PATH`, `C:\platform-tools` or the Android SDK
+folder, and only warns (`[USB] ...`) if adb or the phone is missing. The `.ps1` launcher does not
+do this yet.
+
+---
+
+## Detailed and Driver Views
+
+Both camera launchers open in the full-window **detailed view**. Pick another view at start with
+`--layout`:
+
+```cmd
+02_run_laptop_webcam.bat --layout driver
+02_run_laptop_webcam.bat --layout overlay
+01_run_phone_camera.bat 1 --layout driver
+```
+
+- **Detailed view** (`dashboard`): the camera in the centre with the driver status, PERCLOS gauge,
+  a live 30-second EAR trace, the alert timers (eyes closed / off-road / head down), head pose,
+  blink and yawn statistics, a session timeline, time in each alert state and recent alerts around it.
+  **`d`** swaps the bottom row for diagnostics.
+- **Driver view** (`driver`): a large camera with only the state, a short plain-English cause and four
+  gauges (PERCLOS, eyes closed, off-road, head down) filling toward their limits. The gauge behind
+  the current alert lights up; the engine's full reason stays in the footer.
+
+Limits shown come from the running engine and follow the sensitivity preset (and the longer
+mirror-zone off-road limit). Press **`l`** to cycle detailed -> driver -> overlay and **`h`** for the
+list of every key. Both views are drawn at the window's own pixel size, so text stays sharp at any
+window size or display scaling. The same flag works for the video-file preview
+(`scripts/run_video_eval.py ... --preview --layout driver`), which still opens in the overlay by default.
+
 ---
 
 ## Keyboard Controls While Previewing
 
+The window opens on a **READY** screen showing the live camera, so you can frame the shot and start a
+screen recorder first. Nothing is measured until you start: no session time, alerts or statistics.
+
+- **`SPACE`** : Start monitoring, then pause / resume. Pausing returns to the camera screen (PAUSED,
+  with the session time so far) and silences any alarm. The session clock and totals leave out paused
+  time, and the alert logic starts fresh on resume, so a long pause cannot raise a false alert.
+  Finish or cancel calibration before pausing. Start at once with `--autostart` (headless runs
+  always do).
+- **`l`** : Switch view (detailed -> driver -> overlay).
+- **`h`** : Show / hide the list of every key (detailed and driver views).
+- **`t`** : Test the alert sounds while parked: attention, warning, critical and the camera tone.
+  Needs audio on (**`a`**); a real alert always cuts in.
 - **`m`** : Toggle horizontal mirror flip on/off live in real time.
 - **`s`** : Save a diagnostic snapshot PNG to disk.
 - **`r`** : Start / stop session recording (MP4 video + CSV/JSONL telemetry in `data/recordings/`). Recording is **off by default**; you can also start it at launch with `--record` (e.g. `02_run_laptop_webcam.bat --record`).
 - **`q`** or **`ESC`** : Exit cleanly and print performance summary.
+
+## Alert Sounds
+
+Beeps only, no speech: a spoken phrase could still be playing after the driver was already back to
+normal. One tone family; urgency rises through rhythm and pitch, not just volume. The screen shows
+the reason.
+
+| Level | Tone |
+| --- | --- |
+| Attention | soft rising two-note chime |
+| Warning | three firm beeps |
+| Critical | alternating high alarm, looped until the driver recovers (still sounds when muted) |
+| Camera can't see you / poor view | two falling low tones |
+
+Recovery is silent: the alarm stopping is the cue. Regenerate the tones with
+`.venv311\Scripts\python.exe scripts/generate_audio_assets.py` (Windows). That script also renders
+short Zira phrases per alert reason; they stay on disk for `AudioWarningEngine(voice_enabled=True)`,
+but the live monitor does not play them. The browser engine keeps its own Web Audio tones.

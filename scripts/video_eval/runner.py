@@ -48,6 +48,17 @@ DEFAULT_CALIBRATION_WINDOW_S = 60.0
 _BANNER_HOLD_S = 5.0
 # Height of the video-position strip drawn under the HUD in the preview window.
 _PREVIEW_STRIP_PX = 30
+# Keys of the preview window, for the full-window views' footer and [H] panel: (key, label, in footer).
+_PREVIEW_HOTKEYS = (
+    ("SPACE", "pause", True),
+    ("L", "view", True),
+    ("P", "guide", True),
+    ("Q", "quit", True),
+    ("D", "diagnostics", False),
+    ("W", "face mesh", False),
+    ("E", "eye landmarks", False),
+    ("H", "all keys", True),
+)
 
 
 @dataclass
@@ -81,6 +92,7 @@ class PreviewOptions:
     draw_mesh: bool = False
     draw_eyes: bool = True
     show_position_guide: bool = False
+    layout: str = "overlay"  # "overlay" or "dashboard" (toggle with l)
 
 
 @dataclass
@@ -302,7 +314,21 @@ class _Preview:
         self._fps_t = time.monotonic()
         self._fps_n = 0
         self.display_fps = 0.0
+        self._dashboard_state: Any = None
+        self._show_help = False
+        from backend.app.camera.monitor_view import enable_high_dpi_windows
+
+        enable_high_dpi_windows()
         cv2.namedWindow(self.window, cv2.WINDOW_NORMAL)
+        self._size_window()
+
+    def _size_window(self) -> None:
+        if self.options.layout in ("dashboard", "driver"):
+            from backend.app.camera.dashboard_view import DASHBOARD_WINDOW_SIZE
+            from backend.app.camera.monitor_view import scaled_window_size
+
+            width, height = DASHBOARD_WINDOW_SIZE
+            cv2.resizeWindow(self.window, *scaled_window_size(width, height + _PREVIEW_STRIP_PX))
 
     def _strip(self, width: int, video_s: float, frame_index: int) -> np.ndarray:
         strip = np.full((_PREVIEW_STRIP_PX, width, 3), 24, dtype=np.uint8)
@@ -312,12 +338,21 @@ class _Preview:
         total = format_mmss(self.total_s) if self.total_s else "--:--"
         mode = "REAL-TIME" if self.options.realtime else "FAST"
         state = "PAUSED  " if self.paused else ""
-        text = f"{state}VIDEO {format_mmss(video_s)} / {total}  frame {frame_index}  [{mode}]  space=pause q=quit d/w/e/p=view"
+        text = f"{state}VIDEO {format_mmss(video_s)} / {total}  frame {frame_index}  [{mode}]  space=pause q=quit d/w/e/p=view l=layout h=keys"
         cv2.putText(strip, text, (8, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (230, 230, 230), 1, cv2.LINE_AA)
         return strip
 
     def show(self, frame: np.ndarray, frame_res: Any, service: Any, video_s: float, frame_index: int, title: str) -> None:
-        from backend.app.camera.monitor_view import MonitorViewOptions, MonitorViewSourceInfo, render_monitor_frame
+        from backend.app.camera.dashboard_view import DashboardState
+        from backend.app.camera.monitor_view import (
+            MonitorViewOptions,
+            MonitorViewSourceInfo,
+            render_monitor_frame,
+            window_canvas_size,
+        )
+
+        if self._dashboard_state is None:
+            self._dashboard_state = DashboardState()
 
         if frame_res.calibration_status_message:
             self.banner = frame_res.calibration_status_message
@@ -350,6 +385,13 @@ class _Preview:
                 hud_mode=self.options.hud_mode,
                 calibration_banner=self.banner,
                 ear_history=self.ear_history,
+                layout=self.options.layout,
+                dashboard_state=self._dashboard_state,
+                show_help=self._show_help,
+                hotkeys=_PREVIEW_HOTKEYS,
+                canvas_size=(
+                    window_canvas_size(self.window, _PREVIEW_STRIP_PX) if self.options.layout in ("dashboard", "driver") else None
+                ),
             ),
         )
         canvas = np.vstack([hud, self._strip(hud.shape[1], video_s, frame_index)])
@@ -369,6 +411,13 @@ class _Preview:
             self.options.draw_eyes = not self.options.draw_eyes
         elif key in (ord("p"), ord("P")):
             self.options.show_position_guide = not self.options.show_position_guide
+        elif key in (ord("l"), ord("L")):
+            from backend.app.camera.monitor_view import next_layout
+
+            self.options.layout = next_layout(self.options.layout)
+            self._size_window()
+        elif key in (ord("h"), ord("H")):
+            self._show_help = not self._show_help
 
     def _pace_and_handle_keys(self, video_s: float, redraw: Callable[[], None]) -> None:
         self._handle_key(cv2.waitKey(1) & 0xFF)

@@ -68,6 +68,8 @@ class AlertDispatcher:
         # State tracking for deduplication & cooldowns
         self._last_announced_state: Optional[AlertState] = None
         self._last_announced_ts_ms: Dict[AlertState, float] = {}
+        # Reason of the last announcement, so CRITICAL reminders repeat the same phrase.
+        self._last_announced_reason_code: Optional[str] = None
         self._last_critical_reminder_log_ts_ms: Optional[float] = None
         self._listeners: List[Callable[[AlertTransition], None]] = []
 
@@ -201,6 +203,9 @@ class AlertDispatcher:
                 self._last_announced_state = AlertState.NORMAL
                 announcement_requested = True
                 skip_reason = self._recovery_voice_skip_reason(transition)
+                if skip_reason is None and not getattr(self.audio_engine, "voice_enabled", True):
+                    # Tones-only mode: recovery is silent (the alarm stopping is the cue).
+                    skip_reason = "SKIPPED_TONES_ONLY"
                 if skip_reason is not None:
                     playback_status = skip_reason
                 elif audio_enabled:
@@ -219,6 +224,7 @@ class AlertDispatcher:
                         state=transition.new_state,
                         timestamp_ms=transition.timestamp_ms,
                         force=is_severity_escalation,
+                        reason_code=transition.reason_code,
                     )
                     playback_status = "SUCCESS" if queued else "SKIPPED_COOLDOWN"
 
@@ -269,6 +275,7 @@ class AlertDispatcher:
                         state=AlertState.CRITICAL,
                         timestamp_ms=timestamp_ms,
                         force=True,
+                        reason_code=self._last_announced_reason_code,
                     )
                     playback_status = "SUCCESS" if queued else "FAILED"
                     if queued:
@@ -305,9 +312,11 @@ class AlertDispatcher:
         state: AlertState,
         timestamp_ms: float,
         force: bool = False,
+        reason_code: Optional[str] = None,
     ) -> bool:
         """
         Evaluate cooldown and enqueue audio alert if eligible.
+        ``reason_code`` selects the phrase that names the cause (see AudioWarningEngine).
         """
         last_announced_ts = self._last_announced_ts_ms.get(state)
         cooldown = self._get_cooldown_for_state(state)
@@ -322,14 +331,24 @@ class AlertDispatcher:
             return False
 
         # Enqueue with both tone and voice
-        queued = self.audio_engine.enqueue_alert(
-            state=state,
-            timestamp_ms=timestamp_ms,
-            play_tone=True,
-            play_voice=True,
-        )
+        if reason_code is not None:
+            queued = self.audio_engine.enqueue_alert(
+                state=state,
+                timestamp_ms=timestamp_ms,
+                play_tone=True,
+                play_voice=True,
+                reason_code=reason_code,
+            )
+        else:
+            queued = self.audio_engine.enqueue_alert(
+                state=state,
+                timestamp_ms=timestamp_ms,
+                play_tone=True,
+                play_voice=True,
+            )
 
         if queued:
+            self._last_announced_reason_code = reason_code
             self._last_announced_state = state
             self._last_announced_ts_ms[state] = timestamp_ms
 

@@ -14,8 +14,12 @@ Usage:
   python scripts/run_camera_test.py --url http://192.168.1.50:8080/video
 
 Controls:
+  SPACE      : Start monitoring (the window opens on a READY screen), then pause / resume
   'q' or ESC : Exit gracefully and display performance summary
   's'        : Save diagnostic snapshot PNG to disk
+  'l'        : Switch view (detailed -> driver -> overlay; opens in detailed, pick another with --layout)
+  'h'        : Show / hide the list of every key (detailed and driver views)
+  't'        : Test alert sounds (plays the attention, warning, critical and camera tones once)
 """
 
 from __future__ import annotations
@@ -52,10 +56,18 @@ from backend.app.camera.desktop_hud import (
     truncate_middle,
 )
 from backend.app.camera.frame_quality import FrameQualityResult, QualityStatus
+from backend.app.camera.dashboard_view import DASHBOARD_WINDOW_SIZE, DashboardState
 from backend.app.camera.monitor_view import (
+    CANVAS_LAYOUTS,
+    LAYOUT_DASHBOARD,
+    LAYOUTS,
     MonitorViewOptions,
     MonitorViewSourceInfo,
+    next_layout,
+    enable_high_dpi_windows,
     render_monitor_frame,
+    scaled_window_size,
+    window_canvas_size,
 )
 from backend.app.camera.positioning_guide import (
     CAMERA_MOUNT_ANGLED,
@@ -65,6 +77,7 @@ from backend.app.camera.positioning_guide import (
     get_camera_mount_limits,
 )
 from backend.app.camera.session_recorder import SessionRecorder
+from backend.app.camera.standby_view import render_standby_frame
 from backend.app.features import DriverFeatureExtractor, DriverFeatures
 from backend.app.intelligence import DrowsinessAssessment
 from backend.app.services.frame_adapters import CameraFrameAdapter
@@ -104,6 +117,8 @@ def run_benchmark(
     cnn_shadow_hz: float = 15.0,
     hud_mode: str = "driver",
     camera_mount: str = "auto",
+    layout: str = LAYOUT_DASHBOARD,
+    autostart: bool = False,
 ) -> int:
     """
     Executes the camera capture verification loop for webcams or phone streams.
@@ -138,12 +153,22 @@ def run_benchmark(
         actual_res = camera.get_actual_resolution()
         window_name = f"DriveGuard Live Monitor [{safe_identifier}]"
 
+        current_layout: str = layout if layout in LAYOUTS else LAYOUT_DASHBOARD
+        dashboard_state = DashboardState()
+
+        def size_window_for_layout() -> None:
+            if current_layout in CANVAS_LAYOUTS:
+                cv2.resizeWindow(window_name, *scaled_window_size(*DASHBOARD_WINDOW_SIZE))
+            else:
+                # Avoid zero or invalid dimensions
+                w = actual_res[0] if actual_res[0] > 0 else target_width
+                h = actual_res[1] if actual_res[1] > 0 else target_height
+                cv2.resizeWindow(window_name, *scaled_window_size(w, h))
+
         if not headless:
+            enable_high_dpi_windows()
             cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
-            # Avoid zero or invalid dimensions
-            w = actual_res[0] if actual_res[0] > 0 else target_width
-            h = actual_res[1] if actual_res[1] > 0 else target_height
-            cv2.resizeWindow(window_name, w, h)
+            size_window_for_layout()
 
         # Initialize authoritative LocalMonitoringService (encapsulates quality, landmarker,
         # feature extractor, calibration, drowsiness engine, alert manager/dispatcher, shadow worker)
@@ -195,6 +220,7 @@ def run_benchmark(
         draw_mesh: bool = False
         draw_eyes: bool = True
         show_position_guide: bool = not start_calibrating
+        show_help: bool = False
         current_hud_mode: str = "diagnostics" if hud_mode == "diagnostics" else "driver"
         ear_history: Deque[float] = deque(maxlen=60)
         latest_quality: Optional[FrameQualityResult] = None
@@ -231,6 +257,13 @@ def run_benchmark(
             else:
                 logger.warning("Failed to auto-start session recorder.")
 
+        # Standby: the window opens on a READY screen with the live camera; frames reach the engine
+        # only after SPACE, so session time and alerts start when the driver is ready (e.g. once a
+        # screen recorder is running). SPACE pauses and resumes. Headless runs start at once.
+        standby = not (autostart or headless)
+        session_started = False
+        standby_cache: dict = {}
+
         while True:
             loop_now = time.monotonic()
 
@@ -250,6 +283,36 @@ def run_benchmark(
                         logger.info("Preview window closed by user.")
                         break
                 time.sleep(0.005)
+                continue
+
+            if standby:
+                cv2.imshow(window_name, render_standby_frame(
+                    frame=packet.frame,
+                    service=monitoring_service,
+                    paused=session_started,
+                    clock_s=dashboard_state.session_clock_s(),
+                    canvas_size=window_canvas_size(window_name),
+                    cache=standby_cache,
+                ))
+                key = cv2.waitKey(1) & 0xFF
+                if key in (27, ord("q"), ord("Q")):
+                    logger.info("User requested termination.")
+                    break
+                if cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1:
+                    logger.info("Preview window closed by user.")
+                    break
+                if key == 32:  # SPACE
+                    if session_started:
+                        monitoring_service.resume_monitoring()
+                        logger.info("Monitoring resumed.")
+                    else:
+                        logger.info("Monitoring started.")
+                    standby = False
+                    session_started = True
+                elif key in (ord("a"), ord("A")):
+                    monitoring_service.toggle_audio(timestamp_ms=packet.timestamp_ms)
+                elif key in (ord("t"), ord("T")):
+                    monitoring_service.preview_audio(timestamp_ms=packet.timestamp_ms)
                 continue
 
             total_frames_displayed += 1
@@ -334,6 +397,12 @@ def run_benchmark(
                             session_recorder.frame_count,
                         ) if session_recorder is not None else None,
                         ear_history=ear_history,
+                        layout=current_layout,
+                        dashboard_state=dashboard_state,
+                        show_help=show_help,
+                        canvas_size=(
+                            window_canvas_size(window_name) if current_layout in CANVAS_LAYOUTS else None
+                        ),
                     ),
                 )
                 cv2.imshow(window_name, hud_frame)
@@ -345,6 +414,15 @@ def run_benchmark(
                 if cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1:
                     logger.info("Preview window closed by user.")
                     break
+                elif key == 32:  # SPACE: pause (back to the standby screen)
+                    if monitoring_service.calibration_session is not None:
+                        audio_feedback_banner_text = "FINISH OR CANCEL CALIBRATION [C] BEFORE PAUSING"
+                        audio_feedback_banner_until = loop_now + 3.0
+                    else:
+                        monitoring_service.pause_monitoring()
+                        dashboard_state.pause()
+                        standby = True
+                        logger.info("Monitoring paused.")
                 elif key in (ord("d"), ord("D")):
                     current_hud_mode = "diagnostics" if current_hud_mode == "driver" else "driver"
                     audio_feedback_banner_text = (
@@ -352,6 +430,12 @@ def run_benchmark(
                     )
                     audio_feedback_banner_until = loop_now + 2.0
                     logger.info("HUD view mode toggled to: %s", current_hud_mode)
+                elif key in (ord("l"), ord("L")):
+                    current_layout = next_layout(current_layout)
+                    size_window_for_layout()
+                    audio_feedback_banner_text = f"LAYOUT: {current_layout.upper()}"
+                    audio_feedback_banner_until = loop_now + 2.0
+                    logger.info("Monitor layout toggled to: %s", current_layout)
                 elif key in (ord("v"), ord("V")):
                     target_mount = (
                         CAMERA_MOUNT_ANGLED
@@ -390,6 +474,16 @@ def run_benchmark(
                         "Eye CNN Shadow Observer toggled to: %s",
                         "ENABLED" if new_shadow else "MUTED",
                     )
+                elif key in (ord("t"), ord("T")):
+                    if monitoring_service.preview_audio(timestamp_ms=packet.timestamp_ms):
+                        audio_feedback_banner_text = "TESTING ALERT SOUNDS: attention, warning, critical, camera"
+                    elif not monitoring_service.audio_available:
+                        audio_feedback_banner_text = "NO AUDIO DEVICE - CANNOT TEST SOUNDS"
+                    elif monitoring_service.alert_dispatcher is not None and not monitoring_service.alert_dispatcher.is_audio_enabled:
+                        audio_feedback_banner_text = "AUDIO MUTED - PRESS [A] TO UNMUTE, THEN [T]"
+                    else:
+                        audio_feedback_banner_text = "SOUND TEST SKIPPED - AN ALERT IS PLAYING"
+                    audio_feedback_banner_until = loop_now + 4.0
                 elif key in (ord("a"), ord("A")):
                     new_audio_state = monitoring_service.toggle_audio(timestamp_ms=packet.timestamp_ms)
                     audio_feedback_banner_text = (
@@ -416,6 +510,8 @@ def run_benchmark(
                         calibration_banner_text = "CALIBRATION FAILED: Cancelled by user"
                         calibration_banner_until = loop_now + 5.0
                         logger.info("Cancelled ongoing calibration.")
+                elif key in (ord("h"), ord("H")):
+                    show_help = not show_help
                 elif key in (ord("p"), ord("P")):
                     show_position_guide = not show_position_guide
                     logger.info("Camera positioning guide toggled: %s", show_position_guide)
@@ -637,6 +733,20 @@ def main() -> None:
         choices=["auto", "webcam", "angled"],
         help="Camera mount mode: 'webcam' (centered ±8°), 'angled' (oblique ±32°), or 'auto' (default: auto)",
     )
+    parser.add_argument(
+        "--layout",
+        type=str,
+        default=LAYOUT_DASHBOARD,
+        choices=list(LAYOUTS),
+        help="Window view: 'dashboard' (detailed view, camera in the centre; default), 'driver' (large "
+        "camera with the state and alert gauges) or 'overlay' (panels on the camera frame). Cycle with 'l'.",
+    )
+    parser.add_argument(
+        "--autostart",
+        action="store_true",
+        help="Start monitoring at once instead of opening on the READY screen (SPACE starts and pauses). "
+        "Headless runs always start at once.",
+    )
 
     args = parser.parse_args()
 
@@ -666,6 +776,8 @@ def main() -> None:
             cnn_shadow_hz=args.cnn_shadow_hz,
             hud_mode="diagnostics" if args.diagnostics else "driver",
             camera_mount=args.mount,
+            layout=args.layout,
+            autostart=args.autostart,
         )
     )
 

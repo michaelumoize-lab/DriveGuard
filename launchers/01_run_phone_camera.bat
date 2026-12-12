@@ -120,6 +120,12 @@ if "!FIRST_CHAR!"=="1" (
 (> "%~dp0phone_url.txt" echo !PHONE_URL!)
 
 :RUN_STREAM
+:: USB phone stream: a 127.0.0.1 / localhost URL means the phone streams over USB through an
+:: adb port forward. The forward is lost whenever the phone reconnects, so renew it every run.
+set "IS_USB="
+echo(%PHONE_URL%| findstr /i /c:"://127.0.0.1:" /c:"://localhost:" >nul && set "IS_USB=1"
+if defined IS_USB call :ENSURE_ADB_FORWARD
+
 echo.
 echo Connecting to stream: %PHONE_URL%
 echo Tip: Press 'm' in preview window to toggle mirror on/off
@@ -134,3 +140,38 @@ if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] Camera runner exited with error code %ERRORLEVEL%.
     pause
 )
+goto :EOF
+
+:: ---------------------------------------------------------------------------
+:: Renew the adb port forward for a USB phone stream (never fatal: the stream
+:: open still reports a clear error if the phone is not reachable).
+:: adb is looked up in: DRIVEGUARD_ADB, PATH, C:\platform-tools, Android SDK.
+:: ---------------------------------------------------------------------------
+:ENSURE_ADB_FORWARD
+set "ADB_EXE="
+if defined DRIVEGUARD_ADB if exist "%DRIVEGUARD_ADB%" set "ADB_EXE=%DRIVEGUARD_ADB%"
+if not defined ADB_EXE for /f "delims=" %%A in ('where adb 2^>nul') do if not defined ADB_EXE set "ADB_EXE=%%A"
+if not defined ADB_EXE if exist "C:\platform-tools\adb.exe" set "ADB_EXE=C:\platform-tools\adb.exe"
+if not defined ADB_EXE if exist "%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe" set "ADB_EXE=%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"
+if not defined ADB_EXE (
+    echo [USB] adb not found - skipping the USB port forward. Set DRIVEGUARD_ADB to the full path of adb.exe.
+    exit /b 0
+)
+set "USB_PORT="
+for /f "tokens=3 delims=:/" %%P in ("%PHONE_URL%") do set "USB_PORT=%%P"
+if not defined USB_PORT (
+    echo [USB] No port in %PHONE_URL% - skipping the USB port forward.
+    exit /b 0
+)
+"%ADB_EXE%" get-state >nul 2>&1
+if errorlevel 1 (
+    echo [USB] No phone found by adb. Plug the phone in and allow USB debugging, then try again.
+    exit /b 0
+)
+"%ADB_EXE%" forward tcp:%USB_PORT% tcp:%USB_PORT% >nul 2>&1
+if errorlevel 1 (
+    echo [USB] adb could not forward port %USB_PORT%.
+) else (
+    echo [USB] Phone linked over USB on port %USB_PORT%.
+)
+exit /b 0

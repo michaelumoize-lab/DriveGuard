@@ -134,7 +134,7 @@ export function InspectorWorkspace({
         onValueChange={(v) => onTabChange(v as InspectorTab)}
         className="w-full space-y-3"
       >
-        <TabsList className="grid grid-cols-2 xs:grid-cols-4 w-full h-auto gap-1 p-1 rounded-xl bg-muted/60 border border-border/80">
+        <TabsList className="grid grid-cols-2 xs:grid-cols-4 w-full h-auto group-data-horizontal/tabs:h-auto gap-1 p-1 rounded-xl bg-muted/60 border border-border/80">
           <TabsTrigger
             value="overview"
             className="min-h-11 sm:min-h-8 text-xs font-medium rounded-lg gap-1.5 cursor-pointer"

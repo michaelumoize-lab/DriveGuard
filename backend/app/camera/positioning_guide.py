@@ -129,6 +129,7 @@ def evaluate_camera_position(
     frame_width: int = 1280,
     frame_height: int = 720,
     camera_mount: str = CAMERA_MOUNT_ANGLED,
+    is_calibrated: bool = False,
 ) -> CameraPositioningResult:
     """
     Evaluates real-time camera alignment for either:
@@ -298,7 +299,9 @@ def evaluate_camera_position(
         else:
             primary = opt_feedback
     else:
-        primary = f"Position optimal ({yaw:+.0f}° yaw, {pitch:+.0f}° pitch)! Press 'c' to calibrate."
+        primary = f"Position optimal ({yaw:+.0f}° yaw, {pitch:+.0f}° pitch)"
+        # Only ask for calibration when there is no profile yet (``is_calibrated`` from the caller).
+        primary += "." if is_calibrated else "! Press 'c' to calibrate."
 
     return CameraPositioningResult(
         is_optimal=is_optimal,

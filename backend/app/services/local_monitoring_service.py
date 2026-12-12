@@ -510,7 +510,8 @@ class LocalMonitoringService:
             self._audio_engine: Optional[AudioWarningEngine] = (
                 audio_engine
                 if audio_engine is not None
-                else (AudioWarningEngine() if enable_audio else None)
+                # Beeps only: a spoken phrase often outlasted the event it described.
+                else (AudioWarningEngine(voice_enabled=False) if enable_audio else None)
             )
             self.alert_dispatcher: Optional[AlertDispatcher] = AlertDispatcher(
                 audio_engine=self._audio_engine,
@@ -784,6 +785,40 @@ class LocalMonitoringService:
             active_state=self.alert_manager.current_state,
             timestamp_ms=timestamp_ms,
         )
+
+    def pause_monitoring(self) -> None:
+        """
+        Silence alert audio when the live view is paused (frames then stop reaching the engine).
+        The continuous CRITICAL siren would otherwise keep looping with nothing to stop it.
+        """
+        engine = getattr(self, "_audio_engine", None)
+        if engine is None:
+            return
+        stop_siren = getattr(engine, "stop_critical_siren", None)
+        if stop_siren is not None:
+            stop_siren()
+        silence = getattr(engine, "silence_above", None)
+        if silence is not None:
+            silence(0)
+
+    def resume_monitoring(self) -> None:
+        """
+        Start the short-term alert logic fresh after a pause, using the existing reset methods (no
+        detection math changes). Without this, an eye closure or head turn seen on both sides of
+        a long pause could be measured across it and raise an alert at once. Calibration, the
+        session totals and the feature history are kept; unobserved paused time is not counted
+        (the aggregates restart their clock from the next frame).
+        """
+        self.drowsiness_engine.reset()
+        self.alert_manager.reset()
+        self._session_aggregates.reset_clock()
+
+    def preview_audio(self, timestamp_ms: float = 0.0) -> bool:
+        """Play every alert sound once (volume check while parked). False if muted, busy or no audio."""
+        if self.alert_dispatcher is None:
+            return False
+        preview = getattr(self.alert_dispatcher.audio_engine, "preview_sounds", None)
+        return bool(preview(timestamp_ms=timestamp_ms)) if preview is not None else False
 
     def toggle_shadow(self) -> bool:
         """Toggle passive non-authoritative Eye CNN shadow observer."""

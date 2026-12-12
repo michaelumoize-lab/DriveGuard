@@ -23,11 +23,11 @@ set PYTHONFAULTHANDLER=1
 ".\.venv311\Scripts\python.exe" scripts/run_camera_test.py --device 0 --mount webcam %*
 set "DG_EXIT=%ERRORLEVEL%"
 
-echo.
+rem Keep the window open only when something went wrong, so the error stays readable.
+rem A clean exit (q / ESC / closing the preview) closes this terminal too.
 if not "%DG_EXIT%"=="0" (
+    echo.
     echo [ERROR] Camera runner exited with error code %DG_EXIT%.
-) else (
-    echo DriveGuard exited normally.
+    pause
 )
-pause
-endlocal
+endlocal & exit /b %DG_EXIT%
