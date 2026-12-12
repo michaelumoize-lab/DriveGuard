@@ -34,6 +34,21 @@ from backend.app.alerts.alert_state import AlertState
 logger = logging.getLogger("driveguard.audio_engine")
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+
+# Alert reasons about the camera, not the driver: they get the low "system" tone instead of the
+# drowsiness tone of their alert level, so they never sound like a fatigue alarm.
+SYSTEM_REASON_CODES = frozenset({"FACE_LOST", "SENSOR_DEGRADED"})
+
+
+def reason_voice_filename(reason_code: Optional[str]) -> Optional[str]:
+    """Voice clip named after the engine's ReasonCode (voice_<reason_code>.wav), or None."""
+    if not reason_code:
+        return None
+    code = str(getattr(reason_code, "value", reason_code)).strip().lower()
+    if not code or not all(ch.isalnum() or ch == "_" for ch in code):
+        return None
+    return f"voice_{code}.wav"
+
 DESKTOP_AUDIO_INSTALL_HINT = (
     "Optional desktop audio dependency 'sounddevice' is not installed. "
     "Install it for local desktop speakers via `pip install -r requirements-desktop-audio.txt` "
@@ -90,12 +105,26 @@ class AudioBackend(Protocol):
         ...
 
 
+def describe_output_device() -> str:
+    """Name and host API of the output device sounddevice plays to by default (for the log)."""
+    try:
+        import sounddevice as sd
+
+        device = sd.query_devices(kind="output")
+        api = sd.query_hostapis(device["hostapi"])["name"]
+        return f"{device['name']} [{api}]"
+    except Exception as exc:  # pragma: no cover - diagnostic only
+        return f"unknown ({exc})"
+
+
 class SoundDeviceAudioBackend:
     """Production audio backend using sounddevice and standard library wave."""
 
     def __init__(self) -> None:
         self._is_playing = False
         self._lock = threading.Lock()
+        # Logged so a screen-recording / wrong-speaker problem can be traced to the device used.
+        logger.info("Alert audio output device: %s", describe_output_device())
 
     def play_wav(self, file_path: Path, interrupt_check: Optional[Callable[[], bool]] = None) -> bool:
         if not file_path.is_file():
@@ -242,8 +271,12 @@ class AudioWarningEngine:
         enabled_by_default: bool = True,
         critical_bypasses_mute: bool = True,
         siren_gap_sec: float = 0.15,
+        voice_enabled: bool = True,
     ) -> None:
         self.assets_dir = assets_dir or ASSETS_DIR
+        # Tones-only mode when False: no spoken phrases (alerts, reminders, recovery). A phrase can
+        # outlast a short event, so the live monitor uses beeps only; the clips stay on disk.
+        self.voice_enabled: bool = bool(voice_enabled)
         self._audio_available_at_start: bool = True
         self.audio_unavailable_reason: Optional[str] = None
         self._consecutive_playback_failures: int = 0
@@ -398,9 +431,12 @@ class AudioWarningEngine:
         play_tone: bool = True,
         play_voice: bool = True,
         custom_message: Optional[str] = None,
+        reason_code: Optional[str] = None,
     ) -> bool:
         """
         Enqueue an alert announcement.
+        ``reason_code`` picks the phrase that says what is wrong (falls back to the level's phrase)
+        and, for camera reasons, the low system tone.
         Handles priority preemption: CRITICAL immediately preempts active lower-priority playback.
         Returns True if item was queued or preemption initiated; False if disabled or rejected.
         """
@@ -413,8 +449,10 @@ class AudioWarningEngine:
             sort_key = max(0, 3 - priority)
 
             # Resolve asset paths
-            tone_path = self._resolve_tone_path(state) if play_tone else None
-            voice_path = self._resolve_voice_path(state) if play_voice else None
+            tone_path = self._resolve_tone_path(state, reason_code) if play_tone else None
+            voice_path = (
+                self._resolve_voice_path(state, reason_code) if play_voice and self.voice_enabled else None
+            )
 
             self._item_counter += 1
             item = AudioQueueItem(
@@ -450,7 +488,7 @@ class AudioWarningEngine:
 
     def enqueue_recovery(self, timestamp_ms: float) -> bool:
         """
-        Enqueue a recovery announcement ("Your alert status has returned to normal").
+        Enqueue the recovery announcement ("Alert cleared").
         Purges obsolete pending warnings from the queue and stops lower active warning playback.
         """
         with self._lock:
@@ -581,6 +619,10 @@ class AudioWarningEngine:
                     voice_ok = self.backend.play_wav(item.voice_file, interrupt_check=should_interrupt)
                     self._record_playback_result(voice_ok, interrupted=should_interrupt())
 
+                # Sound test: a short gap so each level is heard on its own.
+                if item.item_id.startswith("PREVIEW_") and not should_interrupt():
+                    time.sleep(0.6)
+
                 with self._lock:
                     if not should_interrupt():
                         self._last_played_state = item.state
@@ -684,7 +726,51 @@ class AudioWarningEngine:
         for it in retained:
             self._queue.put(it)
 
-    def _resolve_tone_path(self, state: AlertState) -> Optional[Path]:
+    def preview_sounds(self, timestamp_ms: float = 0.0) -> bool:
+        """
+        Queue every alert sound once, quietest first, so the driver can check the volume while
+        parked: each tone (with a sample phrase when voice is on), then the system tone. Plays only when audio is
+        on and nothing more severe is playing; returns whether it was queued.
+        """
+        samples = [
+            (AlertState.ATTENTION, "attention_tone.wav", "voice_mild_perclos.wav"),
+            (AlertState.WARNING, "warning_tone.wav", "voice_persistent_distraction.wav"),
+            (AlertState.CRITICAL, "critical_tone.wav", "voice_sustained_eye_closure.wav"),
+            (AlertState.WARNING, "system_tone.wav", "voice_face_lost.wav"),
+        ]
+        with self._lock:
+            if not self._enabled or self._siren_active:
+                return False
+            if isinstance(self.backend, SoundDeviceAudioBackend):
+                logger.info("Sound test on output device: %s", describe_output_device())
+            if self._current_item is not None and self._current_item.priority >= 2:
+                return False
+            for index, (state, tone, voice) in enumerate(samples):
+                self._item_counter += 1
+                # Low priority (a real alert still preempts); sort_key past RECOVERY's 3 keeps
+                # them in this order, since the queue does not keep equal keys in order.
+                self._queue.put(AudioQueueItem(
+                    sort_key=4 + index,
+                    timestamp_ms=float(timestamp_ms) + index,
+                    state=state,
+                    priority=1,
+                    tone_file=self._existing(self.assets_dir / tone),
+                    voice_file=self._existing(self.assets_dir / voice) if self.voice_enabled else None,
+                    message_text=f"PREVIEW {state.value}",
+                    item_id=f"PREVIEW_{index}_{self._item_counter}",
+                ))
+            return True
+
+    @staticmethod
+    def _existing(path: Path) -> Optional[Path]:
+        return path if path.is_file() else None
+
+    def _resolve_tone_path(self, state: AlertState, reason_code: Optional[str] = None) -> Optional[Path]:
+        code = str(getattr(reason_code, "value", reason_code) or "").upper()
+        if state.severity >= 1 and code in SYSTEM_REASON_CODES:
+            system_tone = self.assets_dir / "system_tone.wav"
+            if system_tone.is_file():
+                return system_tone
         if state == AlertState.ATTENTION:
             return self.assets_dir / "attention_tone.wav"
         elif state == AlertState.WARNING:
@@ -693,7 +779,12 @@ class AudioWarningEngine:
             return self.assets_dir / "critical_tone.wav"
         return None
 
-    def _resolve_voice_path(self, state: AlertState) -> Optional[Path]:
+    def _resolve_voice_path(self, state: AlertState, reason_code: Optional[str] = None) -> Optional[Path]:
+        filename = reason_voice_filename(reason_code) if state.severity >= 1 else None
+        if filename is not None:
+            reason_voice = self.assets_dir / filename
+            if reason_voice.is_file():
+                return reason_voice
         if state == AlertState.ATTENTION:
             return self.assets_dir / "attention_voice.wav"
         elif state == AlertState.WARNING:
