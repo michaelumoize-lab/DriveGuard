@@ -21,6 +21,7 @@ import {
   PythonReconcileOutcome,
   reconcilePythonProfileWithServer,
 } from "@/lib/monitor/engine-adapter";
+import { TelemetryWatchdog } from "@/lib/monitor/telemetry-watchdog";
 import { notifyPythonSessionStopped } from "@/lib/monitor/python-outbox-sync";
 import type {
   BackendProcessingStatus,
@@ -94,10 +95,12 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
   const [devices, setDevices] = useState<LocalPythonDevice[]>([]);
   const [localSessions, setLocalSessions] = useState<LocalPythonSessionRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [isTelemetryLost, setIsTelemetryLost] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
   const isRunningRef = useRef<boolean>(false);
   const lastWsTelemetryMsRef = useRef<number>(0);
+  const watchdogRef = useRef(new TelemetryWatchdog());
   const wsReconnectAttemptsRef = useRef<number>(0);
   const wsReconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const statusPollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -215,6 +218,7 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
 
           if (msg.type === "TELEMETRY") {
             lastWsTelemetryMsRef.current = Date.now();
+            watchdogRef.current.noteFrame(msg, Date.now());
             const normalized = normalizeLocalTelemetryPayload(msg);
             setTelemetry(normalized);
             setBackendProcessingStatus("processing");
@@ -261,7 +265,11 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
             if (msg.active_session !== undefined) {
               setActiveSession(msg.active_session ?? null);
             }
-            if (msg.latest_telemetry && typeof msg.latest_telemetry === "object") {
+            if (
+              msg.latest_telemetry &&
+              typeof msg.latest_telemetry === "object" &&
+              watchdogRef.current.noteFrame(msg.latest_telemetry, Date.now())
+            ) {
               lastWsTelemetryMsRef.current = Date.now();
               const normalized = normalizeLocalTelemetryPayload(msg.latest_telemetry);
               setTelemetry(normalized);
@@ -351,6 +359,8 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
         isRunningRef.current = runningNow;
         lastWsTelemetryMsRef.current = 0;
         wsReconnectAttemptsRef.current = 0;
+        if (runningNow) watchdogRef.current.arm(Date.now());
+        setIsTelemetryLost(false);
         setIsRunning(runningNow);
         setIsCalibrated(Boolean(data?.is_calibrated));
         setActiveSession(data?.active_session ?? null);
@@ -368,6 +378,7 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
         }
         statusPollIntervalRef.current = setInterval(async () => {
           if (!isRunningRef.current) return;
+          setIsTelemetryLost(watchdogRef.current.isLost(Date.now()));
           if (Date.now() - lastWsTelemetryMsRef.current < 1500) return;
           try {
             const stRes = await fetch(`${baseHttp}/api/v1/local/status`, {
@@ -379,7 +390,12 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
             if (typeof stData?.is_calibrated === "boolean") {
               setIsCalibrated(stData.is_calibrated);
             }
-            if (stData?.latest_telemetry && typeof stData.latest_telemetry === "object") {
+            // After a camera loss /status repeats the last reading: only accept new frames.
+            if (
+              stData?.latest_telemetry &&
+              typeof stData.latest_telemetry === "object" &&
+              watchdogRef.current.noteFrame(stData.latest_telemetry, Date.now())
+            ) {
               const normalized = normalizeLocalTelemetryPayload(stData.latest_telemetry);
               setTelemetry(normalized);
               setBackendProcessingStatus("processing");
@@ -414,6 +430,8 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
    */
   const stop = useCallback(async (): Promise<boolean> => {
     isRunningRef.current = false;
+    watchdogRef.current.disarm();
+    setIsTelemetryLost(false);
     lastWsTelemetryMsRef.current = 0;
     wsReconnectAttemptsRef.current = 0;
     setMjpegPreviewUrl(null);
@@ -535,6 +553,8 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
     devices,
     localSessions,
     error,
+    /** Running, but no new frames are arriving (camera or backend lost). */
+    isTelemetryLost: isRunning && isTelemetryLost,
     start,
     stop,
     reconnectWebSocket,

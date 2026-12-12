@@ -801,6 +801,11 @@ class LocalMonitoringService:
         if silence is not None:
             silence(0)
 
+    def signal_camera_lost(self) -> bool:
+        """Sound one camera-problem tone (no frames are arriving, so nothing is being watched)."""
+        play = getattr(getattr(self, "_audio_engine", None), "play_camera_lost_tone", None)
+        return bool(play()) if play is not None else False
+
     def resume_monitoring(self) -> None:
         """
         Start the short-term alert logic fresh after a pause, using the existing reset methods (no

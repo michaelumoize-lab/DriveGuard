@@ -416,6 +416,7 @@ export function normalizeLocalTelemetryPayload(raw: Record<string, unknown>): Fr
     operational_state: opState,
     engine_type: "PYTHON",
     state: rawState,
+    drowsiness_state: (raw.drowsiness_state ?? null) as FrameTelemetry["drowsiness_state"],
     monitoring_status: String(raw.monitoring_status ?? opState),
     risk_score: Number(raw.risk_score ?? 0),
     pose_zone: (raw.pose_zone ?? pose.zone ?? "CENTER") as FrameTelemetry["pose_zone"],

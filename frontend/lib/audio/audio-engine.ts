@@ -11,7 +11,9 @@
  * 3. CRITICAL: Bandpass-filtered 880 Hz -> 1046 Hz sweep triple pulse (80ms on, 40ms off x 3),
  *    repeated every 1.5s until recovery or stop. Preempts lower priority alerts immediately.
  * 4. RECOVERY: Gentle ascending 523 Hz -> 659 Hz two-tone chime (~150ms), played once on transition to NORMAL.
- * 5. Full lifecycle management: mute, master volume, autoplay unlock, and node cleanup.
+ * 5. MONITORING LOST: low descending 440 Hz -> 330 Hz two-tone, repeated every 4s while the camera
+ *    feed is gone (nothing can be detected). Never replaces an active CRITICAL alarm.
+ * 6. Full lifecycle management: mute, master volume, autoplay unlock, and node cleanup.
  */
 
 export type AlertTier = "WARNING" | "DROWSY" | "CRITICAL" | "RECOVERY";
@@ -31,6 +33,9 @@ export interface AudioEngineConfig {
   drowsyCooldownMs?: number; // default 5000
   criticalRepeatIntervalMs?: number; // default 1500
 }
+
+/** Interval between "monitoring lost" tones while the camera feed is gone. */
+const MONITORING_LOST_REPEAT_MS = 4000;
 
 interface TonePattern {
   tier: AlertTier;
@@ -53,6 +58,7 @@ export class DriveGuardAudioEngine {
   private currentTier: AlertTier | null = null;
   private criticalTimerId: ReturnType<typeof setTimeout> | null = null;
   private isCriticalLoopActive: boolean = false;
+  private monitoringLostTimerId: ReturnType<typeof setInterval> | null = null;
 
   // Cooldown & Deduplication Tracking
   private readonly lastAlertTimestamps: Map<AlertTier, number> = new Map();
@@ -151,6 +157,7 @@ export class DriveGuardAudioEngine {
    * Suspend audio context to conserve power when idle.
    */
   public async suspend(): Promise<void> {
+    this.setMonitoringLost(false);
     this.stopCurrentAlert();
     if (this.ctx && this.ctx.state === "running") {
       try {
@@ -164,6 +171,7 @@ export class DriveGuardAudioEngine {
    * Complete teardown of all audio resources, timers, and contexts.
    */
   public dispose(): void {
+    this.setMonitoringLost(false);
     this.stopCurrentAlert();
     this.stopActiveNodes();
     this.clearCleanupTimers();
@@ -385,12 +393,37 @@ export class DriveGuardAudioEngine {
    * engine switch, or component unmount.
    */
   public resetSilent(): void {
+    this.setMonitoringLost(false);
     this.stopCurrentAlert();
     this.currentRiskState = "NORMAL";
     this.currentTier = null;
     this.lastStateTimestampMs = null;
     this.handledEventIds.clear();
     this.lastAlertTimestamps.clear();
+  }
+
+  public get isMonitoringLost(): boolean {
+    return this.monitoringLostTimerId !== null;
+  }
+
+  /**
+   * Repeat a distinct warning tone while the camera feed is lost, so the driver knows nothing is
+   * being watched. An active CRITICAL alarm keeps sounding instead: losing the camera is not
+   * evidence that the driver recovered.
+   */
+  public setMonitoringLost(lost: boolean): void {
+    if (lost === this.isMonitoringLost) return;
+    if (this.monitoringLostTimerId !== null) {
+      clearInterval(this.monitoringLostTimerId);
+      this.monitoringLostTimerId = null;
+      return;
+    }
+    const play = () => {
+      if (this._isMuted || this.isCriticalLoopActive || !this.initialize()) return;
+      this.synthesizeMonitoringLost();
+    };
+    this.monitoringLostTimerId = setInterval(play, MONITORING_LOST_REPEAT_MS);
+    play();
   }
 
   private stopCriticalLoop(): void {
@@ -640,6 +673,38 @@ export class DriveGuardAudioEngine {
 
     this.scheduleNodeCleanup(osc, gain, 180);
     return { tier: "RECOVERY", durationMs: 150 };
+  }
+
+  /**
+   * MONITORING LOST: 440 Hz then 330 Hz (200 ms each), falling so it is not mistaken for a
+   * drowsiness alert.
+   */
+  private synthesizeMonitoringLost(): void {
+    if (!this.ctx || !this.masterGain) return;
+
+    const t0 = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(440, t0);
+    osc.frequency.setValueAtTime(330, t0 + 0.2);
+
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(0.22, t0 + 0.02);
+    gain.gain.setValueAtTime(0.22, t0 + 0.36);
+    gain.gain.linearRampToValueAtTime(0.0001, t0 + 0.4);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+
+    this.registerActiveNode(osc);
+    this.registerActiveNode(gain);
+
+    osc.start(t0);
+    osc.stop(t0 + 0.41);
+
+    this.scheduleNodeCleanup(osc, gain, 430);
   }
 
   /**

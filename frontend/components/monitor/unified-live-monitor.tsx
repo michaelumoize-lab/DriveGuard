@@ -21,7 +21,8 @@ import {
   PoseZone,
 } from "@/lib/ai";
 import { CapturedFrame } from "@/types/camera";
-import { AlertState, SafetyEvent } from "@/types/telemetry";
+import { EXPECTED_USER_HEADER } from "@/lib/sessions/expected-user";
+import { AlertState, resolveActiveAlertState, SafetyEvent } from "@/types/telemetry";
 import { CameraView } from "@/components/camera/camera-view";
 import { CameraControls } from "@/components/camera/camera-controls";
 import { CameraStatus } from "@/components/camera/camera-status";
@@ -31,6 +32,7 @@ import { DriverCockpitHUD } from "./driver-cockpit-hud";
 import { MonitorHeaderBar } from "./monitor-header-bar";
 import { InspectorWorkspace, InspectorTab } from "./inspector-workspace";
 import { MonitorInlineCalibrationBar } from "./monitor-inline-calibration-bar";
+import { MonitoringLostBanner } from "./monitoring-lost-banner";
 import { MonitorOverlayStateBadge } from "./monitor-overlay-badge";
 import { runPreFlightHandshake } from "@/lib/monitor/preflight-handshake";
 import { Badge } from "@/components/ui/badge";
@@ -214,6 +216,7 @@ export function UnifiedLiveMonitor({
     setIsMirrored,
     streamDurationSec,
     opticalQuality,
+    isFeedStalled,
     startCamera,
     stopCamera,
     pauseCamera,
@@ -464,15 +467,23 @@ export function UnifiedLiveMonitor({
       ? convertedBrowserTelemetry
       : pythonLocal.telemetry
     : null;
+  // The camera feed is gone mid-session: nothing can be detected, so say so loudly.
+  const isMonitoringLost =
+    hasActiveSession &&
+    (runtimeMode === "python-local"
+      ? pythonLocal.isTelemetryLost
+      : cameraState === "connection-error" || isFeedStalled);
   const effectiveProcessingStatus = !isSessionLive
     ? "idle"
-    : runtimeMode === "browser"
-      ? browserEngineStatus === "running"
-        ? "processing"
-        : browserEngineStatus === "initializing"
-          ? "connecting"
-          : "idle"
-      : pythonLocal.backendProcessingStatus;
+    : isMonitoringLost
+      ? "stale"
+      : runtimeMode === "browser"
+        ? browserEngineStatus === "running"
+          ? "processing"
+          : browserEngineStatus === "initializing"
+            ? "connecting"
+            : "idle"
+        : pythonLocal.backendProcessingStatus;
 
   // Sync browser session code
   useEffect(() => {
@@ -488,7 +499,11 @@ export function UnifiedLiveMonitor({
     }
     if (cameraState === "active" && videoRef.current) {
       startBrowserMonitoring(videoRef.current);
-    } else if (cameraState === "stopped" || cameraState === "paused") {
+    } else if (
+      cameraState === "stopped" ||
+      cameraState === "paused" ||
+      cameraState === "connection-error"
+    ) {
       stopBrowserMonitoring();
     }
   }, [cameraState, runtimeMode, startBrowserMonitoring, stopBrowserMonitoring, videoRef]);
@@ -504,9 +519,18 @@ export function UnifiedLiveMonitor({
       isMonitoringAudioAllowedRef.current &&
       effectiveCameraState === "active"
     ) {
-      audioEngine?.setRiskState(effectiveTelemetry.state, undefined, effectiveTelemetry.timestamp_ms);
+      audioEngine?.setRiskState(
+        resolveActiveAlertState(effectiveTelemetry),
+        undefined,
+        effectiveTelemetry.timestamp_ms
+      );
     }
   }, [effectiveTelemetry, effectiveCameraState, audioEngine, recordTelemetryFrame]);
+
+  // Repeat a warning tone for as long as the camera feed is lost
+  useEffect(() => {
+    audioEngine?.setMonitoringLost(isMonitoringLost && isMonitoringAudioAllowedRef.current);
+  }, [isMonitoringLost, audioEngine]);
 
   // Refs so unmount/pagehide cleanup NEVER re-runs when streamDurationSec ticks every 1s
   const runtimeModeRef = useRef(runtimeMode);
@@ -741,6 +765,15 @@ export function UnifiedLiveMonitor({
     isMonitoringAudioAllowedRef.current = false;
     audioEngine?.resetSilent();
 
+    // Retrying after a lost camera: close the interrupted session before opening a new one
+    if (runtimeMode === "browser" && activeSessionCodeRef.current) {
+      activeSessionCodeRef.current = null;
+      setHasActiveSession(false);
+      queueBrowserSessionEnd(
+        Math.max(1, Math.round((Date.now() - sessionStartWallMsRef.current) / 1000))
+      );
+    }
+
     resetSessionStats();
     clearChartHistory();
 
@@ -810,7 +843,7 @@ export function UnifiedLiveMonitor({
     try {
       const startRes = await fetch("/api/sessions/start", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", [EXPECTED_USER_HEADER]: driverId },
         body: JSON.stringify({
           engineType: "BROWSER",
           mode: "HYBRID",
@@ -860,6 +893,9 @@ export function UnifiedLiveMonitor({
     startOfflineSession,
     activeSessionCodeRef,
     setBrowserSessionCode,
+    queueBrowserSessionEnd,
+    sessionStartWallMsRef,
+    driverId,
   ]);
 
   // Stop live monitoring, persist full session summary ONCE & clear cockpit
@@ -1084,7 +1120,7 @@ export function UnifiedLiveMonitor({
             runtimeMode === "browser" ? "connected" : pythonLocal.connectionStatus
           }
           backendProcessingStatus={effectiveProcessingStatus}
-          isStale={false}
+          isStale={isMonitoringLost}
           rttMs={0}
           audioStatus={audioStatus}
           audioMuted={audioMuted}
@@ -1094,6 +1130,8 @@ export function UnifiedLiveMonitor({
           onUnlockAudio={unlockAudio}
         />
       )}
+
+      {isMonitoringLost && <MonitoringLostBanner isFullscreen={isFullscreen} />}
 
       {/* Local Python AI Connection Warning Banner */}
       {!isFullscreen && runtimeMode === "python-local" && pythonLocal.error && (
@@ -1166,8 +1204,12 @@ export function UnifiedLiveMonitor({
             cameraState={effectiveCameraState}
             previewMode={runtimeMode === "python-local" ? "mjpeg" : "video"}
             mjpegUrl={runtimeMode === "python-local" ? pythonLocal.mjpegPreviewUrl : null}
-            alertState={effectiveTelemetry?.state ?? "MONITORING_UNAVAILABLE"}
-            isStale={false}
+            alertState={
+              effectiveTelemetry && !isMonitoringLost
+                ? resolveActiveAlertState(effectiveTelemetry)
+                : "MONITORING_UNAVAILABLE"
+            }
+            isStale={isMonitoringLost}
             isMirrored={isMirrored}
             framingMode={framingMode}
             viewOrientation={viewOrientation}
@@ -1363,7 +1405,7 @@ export function UnifiedLiveMonitor({
               <DriverCockpitHUD
                 telemetry={effectiveTelemetry}
                 cameraState={effectiveCameraState}
-                isStale={false}
+                isStale={isMonitoringLost}
                 isCalibrated={isCalibrated}
                 runtimeMode={runtimeMode}
                 sessionDurationSec={streamDurationSec}
@@ -1388,7 +1430,7 @@ export function UnifiedLiveMonitor({
                 onSwitchRuntimeMode={handleSwitchRuntimeMode}
                 isSwitchingEngine={isSwitchingEngine}
                 latencyDiagnostics={null}
-                isStale={false}
+                isStale={isMonitoringLost}
                 isAudioUnlocked={isAudioUnlocked}
                 isMuted={audioMuted}
                 volume={audioVolume}

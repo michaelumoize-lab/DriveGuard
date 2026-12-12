@@ -6,19 +6,15 @@ import {
   ArrowLeft,
   Compass,
   Download,
-  EyeOff,
   FastForward,
-  Flame,
   Minimize2,
   Plus,
   ShieldAlert,
-  ShieldCheck,
   Square,
   Trash2,
   UserCheck,
   Wifi,
   WifiOff,
-  AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useCamera } from "@/hooks/use-camera";
@@ -31,7 +27,7 @@ import {
   DetectionTelemetry,
   DrowsinessState,
 } from "@/lib/ai";
-import { resolveEffectiveDisplayState } from "@/types/telemetry";
+import { resolveActiveAlertState } from "@/types/telemetry";
 import { CapturedFrame } from "@/types/camera";
 import {
   clearAndRemoveLocalSlot,
@@ -48,6 +44,8 @@ import { CameraControls } from "@/components/camera/camera-controls";
 import { CameraStatus } from "@/components/camera/camera-status";
 import { CameraErrorDisplay } from "@/components/camera/camera-error";
 import { CameraSnapshotPreview } from "@/components/camera/camera-snapshot-preview";
+import { MonitorOverlayStateBadge } from "@/components/monitor/monitor-overlay-badge";
+import { MonitoringLostBanner } from "@/components/monitor/monitoring-lost-banner";
 import { DriverCockpitHUD } from "@/components/monitor/driver-cockpit-hud";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -119,6 +117,7 @@ export function LocalMonitorShell() {
     setIsMirrored,
     streamDurationSec,
     opticalQuality,
+    isFeedStalled,
     startCamera,
     stopCamera,
     pauseCamera,
@@ -248,12 +247,19 @@ export function LocalMonitorShell() {
       cameraState === "active"
     ) {
       audioEngine?.setRiskState(
-        convertedTelemetry.state,
+        resolveActiveAlertState(convertedTelemetry),
         undefined,
         convertedTelemetry.timestamp_ms
       );
     }
   }, [convertedTelemetry, cameraState, audioEngine]);
+
+  // The camera feed is gone while monitoring: nothing can be detected, so say so loudly
+  const isMonitoringLost =
+    browserEngineStatus === "running" && (cameraState === "connection-error" || isFeedStalled);
+  useEffect(() => {
+    audioEngine?.setMonitoringLost(isMonitoringLost && isMonitoringAudioAllowedRef.current);
+  }, [isMonitoringLost, audioEngine]);
 
   // Pause camera & silence repeating audio cleanly if app is backgrounded or screen locked
   useEffect(() => {
@@ -435,7 +441,6 @@ export function LocalMonitorShell() {
     }
   }, [cameraState, handleStartMonitoring, startBrowserCalibration]);
 
-  const effectiveDisplayState = resolveEffectiveDisplayState(convertedTelemetry);
   const activeSlotLabel =
     slots.find((s) => s.id === activeSlotId)?.label ?? "Local Driver 1";
 
@@ -631,6 +636,8 @@ export function LocalMonitorShell() {
         </div>
       )}
 
+      {isMonitoringLost && <MonitoringLostBanner isFullscreen={isFullscreen} />}
+
       {cameraError && (
         <CameraErrorDisplay error={cameraError} onRetry={handleStartMonitoring} />
       )}
@@ -720,7 +727,7 @@ export function LocalMonitorShell() {
             framingMode={framingMode}
             viewOrientation={viewOrientation}
             isFullscreen={isFullscreen}
-            alertState={convertedTelemetry?.state}
+            alertState={convertedTelemetry ? resolveActiveAlertState(convertedTelemetry) : undefined}
             opticalQuality={opticalQuality}
             onStartClick={handleStartMonitoring}
           >
@@ -730,33 +737,13 @@ export function LocalMonitorShell() {
                   isFullscreen ? "top-[max(0.75rem,env(safe-area-inset-top,0px))]" : "top-3.5"
                 }`}
               >
-                {effectiveDisplayState === "CRITICAL" ? (
-                  <Badge className="bg-rose-600 text-white border border-rose-300 animate-pulse motion-reduce:animate-none gap-1.5 text-xs font-extrabold px-2.5 py-1">
-                    <Flame className="size-3.5" aria-hidden="true" />
-                    CRITICAL FATIGUE
-                  </Badge>
-                ) : effectiveDisplayState === "WARNING" || effectiveDisplayState === "ATTENTION" ? (
-                  <Badge className="bg-amber-500 text-slate-950 gap-1.5 text-xs font-extrabold px-2.5 py-1">
-                    <AlertTriangle className="size-3.5" aria-hidden="true" />
-                    {effectiveDisplayState}
-                  </Badge>
-                ) : effectiveDisplayState === "MONITORING_UNAVAILABLE" ? (
-                  <Badge variant="outline" className="bg-slate-900/90 text-amber-300 border-amber-400/70 gap-1.5 text-xs font-bold px-2.5 py-1">
-                    <EyeOff className="size-3.5" aria-hidden="true" />
-                    {isCalibrated ? "MONITORING UNAVAILABLE" : "CALIBRATION REQUIRED"}
-                  </Badge>
-                ) : (
-                  <Badge className="bg-emerald-600 text-white gap-1.5 text-xs font-extrabold px-2.5 py-1">
-                    <ShieldCheck className="size-3.5" aria-hidden="true" />
-                    NORMAL
-                  </Badge>
-                )}
-
-                {browserEngineStatus === "initializing" && (
-                  <Badge variant="outline" className="bg-black/75 text-primary border-primary/50 text-[10px] font-mono">
-                    LOADING MEDIAPIPE…
-                  </Badge>
-                )}
+                <MonitorOverlayStateBadge
+                  runtimeMode="browser"
+                  browserEngineStatus={browserEngineStatus}
+                  pythonConnectionStatus="disconnected"
+                  effectiveTelemetry={convertedTelemetry}
+                  effectiveProcessingStatus={isMonitoringLost ? "stale" : "processing"}
+                />
               </div>
             )}
 
@@ -831,7 +818,7 @@ export function LocalMonitorShell() {
             <DriverCockpitHUD
               telemetry={convertedTelemetry}
               cameraState={cameraState}
-              isStale={false}
+              isStale={isMonitoringLost}
               isCalibrated={isCalibrated}
               runtimeMode="browser"
               sessionDurationSec={streamDurationSec}

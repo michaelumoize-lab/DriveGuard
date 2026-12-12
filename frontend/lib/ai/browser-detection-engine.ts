@@ -234,7 +234,7 @@ export class BrowserDetectionEngine {
       mirrorSuppressionEnabled: this._config.mirrorSuppression ?? true,
     });
     this._alertStateManager = new AlertStateManager();
-    this._offlineQueue = new OfflineEventQueue();
+    this._offlineQueue = new OfflineEventQueue({ ownerId: this._config.driverId });
     this._profileStore = config.profileStore ?? browserProfileStore;
 
     this._syncUnsubscribe = this._offlineQueue.subscribe((status) => {
