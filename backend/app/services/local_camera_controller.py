@@ -62,6 +62,9 @@ class LocalCameraController:
         self._camera_factory: CameraFactory = camera_factory or create_camera
         self._service_factory: Optional[ServiceFactory] = service_factory
 
+        # Serialises whole start()/stop() calls. Taken before `_lock`, and never by the capture
+        # thread, so stop() can join that thread while other calls keep using `_lock`.
+        self._lifecycle_lock = threading.RLock()
         self._lock = threading.RLock()
         self._camera: Optional[BaseCamera] = None
         self._service: Optional[LocalMonitoringService] = None
@@ -132,12 +135,41 @@ class LocalCameraController:
         Acquire the local camera exclusively, initialize LocalMonitoringService,
         create a SQLite session, and start the background inference loop.
         """
-        with self._lock:
+        with self._lifecycle_lock:
+            # Stop BEFORE taking `_lock`: the capture thread needs `_lock` to finish its frame, so
+            # joining it while holding the lock would hang until the join timed out.
             if self._is_running:
                 self.stop()
+            return self._start_locked(
+                driver_id=driver_id,
+                source=source,
+                width=width,
+                height=height,
+                fps=fps,
+                backend=backend,
+                is_mirrored=is_mirrored,
+                enable_audio=enable_audio,
+                start_calibrating=start_calibrating,
+            )
 
+    def _start_locked(
+        self,
+        *,
+        driver_id: str,
+        source: Union[int, str],
+        width: int,
+        height: int,
+        fps: int,
+        backend: str,
+        is_mirrored: bool,
+        enable_audio: bool,
+        start_calibrating: bool,
+    ) -> Dict[str, Any]:
+        """Start a run. Caller holds `_lifecycle_lock` and no run is active."""
+        with self._lock:
             self._last_error = None
-            self._stop_event.clear()
+            # One event per run: a thread that outlived its join can never be revived by a restart.
+            self._stop_event = threading.Event()
             self._driver_id = driver_id or "driver_default"
             self._camera_source = source
             self._target_fps = max(5, min(30, int(fps)))
@@ -233,6 +265,7 @@ class LocalCameraController:
 
             self._capture_thread = threading.Thread(
                 target=self._capture_loop,
+                args=(self._stop_event,),
                 name=f"driveguard-local-cam-{self._driver_id}",
                 daemon=True,
             )
@@ -254,6 +287,11 @@ class LocalCameraController:
         (`camera.close()`), and finalize the active SQLite session BEFORE returning.
         Safe to call repeatedly (idempotent).
         """
+        with self._lifecycle_lock:
+            return self._stop_locked()
+
+    def _stop_locked(self) -> Dict[str, Any]:
+        """Stop the current run. Caller holds `_lifecycle_lock` but NOT `_lock`."""
         thread_to_join: Optional[threading.Thread] = None
         with self._lock:
             self._stop_event.set()
@@ -351,11 +389,11 @@ class LocalCameraController:
     # Capture & Inference Loop
     # ------------------------------------------------------------------
 
-    def _capture_loop(self) -> None:
+    def _capture_loop(self, stop_event: threading.Event) -> None:
         frame_period_sec = 1.0 / float(max(5, self._target_fps))
         consecutive_read_failures = 0
 
-        while not self._stop_event.is_set():
+        while not stop_event.is_set():
             loop_start = time.monotonic()
 
             with self._lock:
@@ -386,7 +424,7 @@ class LocalCameraController:
 
             try:
                 with self._lock:
-                    if self._service is None or self._stop_event.is_set():
+                    if self._service is None or stop_event.is_set():
                         break
                     result = self._service.process_frame(
                         frame_bgr=frame_bgr,
@@ -403,7 +441,7 @@ class LocalCameraController:
             elapsed = time.monotonic() - loop_start
             sleep_sec = frame_period_sec - elapsed
             if sleep_sec > 0.001:
-                self._stop_event.wait(timeout=sleep_sec)
+                stop_event.wait(timeout=sleep_sec)
 
     def _handle_frame_result_locked(
         self,

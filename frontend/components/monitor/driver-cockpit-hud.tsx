@@ -239,8 +239,12 @@ export function DriverCockpitHUD({
     isConnected: isCameraActive,
     isStale,
   });
+  // Only these states mean the driver is actually being assessed
   const isTrackingValid =
-    effectiveState !== "STALE" && effectiveState !== "MONITORING_UNAVAILABLE";
+    effectiveState === "NORMAL" ||
+    effectiveState === "ATTENTION" ||
+    effectiveState === "WARNING" ||
+    effectiveState === "CRITICAL";
   // G8: risk_score is the normalised alert severity level, not a measured alertness or risk
   // probability. The bar shows headroom below CRITICAL; the label names the level.
   const severity = formatSeverity(risk_score);
@@ -288,6 +292,28 @@ export function DriverCockpitHUD({
           alertnessColor: "text-amber-500",
           progressColor: "bg-amber-400",
         };
+      case "CALIBRATION_REQUIRED":
+      case "CALIBRATING":
+      case "ERROR":
+      case "AWAITING_TELEMETRY":
+      case "IDLE":
+        return {
+          pillBg: "bg-muted text-amber-600 dark:text-amber-300 border border-amber-500/40 border-dashed",
+          icon: <AlertTriangle className="size-5 text-amber-500" aria-hidden="true" />,
+          title:
+            effectiveState === "CALIBRATION_REQUIRED"
+              ? "Calibration Needed"
+              : effectiveState === "CALIBRATING"
+                ? "Calibrating"
+                : effectiveState === "ERROR"
+                  ? "Monitoring Error"
+                  : "Waiting for Data",
+          sublabel: "Drowsiness is not being monitored right now.",
+          cardBorder: "border-amber-500/40",
+          alertnessColor: "text-muted-foreground",
+          progressColor: "bg-muted-foreground",
+        };
+      case "DEGRADED":
       case "MONITORING_UNAVAILABLE":
         return {
           pillBg: "bg-muted text-amber-600 dark:text-amber-300 border border-amber-500/40 border-dashed",
@@ -318,7 +344,7 @@ export function DriverCockpitHUD({
     if (effectiveState === "STALE") {
       return "Live telemetry paused for more than 3.5 seconds. Switch to On-Device AI or retry your connection.";
     }
-    if (effectiveState === "MONITORING_UNAVAILABLE") {
+    if (effectiveState === "MONITORING_UNAVAILABLE" || effectiveState === "DEGRADED") {
       return "Adjust your camera angle or lighting so your face stays clearly visible inside the frame.";
     }
 
@@ -329,6 +355,10 @@ export function DriverCockpitHUD({
     if (activeReasons.length > 0) {
       const top = explainReasonCode(activeReasons[0]);
       return `${top.title}: ${top.description}`;
+    }
+
+    if (!isTrackingValid) {
+      return "DriveGuard is not assessing your alertness yet.";
     }
 
     if (

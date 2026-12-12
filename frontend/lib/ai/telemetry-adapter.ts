@@ -57,8 +57,16 @@ export function convertBrowserTelemetryToFrameTelemetry(
 
   // G8: `risk_score` is the normalised severity level (NORMAL 0, ATTENTION 0.33, WARNING 0.67,
   // CRITICAL 1.0), not a risk probability. Same scale as backend/app/ai/severity.py.
+  // While the face is lost the engine can still hold a live alert; keep its severity.
+  const liveAlertWithoutFace =
+    operationalState === OperationalState.DEGRADED &&
+    t.alertState !== DrowsinessState.INSUFFICIENT_DATA;
   const riskScore =
-    displayState === "MONITORING_UNAVAILABLE" ? 0.0 : severityScoreForState(authAlertState);
+    displayState !== "MONITORING_UNAVAILABLE"
+      ? severityScoreForState(authAlertState)
+      : liveAlertWithoutFace
+        ? severityScoreForState(t.alertState)
+        : 0.0;
 
   const closureThreshold = t.earClosureThreshold ?? 0.20;
   const blinkRatePerMin = t.blinkCount60s ?? 0;

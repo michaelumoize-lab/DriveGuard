@@ -25,6 +25,9 @@ import {
 import { captureVideoFrame } from "@/lib/camera/capture-frame";
 import { OpticalQualityAnalyzer } from "@/lib/camera/optical-quality";
 
+/** How long a camera may stop sending frames before the feed counts as lost. */
+const FEED_STALL_GRACE_MS = 1500;
+
 export function useCamera(options: UseCameraOptions = {}) {
   const {
     autoStart = false,
@@ -52,6 +55,9 @@ export function useCamera(options: UseCameraOptions = {}) {
   const [resolution, setResolution] = useState<CameraResolution | null>(null);
   const [isMirrored, setIsMirrored] = useState<boolean>(mirrored);
   const [streamDurationSec, setStreamDurationSec] = useState<number>(0);
+  // True when the device is still attached but has stopped sending pictures (frozen feed).
+  const [isFeedStalled, setIsFeedStalled] = useState<boolean>(false);
+  const feedStallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [opticalQuality, setOpticalQuality] = useState<OpticalFrameQuality | null>(null);
   const [hardwareDiagnostics, setHardwareDiagnostics] = useState<CameraHardwareDiagnostics>({
     measuredFps: 0,
@@ -249,6 +255,12 @@ export function useCamera(options: UseCameraOptions = {}) {
 
   // Release all hardware tracks and clear video source
   const releaseStream = useCallback(() => {
+    if (feedStallTimerRef.current !== null) {
+      clearTimeout(feedStallTimerRef.current);
+      feedStallTimerRef.current = null;
+    }
+    setIsFeedStalled(false);
+
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => {
         try {
@@ -383,6 +395,24 @@ export function useCamera(options: UseCameraOptions = {}) {
               updateState("connection-error");
               releaseStream();
             }
+          };
+
+          // The browser mutes the track when the source stops delivering frames (e.g. a phone
+          // camera dropping its connection). Ignore short gaps.
+          videoTrack.onmute = () => {
+            if (currentRunId !== runIdRef.current || feedStallTimerRef.current !== null) return;
+            feedStallTimerRef.current = setTimeout(() => {
+              feedStallTimerRef.current = null;
+              if (currentRunId === runIdRef.current && videoTrack.muted) setIsFeedStalled(true);
+            }, FEED_STALL_GRACE_MS);
+          };
+          videoTrack.onunmute = () => {
+            if (currentRunId !== runIdRef.current) return;
+            if (feedStallTimerRef.current !== null) {
+              clearTimeout(feedStallTimerRef.current);
+              feedStallTimerRef.current = null;
+            }
+            setIsFeedStalled(false);
           };
 
           const settings = videoTrack.getSettings ? videoTrack.getSettings() : {};
@@ -579,6 +609,7 @@ export function useCamera(options: UseCameraOptions = {}) {
     streamDurationSec,
     opticalQuality: cameraState === "active" ? opticalQuality : null,
     hardwareDiagnostics,
+    isFeedStalled: cameraState === "active" && isFeedStalled,
     isActive: cameraState === "active",
     isPaused: cameraState === "paused",
     isStopped: cameraState === "stopped" || cameraState === "not-initialized",

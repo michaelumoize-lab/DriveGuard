@@ -45,7 +45,8 @@ export function LinkedAccount({ account, provider }: LinkedAccountProps) {
 
   const { data: accountInfo, isPending: isLoadingInfo } = useAccountInfo(
     authClient,
-    { query: { accountId: account?.accountId } }
+    // Better Auth 1.7 selects accounts by their own record id, not the provider's account id
+    { query: { accountId: account?.id ?? "" }, enabled: Boolean(account) }
   )
 
   const { mutate: linkSocial, isPending: isLinking } = useLinkSocial(authClient)
@@ -60,9 +61,12 @@ export function LinkedAccount({ account, provider }: LinkedAccountProps) {
   const ProviderIcon = providerIcons[provider]
   const providerName = getProviderName(provider)
 
+  const providerData = accountInfo?.data as
+    | { login?: string; username?: string }
+    | undefined
   const displayName =
-    accountInfo?.data?.login ||
-    accountInfo?.data?.username ||
+    providerData?.login ||
+    providerData?.username ||
     accountInfo?.user?.email ||
     accountInfo?.user?.name ||
     account?.accountId
@@ -96,7 +100,7 @@ export function LinkedAccount({ account, provider }: LinkedAccountProps) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => unlinkAccount({ providerId: account.providerId })}
+            onClick={() => unlinkAccount({ accountId: account.id })}
             disabled={isUnlinking}
             aria-label={localization.settings.unlinkProvider.replace(
               "{{provider}}",

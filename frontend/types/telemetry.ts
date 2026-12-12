@@ -746,6 +746,30 @@ export type EffectiveDisplayState =
   | "CRITICAL";
 
 /**
+ * Alert state that is live right now, for the siren and alert visuals.
+ *
+ * `telemetry.state` reads MONITORING_UNAVAILABLE as soon as the face leaves the frame, but the
+ * decision engine can still be raising an alert (e.g. the driver slumped with eyes closed). That
+ * live decision wins, so losing the face never silences an alarm. It follows the live decision,
+ * not the latched alert, matching the desktop siren (`AlertDispatcher._update_siren`).
+ */
+export function resolveActiveAlertState(telemetry: FrameTelemetry): AlertState {
+  if (telemetry.state !== "MONITORING_UNAVAILABLE") return telemetry.state;
+  const op = telemetry.operational_state;
+  if (op !== "DEGRADED" && op !== "MONITORING_ACTIVE") return telemetry.state;
+
+  switch (telemetry.drowsiness_state) {
+    case "CRITICAL_WARNING":
+      return "CRITICAL";
+    case "DROWSINESS_WARNING":
+    case "ATTENTION":
+      return "WARNING";
+    default:
+      return telemetry.state;
+  }
+}
+
+/**
  * Single authoritative UI state presentation resolver.
  * Never returns "NORMAL" when telemetry is absent, stale, uncalibrated,
  * calibrating, degraded, errored, or when backend monitoring is unavailable.
@@ -780,6 +804,17 @@ export function resolveEffectiveDisplayState(
   if (telemetry.operational_state === "CALIBRATING") {
     return "CALIBRATING";
   }
+
+  // An alert the engine is still raising without a visible face outranks the "no face" status.
+  if (
+    telemetry.state === "MONITORING_UNAVAILABLE" &&
+    resolveActiveAlertState(telemetry) !== "MONITORING_UNAVAILABLE"
+  ) {
+    if (telemetry.drowsiness_state === "CRITICAL_WARNING") return "CRITICAL";
+    if (telemetry.drowsiness_state === "DROWSINESS_WARNING") return "WARNING";
+    return "ATTENTION";
+  }
+
   if (telemetry.operational_state === "DEGRADED") {
     return "DEGRADED";
   }

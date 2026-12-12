@@ -7,8 +7,12 @@
  * - Idempotent deduplication via unique `eventId`, `clientSessionId`, and `finalizeToken`
  * - Bounded exponential backoff retry (never permanently freezes on transient 502 / fetch error)
  * - Clean removal of bound `window` online/offline listeners in `dispose()` (zero leaks)
+ * - Keeps each account's items apart (per-owner storage keys + expected-user header), so a drive
+ *   recorded by one user is never uploaded under another user's sign-in on a shared browser
  * - Honors HTTP 401 expired authentication sessions without losing queued data
  */
+
+import { EXPECTED_USER_HEADER } from "@/lib/sessions/expected-user";
 
 export interface BufferedSessionStart {
   clientSessionId: string;
@@ -69,6 +73,12 @@ export const OFFLINE_STARTS_STORAGE_KEY = "driveguard_buffered_starts_v2";
 export const OFFLINE_ALERTS_STORAGE_KEY = "driveguard_buffered_events_v1";
 export const OFFLINE_ENDS_STORAGE_KEY = "driveguard_buffered_session_v1";
 
+/** Storage key holding one owner's items. Without an owner, the original shared key is used. */
+export function offlineStorageKey(baseKey: string, ownerId?: string | null): string {
+  const owner = ownerId?.trim();
+  return owner ? `${baseKey}:${owner}` : baseKey;
+}
+
 export interface UnsyncedOfflineSessionCounts {
   starts: number;
   alerts: number;
@@ -113,6 +123,16 @@ export function getUnsyncedOfflineSessionCounts(session: {
     );
   };
 
+  // Items are stored per owner. Session codes are unique, so matching across owners is safe.
+  const readAll = (baseKey: string): Array<Record<string, unknown>> => {
+    const keys = [baseKey];
+    for (let i = 0; i < (localStorage.length ?? 0); i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(`${baseKey}:`)) keys.push(key);
+    }
+    return keys.flatMap(readArray);
+  };
+
   const readArray = (key: string): Array<Record<string, unknown>> => {
     try {
       const raw = localStorage.getItem(key);
@@ -128,9 +148,9 @@ export function getUnsyncedOfflineSessionCounts(session: {
     }
   };
 
-  const starts = readArray(OFFLINE_STARTS_STORAGE_KEY).filter(matchesSession).length;
-  const alerts = readArray(OFFLINE_ALERTS_STORAGE_KEY).filter(matchesSession).length;
-  const ends = readArray(OFFLINE_ENDS_STORAGE_KEY).filter(matchesSession).length;
+  const starts = readAll(OFFLINE_STARTS_STORAGE_KEY).filter(matchesSession).length;
+  const alerts = readAll(OFFLINE_ALERTS_STORAGE_KEY).filter(matchesSession).length;
+  const ends = readAll(OFFLINE_ENDS_STORAGE_KEY).filter(matchesSession).length;
   return {
     starts,
     alerts,
@@ -162,12 +182,15 @@ export interface OfflineEventQueueOptions {
   maxRetryDelayMs?: number;
   maxAttempts?: number;
   autoFlushIntervalMs?: number;
+  /** User who recorded these items. Only this owner's items are loaded, stored and sent. */
+  ownerId?: string | null;
 }
 
 export class OfflineEventQueue {
-  private static readonly STARTS_STORAGE_KEY = OFFLINE_STARTS_STORAGE_KEY;
-  private static readonly ALERTS_STORAGE_KEY = OFFLINE_ALERTS_STORAGE_KEY;
-  private static readonly ENDS_STORAGE_KEY = OFFLINE_ENDS_STORAGE_KEY;
+  private readonly _startsKey: string;
+  private readonly _alertsKey: string;
+  private readonly _endsKey: string;
+  private readonly _requestHeaders: Record<string, string>;
 
   private _sessionStartQueue: BufferedSessionStart[] = [];
   private _alertQueue: BufferedAlertEvent[] = [];
@@ -199,6 +222,15 @@ export class OfflineEventQueue {
     this._baseRetryDelayMs = options.baseRetryDelayMs ?? 2000;
     this._maxRetryDelayMs = options.maxRetryDelayMs ?? 30000;
     this._maxAttempts = options.maxAttempts ?? 10;
+
+    const ownerId = options.ownerId?.trim() || null;
+    this._startsKey = offlineStorageKey(OFFLINE_STARTS_STORAGE_KEY, ownerId);
+    this._alertsKey = offlineStorageKey(OFFLINE_ALERTS_STORAGE_KEY, ownerId);
+    this._endsKey = offlineStorageKey(OFFLINE_ENDS_STORAGE_KEY, ownerId);
+    this._requestHeaders = {
+      "Content-Type": "application/json",
+      ...(ownerId ? { [EXPECTED_USER_HEADER]: ownerId } : {}),
+    };
 
     this._loadFromStorage();
 
@@ -408,7 +440,7 @@ export class OfflineEventQueue {
         try {
           const res = await fetch("/api/sessions/start", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: this._requestHeaders,
             body: JSON.stringify({
               clientSessionId: item.clientSessionId,
               sessionCode: item.sessionCode,
@@ -455,7 +487,7 @@ export class OfflineEventQueue {
         try {
           const res = await fetch("/api/alerts/log", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: this._requestHeaders,
             body: JSON.stringify({
               eventId: item.eventId,
               sessionCode: item.sessionCode,
@@ -539,7 +571,7 @@ export class OfflineEventQueue {
           const { attempts: _attempts, ...payload } = item;
           const res = await fetch("/api/sessions/end", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: this._requestHeaders,
             body: JSON.stringify(payload),
           });
 
@@ -582,15 +614,15 @@ export class OfflineEventQueue {
     if (typeof localStorage === "undefined") return;
     try {
       localStorage.setItem(
-        OfflineEventQueue.STARTS_STORAGE_KEY,
+        this._startsKey,
         JSON.stringify(this._sessionStartQueue.slice(-50))
       );
       localStorage.setItem(
-        OfflineEventQueue.ALERTS_STORAGE_KEY,
+        this._alertsKey,
         JSON.stringify(this._alertQueue.slice(-200))
       );
       localStorage.setItem(
-        OfflineEventQueue.ENDS_STORAGE_KEY,
+        this._endsKey,
         JSON.stringify(this._sessionEndQueue.slice(-50))
       );
     } catch {
@@ -601,19 +633,19 @@ export class OfflineEventQueue {
   private _loadFromStorage(): void {
     if (typeof localStorage === "undefined") return;
     try {
-      const rawStarts = localStorage.getItem(OfflineEventQueue.STARTS_STORAGE_KEY);
+      const rawStarts = localStorage.getItem(this._startsKey);
       if (rawStarts) {
         const parsed = JSON.parse(rawStarts);
         if (Array.isArray(parsed)) this._sessionStartQueue = parsed;
       }
 
-      const rawAlerts = localStorage.getItem(OfflineEventQueue.ALERTS_STORAGE_KEY);
+      const rawAlerts = localStorage.getItem(this._alertsKey);
       if (rawAlerts) {
         const parsed = JSON.parse(rawAlerts);
         if (Array.isArray(parsed)) this._alertQueue = parsed;
       }
 
-      const rawEnds = localStorage.getItem(OfflineEventQueue.ENDS_STORAGE_KEY);
+      const rawEnds = localStorage.getItem(this._endsKey);
       if (rawEnds) {
         const parsed = JSON.parse(rawEnds);
         if (Array.isArray(parsed)) {

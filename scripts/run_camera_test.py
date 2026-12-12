@@ -77,7 +77,7 @@ from backend.app.camera.positioning_guide import (
     get_camera_mount_limits,
 )
 from backend.app.camera.session_recorder import SessionRecorder
-from backend.app.camera.standby_view import render_standby_frame
+from backend.app.camera.standby_view import render_camera_lost_frame, render_standby_frame
 from backend.app.features import DriverFeatureExtractor, DriverFeatures
 from backend.app.intelligence import DrowsinessAssessment
 from backend.app.services.frame_adapters import CameraFrameAdapter
@@ -97,6 +97,9 @@ logging.basicConfig(
     datefmt="%H:%M:%S",
 )
 logger = logging.getLogger("driveguard.benchmark")
+
+CAMERA_LOST_AFTER_SEC = 1.5  # no frame for this long = camera lost
+CAMERA_LOST_TONE_EVERY_SEC = 4.0
 
 
 def run_benchmark(
@@ -263,6 +266,11 @@ def run_benchmark(
         standby = not (autostart or headless)
         session_started = False
         standby_cache: dict = {}
+        # Camera loss: the window would otherwise just freeze on the last (possibly "safe") picture.
+        last_frame_time = time.monotonic()
+        last_window_image: Optional[np.ndarray] = None
+        camera_lost = False
+        next_lost_tone_time = 0.0
 
         while True:
             loop_now = time.monotonic()
@@ -274,6 +282,19 @@ def run_benchmark(
 
             success, packet = camera.read(timeout_sec=0.1)
             if not success or packet is None:
+                lost_sec = loop_now - last_frame_time
+                if lost_sec >= CAMERA_LOST_AFTER_SEC:
+                    if not camera_lost:
+                        camera_lost = True
+                        logger.error("CAMERA LOST: no frames are arriving, monitoring has stopped.")
+                    if not standby and loop_now >= next_lost_tone_time:
+                        monitoring_service.signal_camera_lost()
+                        next_lost_tone_time = loop_now + CAMERA_LOST_TONE_EVERY_SEC
+                    if not headless and last_window_image is not None:
+                        cv2.imshow(
+                            window_name,
+                            render_camera_lost_frame(last_window_image, lost_sec, warn=not standby),
+                        )
                 if not headless:
                     key = cv2.waitKey(1) & 0xFF
                     if key in (27, ord("q"), ord("Q")):
@@ -285,15 +306,22 @@ def run_benchmark(
                 time.sleep(0.005)
                 continue
 
+            last_frame_time = loop_now
+            if camera_lost:
+                camera_lost = False
+                next_lost_tone_time = 0.0
+                logger.info("Camera is back.")
+
             if standby:
-                cv2.imshow(window_name, render_standby_frame(
+                last_window_image = render_standby_frame(
                     frame=packet.frame,
                     service=monitoring_service,
                     paused=session_started,
                     clock_s=dashboard_state.session_clock_s(),
                     canvas_size=window_canvas_size(window_name),
                     cache=standby_cache,
-                ))
+                )
+                cv2.imshow(window_name, last_window_image)
                 key = cv2.waitKey(1) & 0xFF
                 if key in (27, ord("q"), ord("Q")):
                     logger.info("User requested termination.")
@@ -405,6 +433,7 @@ def run_benchmark(
                         ),
                     ),
                 )
+                last_window_image = hud_frame
                 cv2.imshow(window_name, hud_frame)
 
                 key = cv2.waitKey(1) & 0xFF

@@ -21,6 +21,7 @@ from backend.app.camera.dashboard_view import (
     DIM,
     LINE,
     MUTED,
+    RED,
     TEXT,
     _Geo,
     _chip,
@@ -55,6 +56,33 @@ def _standby_text(paused: bool, clock_s: float) -> Tuple[str, str, str]:
         "to start monitoring",
         "Set up your screen recorder now. Nothing is measured until you start.",
     )
+
+
+def render_camera_lost_frame(last_frame: np.ndarray, lost_sec: float, warn: bool = True) -> np.ndarray:
+    """
+    The last window image, darkened, with a CAMERA LOST panel, so a frozen picture is never
+    mistaken for live monitoring. ``warn`` False = monitoring was not running (standby).
+    """
+    canvas = (last_frame.astype(np.float32) * 0.25).astype(np.uint8)
+    height, width = canvas.shape[:2]
+    scale = min(width / 1600.0, height / 900.0)
+
+    def size(px: float) -> int:
+        return max(10, int(round(px * scale)))
+
+    cx, cy = width // 2, height // 2
+    half_w, half_h = min(width // 2 - 4, size(560)), min(height // 2 - 4, size(150))
+    cv2.rectangle(canvas, (cx - half_w, cy - half_h), (cx + half_w, cy + half_h), BG, -1)
+    cv2.rectangle(canvas, (cx - half_w, cy - half_h), (cx + half_w, cy + half_h), RED, max(2, size(4)))
+    title = "CAMERA LOST"
+    note = "Monitoring has stopped. Drowsiness cannot be detected." if warn else "Waiting for the camera to come back."
+    draw_text(canvas, title, cx, cy - size(30), size(64), RED, "display", "center")
+    draw_text(canvas, note, cx, cy + size(30), size(26), TEXT, "semibold", "center")
+    draw_text(
+        canvas, f"No picture for {int(lost_sec)} s. Check the camera or phone connection.",
+        cx, cy + size(80), size(22), MUTED, "regular", "center",
+    )
+    return canvas
 
 
 def _standby_chips(service: Any) -> Tuple[Tuple[str, Tuple[int, int, int], bool], ...]:
@@ -150,4 +178,4 @@ def render_standby_frame(
     return canvas
 
 
-__all__ = ["render_standby_frame", "STANDBY_HOTKEYS"]
+__all__ = ["render_standby_frame", "render_camera_lost_frame", "STANDBY_HOTKEYS"]

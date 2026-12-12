@@ -378,6 +378,22 @@ class AudioWarningEngine:
             self._siren_active = True
             return True
 
+    def play_camera_lost_tone(self) -> bool:
+        """
+        Queue one camera-problem tone because no frames are arriving. Skipped while the CRITICAL
+        siren sounds: losing the camera is not evidence that the driver recovered.
+        """
+        with self._lock:
+            if self._siren_active:
+                return False
+        return self.enqueue_alert(
+            state=AlertState.WARNING,
+            timestamp_ms=time.monotonic() * 1000.0,
+            play_voice=False,
+            custom_message="Camera lost",
+            reason_code="FACE_LOST",
+        )
+
     def stop_critical_siren(self) -> None:
         """Stop the continuous CRITICAL siren immediately (interrupts a playing repeat)."""
         with self._lock:

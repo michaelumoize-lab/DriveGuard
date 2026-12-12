@@ -3,7 +3,6 @@
 import { authMutationKeys } from "@better-auth-ui/core"
 import {
   AuthPrompts,
-  type UsernameAuthClient,
   useAuth,
   useAuthPlugin,
   useFetchOptions,
@@ -38,6 +37,7 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { useSignInContinuation } from "@/lib/auth/use-sign-in-continuation"
 import { usernamePlugin } from "@/lib/auth/username-plugin"
+import type { UsernameAuthClient } from "@/lib/auth/username-client"
 import { cn } from "@/lib/utils"
 import { LastUsedBadge } from "../last-login-method/last-used-badge"
 
