@@ -1,7 +1,6 @@
 "use client"
 
 import {
-  type UsernameAuthClient,
   useAuth,
   useSession
 } from "@better-auth-ui/react"
@@ -11,6 +10,7 @@ import type { ReactNode } from "react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Skeleton } from "@/components/ui/skeleton"
+import type { UsernameAuthClient } from "@/lib/auth/username-client"
 import { cn } from "@/lib/utils"
 
 export type UserAvatarProps = {

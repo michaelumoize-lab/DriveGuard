@@ -1,7 +1,6 @@
 "use client"
 
 import {
-  type UsernameAuthClient,
   useAuth,
   useAuthPlugin,
   useIsUsernameAvailable
@@ -18,6 +17,7 @@ import {
 } from "@/components/ui/input-group"
 import { Spinner } from "@/components/ui/spinner"
 import { usernamePlugin } from "@/lib/auth/username-plugin"
+import type { UsernameAuthClient } from "@/lib/auth/username-client"
 
 /**
  * Renderer for the `username` additional field. Owns availability checking,

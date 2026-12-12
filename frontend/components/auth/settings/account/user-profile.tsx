@@ -5,7 +5,6 @@ import {
   parseAdditionalFieldValue
 } from "@better-auth-ui/core"
 import {
-  type UsernameAuthClient,
   useAuth,
   useSession,
   useUpdateUser
@@ -19,6 +18,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
+import type { UsernameAuthClient } from "@/lib/auth/username-client"
 import { cn } from "@/lib/utils"
 import { AdditionalField } from "../../additional-field"
 import { ChangeAvatar } from "./change-avatar"
