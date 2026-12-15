@@ -27,6 +27,8 @@ from fastapi.testclient import TestClient
 from backend.app.api.routes.local_monitor import get_local_camera_controller
 from backend.app.camera.base import BaseCamera, FramePacket
 from backend.app.core.config import settings
+from backend.app.intelligence.decision_engine import DecisionEngine
+from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer
 from backend.app.main import app
 from backend.app.schemas.profile import DriverProfileDTO, ZoneBaselineDTO
 from backend.app.services.local_camera_controller import LocalCameraController
@@ -258,6 +260,11 @@ def test_mandatory_test_b_standalone_python_local_monitoring_e2e(
                     received_safety_events.append(msg)
 
         assert len(received_telemetry) >= 5, "Expected live telemetry over /ws/local/telemetry"
+        display = received_telemetry[-1]["display"]
+        assert display["held_alert_state"] in {"NORMAL", "ATTENTION", "WARNING", "CRITICAL"}
+        # Limits of the STANDARD preset, so the dashboard gauges fill toward the real thresholds.
+        assert display["limits"]["eyes_closed_ms"] == 1500.0
+        assert display["limits"]["off_road_ms"] in {3500.0, 5000.0}
         sample_tel = received_telemetry[0]
         assert sample_tel["engine_type"] == "PYTHON"
         assert sample_tel["operational_state"] == "MONITORING_ACTIVE"
@@ -342,6 +349,8 @@ def test_local_camera_controller_calibration_payload_scale_zone_and_completion(t
     mock_cal_sess.target_samples_per_zone = 45
     mock_svc = MagicMock()
     mock_svc.calibration_session = mock_cal_sess
+    mock_svc.drowsiness_engine.decision_engine = DecisionEngine()
+    mock_svc.alert_manager.active_reason = None
     controller._service = mock_svc
 
     def _make_result(cal_prog, completed_profile=None, rej=None):
@@ -353,6 +362,8 @@ def test_local_camera_controller_calibration_payload_scale_zone_and_completion(t
         res.alert_transition = None
         res.assessment.decision.is_mirror_check_context = False
         res.assessment.decision.reasons = []
+        res.assessment.temporal_metrics = TemporalAnalyzer()._make_default_metrics()
+        res.assessment.confidence.overall_confidence = 0.9
         snap = res.telemetry
         snap.timestamp_ms = 1000.0
         snap.face_detected = True

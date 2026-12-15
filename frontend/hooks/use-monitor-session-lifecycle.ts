@@ -1,7 +1,15 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { SessionAggregateAccumulator } from "@/lib/ai/session-aggregates";
+import {
+  SessionAggregateAccumulator,
+  type SessionAggregatesSnapshot,
+} from "@/lib/ai/session-aggregates";
+import {
+  EMPTY_MONITOR_HISTORY,
+  MonitorHistory,
+  type MonitorHistorySnapshot,
+} from "@/lib/monitor/monitor-history";
 import type { FrameTelemetry, SessionEndPayload } from "@/types/telemetry";
 import type { TelemetryHistoryPoint } from "@/components/monitor/live-telemetry-chart";
 
@@ -50,6 +58,16 @@ export function useMonitorSessionLifecycle() {
     new SessionAggregateAccumulator()
   );
 
+  // History for the detailed view: clock, EAR trace, timeline, and time in each state
+  const [monitorHistory] = useState(() => new MonitorHistory());
+  const [sessionView, setSessionView] = useState<{
+    history: MonitorHistorySnapshot;
+    aggregates: SessionAggregatesSnapshot;
+  }>(() => ({
+    history: EMPTY_MONITOR_HISTORY,
+    aggregates: new SessionAggregateAccumulator().snapshot(),
+  }));
+
   const [chartHistory, setChartHistory] = useState<TelemetryHistoryPoint[]>([]);
   const lastChartSampleMsRef = useRef<number>(0);
 
@@ -57,7 +75,18 @@ export function useMonitorSessionLifecycle() {
     sessionStartWallMsRef.current = Date.now();
     sessionStatsRef.current = createEmptyStats();
     aggregateAccumulatorRef.current.reset();
-  }, []);
+    monitorHistory.reset();
+    setSessionView({
+      history: EMPTY_MONITOR_HISTORY,
+      aggregates: aggregateAccumulatorRef.current.snapshot(),
+    });
+  }, [monitorHistory]);
+
+  /** Stop the session clock while paused; the next frame continues from the time shown. */
+  const pauseSessionClock = useCallback(() => {
+    aggregateAccumulatorRef.current.resetClock();
+    monitorHistory.pause();
+  }, [monitorHistory]);
 
   const clearChartHistory = useCallback(() => {
     setChartHistory([]);
@@ -123,6 +152,11 @@ export function useMonitorSessionLifecycle() {
       totalYawnCount: telemetry.eye_metrics?.total_yawn_count ?? 0,
       qualityScore,
     });
+    monitorHistory.update(telemetry);
+    setSessionView({
+      history: monitorHistory.snapshot(),
+      aggregates: aggregateAccumulatorRef.current.snapshot(),
+    });
 
     // Append to 60s rolling chart buffer at ~2 Hz (max 120 points = 60 seconds)
     const nowMs = Date.now();
@@ -145,7 +179,7 @@ export function useMonitorSessionLifecycle() {
         return next.length > 120 ? next.slice(next.length - 120) : next;
       });
     }
-  }, []);
+  }, [monitorHistory]);
 
   const buildSessionEndPayload = useCallback(
     (sessionCode: string, fallbackDurationSec: number): SessionEndPayload => {
@@ -192,7 +226,9 @@ export function useMonitorSessionLifecycle() {
     setHasActiveSession,
     sessionStartWallMsRef,
     sessionStatsRef,
+    sessionView,
     chartHistory,
+    pauseSessionClock,
     resetSessionStats,
     clearChartHistory,
     recordTelemetryFrame,

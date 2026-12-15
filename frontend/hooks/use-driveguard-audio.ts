@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DriveGuardAudioEngine,
   AudioEngineConfig,
-  AlertTier,
+  AlertToneName,
 } from "@/lib/audio/audio-engine";
 
 export type AudioDisplayStatus = "ready" | "muted" | "blocked" | "unavailable";
@@ -22,7 +22,9 @@ export interface UseDriveGuardAudioReturn {
   toggleMute: () => void;
   setVolume: (volume: number) => void;
   unlockAudio: () => Promise<boolean>;
-  testAlert: (tier?: AlertTier) => Promise<boolean>;
+  testAlert: (tone?: AlertToneName) => Promise<boolean>;
+  /** Play every alert tone once. False while muted or an alert is sounding. */
+  testAllAlerts: () => Promise<boolean>;
   getAudioLatencyEstimateMs: () => number | null;
   engine: DriveGuardAudioEngine | null;
 }
@@ -48,9 +50,6 @@ export function useDriveGuardAudio(
       sharedAudioEngine = new DriveGuardAudioEngine({
         masterVolume: options?.masterVolume ?? 0.75,
         muted: initialMutedValue,
-        warningCooldownMs: options?.warningCooldownMs,
-        drowsyCooldownMs: options?.drowsyCooldownMs,
-        criticalRepeatIntervalMs: options?.criticalRepeatIntervalMs,
       });
     }
     return sharedAudioEngine;
@@ -170,7 +169,7 @@ export function useDriveGuardAudio(
   }, []);
 
   const testAlert = useCallback(
-    async (tier: AlertTier = "WARNING"): Promise<boolean> => {
+    async (tone: AlertToneName = "WARNING"): Promise<boolean> => {
       const engine = getEngine();
       await engine.unlock();
       if (engine.isMuted()) {
@@ -179,10 +178,17 @@ export function useDriveGuardAudio(
       }
       setIsAudioUnlocked(true);
       updateDisplayStatus();
-      return engine.playAlert(tier);
+      return engine.playAlert(tone);
     },
     [getEngine, updateDisplayStatus]
   );
+
+  const testAllAlerts = useCallback(async (): Promise<boolean> => {
+    const engine = getEngine();
+    await engine.unlock();
+    updateDisplayStatus();
+    return engine.previewAll();
+  }, [getEngine, updateDisplayStatus]);
 
   return {
     isAudioUnlocked,
@@ -193,6 +199,7 @@ export function useDriveGuardAudio(
     setVolume,
     unlockAudio,
     testAlert,
+    testAllAlerts,
     getAudioLatencyEstimateMs,
     engine,
   };

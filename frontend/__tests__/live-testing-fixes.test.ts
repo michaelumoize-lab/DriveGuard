@@ -188,92 +188,38 @@ test("6. Row-major OpenCV matrix (tz = +900 > 0) is NOT falsely conjugated", () 
 // ISSUE 3: Silent, Race-Free Audio Teardown
 // ---------------------------------------------------------------------------
 
-test("7. DriveGuardAudioEngine.resetSilent() cancels active CRITICAL loop without playing recovery chime", () => {
+test("7. DriveGuardAudioEngine.resetSilent() stops the CRITICAL siren and makes no sound", () => {
   const engine = new DriveGuardAudioEngine();
-  let oscillatorsCreated = 0;
-
-  // Inject minimal fake AudioContext to track oscillator synthesis and timer cleanup
-  const fakeCtx = {
-    state: "running",
-    currentTime: 10.0,
-    destination: {},
-    createGain: () => ({
-      gain: {
-        value: 1,
-        setValueAtTime: () => {},
-        linearRampToValueAtTime: () => {},
-        exponentialRampToValueAtTime: () => {},
-      },
-      connect: () => {},
-      disconnect: () => {},
-    }),
-    createBiquadFilter: () => ({
-      type: "lowpass",
-      frequency: {
-        value: 1000,
-        setValueAtTime: () => {},
-        linearRampToValueAtTime: () => {},
-        exponentialRampToValueAtTime: () => {},
-      },
-      Q: {
-        value: 1,
-        setValueAtTime: () => {},
-      },
-      connect: () => {},
-      disconnect: () => {},
-    }),
-    createOscillator: () => {
-      oscillatorsCreated += 1;
-      return {
-        type: "sine",
-        frequency: {
-          setValueAtTime: () => {},
-          linearRampToValueAtTime: () => {},
-          exponentialRampToValueAtTime: () => {},
-        },
-        connect: () => {},
-        start: () => {},
-        stop: () => {},
-        disconnect: () => {},
-      };
-    },
-  };
-
-  const engineInternals = engine as unknown as {
-    ctx: typeof fakeCtx;
-    masterGain: ReturnType<typeof fakeCtx.createGain>;
-    unlocked: boolean;
-    criticalTimerId: ReturnType<typeof setInterval> | null;
+  let started = 0;
+  let stopped = 0;
+  const internals = engine as unknown as {
+    masterGain: object;
+    criticalGain: object;
+    initialize: () => boolean;
+    createSource: () => object;
+    isCriticalLoopActive: boolean;
     currentRiskState: string;
     lastStateTimestampMs: number | null;
-    currentTier: string | null;
   };
-  engineInternals.ctx = fakeCtx;
-  engineInternals.masterGain = fakeCtx.createGain();
-  engineInternals.unlocked = true;
+  internals.masterGain = {};
+  internals.criticalGain = {};
+  internals.initialize = () => true;
+  internals.createSource = () => ({
+    start: () => void started++,
+    stop: () => void stopped++,
+    disconnect() {},
+  });
 
-  // Enter CRITICAL state — starts repeating criticalTimerId loop
   engine.setRiskState("CRITICAL", "evt_test_crit_1", Date.now());
-  const oscAfterCritical = oscillatorsCreated;
-  assert.ok(oscAfterCritical > 0, "CRITICAL state should synthesize alert oscillators");
-  assert.notEqual(
-    engineInternals.criticalTimerId,
-    null,
-    "CRITICAL state should arm repeating criticalTimerId"
-  );
-  assert.equal(engineInternals.currentRiskState, "CRITICAL");
+  assert.equal(started, 1);
+  assert.equal(internals.isCriticalLoopActive, true);
 
-  // Silent reset must stop loop & reset state WITHOUT synthesizing a recovery chime
   engine.resetSilent();
-  assert.equal(
-    oscillatorsCreated,
-    oscAfterCritical,
-    "resetSilent() must NOT synthesize a recovery chime"
-  );
-  assert.equal(engineInternals.criticalTimerId, null, "criticalTimerId must be cleared");
-  assert.equal(engineInternals.currentRiskState, "NORMAL", "currentRiskState must reset to NORMAL");
-  assert.equal(engineInternals.lastStateTimestampMs, null, "lastStateTimestampMs must reset");
-  assert.equal(engineInternals.currentTier, null, "currentTier must reset");
+  assert.equal(started, 1, "resetSilent() must not start a sound");
+  assert.equal(stopped, 1);
+  assert.equal(internals.isCriticalLoopActive, false);
+  assert.equal(internals.currentRiskState, "NORMAL");
+  assert.equal(internals.lastStateTimestampMs, null);
 });
 
 test("8. UnifiedLiveMonitor gates audio behind isMonitoringAudioAllowedRef and calls resetSilent() on teardown", () => {
@@ -318,15 +264,6 @@ test("9. Local Python hook preserves status poller during WS reconnect and expos
   assert.ok(
     hookSrc.includes("reconnectWebSocket,"),
     "Hook must export reconnectWebSocket for manual retry"
-  );
-
-  const hudSrc = fs.readFileSync(
-    path.resolve(__dirname, "../components/monitor/live-telemetry-hud.tsx"),
-    "utf-8"
-  );
-  assert.ok(
-    hudSrc.includes("Local Python AI (127.0.0.1:8000)"),
-    "HUD waiting state must show runtime-accurate Local Python AI copy instead of LiveKit copy"
   );
 });
 

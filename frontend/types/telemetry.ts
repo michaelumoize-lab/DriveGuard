@@ -139,6 +139,45 @@ export interface TimingBreakdown {
   frame_age_ms?: number | null;
 }
 
+/** Limits of the active sensitivity preset, read from the running decision engine. */
+export interface MonitorDisplayLimits {
+  eyes_closed_ms: number;
+  /** Already the longer mirror-zone limit while the head is in a mirror zone. */
+  off_road_ms: number;
+  head_down_ms: number;
+  perclos_attention_pct: number;
+  perclos_warning_pct: number;
+  perclos_severe_pct: number;
+  prolonged_blink_ms: number;
+}
+
+/**
+ * Values for the driver and detailed views and the alert sounds. Both engines send the same shape
+ * (browser-detection-engine.ts, local_camera_controller.py). Display only.
+ */
+export interface MonitorDisplayMetrics {
+  /** Level held by the alert manager; stays raised until recovery is confirmed. */
+  held_alert_state: AuthoritativeAlertState;
+  is_recovering: boolean;
+  active_reason_code: string | null;
+  eyes_closed_ms: number;
+  off_road_ms: number;
+  head_down_ms: number;
+  is_nodding: boolean;
+  in_mirror_zone: boolean;
+  face_lost_ms: number;
+  rel_yaw_deg: number;
+  rel_pitch_deg: number;
+  rel_roll_deg: number;
+  blinks_60s: number;
+  long_blinks_60s: number;
+  avg_blink_ms: number | null;
+  yawns_60s: number;
+  yawn_duration_ms: number;
+  confidence: number;
+  limits: MonitorDisplayLimits;
+}
+
 export interface FrameTelemetry {
   session_id: string;
   driver_id: string;
@@ -176,6 +215,9 @@ export interface FrameTelemetry {
   quality_score?: number;
   network_roundtrip_ms?: number;
   timing?: TimingBreakdown | null;
+  /** Sent by the Python engine; the browser engine measures this in the camera hook. */
+  optical_quality?: { mean_luminance: number; blur_variance: number; status: string };
+  display?: MonitorDisplayMetrics;
 }
 
 export interface SafetyEvent {

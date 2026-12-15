@@ -43,6 +43,9 @@ logger = logging.getLogger("driveguard.services.local_camera_controller")
 CameraFactory = Callable[..., BaseCamera]
 ServiceFactory = Callable[[LocalMonitoringConfig, ProfileStore], LocalMonitoringService]
 
+# Display copy of DecisionEngine's SUSPECTED_HEAD_SLUMP limit (``metrics.downward_dwell_ms > 2000.0``).
+HEAD_SLUMP_DWELL_LIMIT_MS = 2000.0
+
 
 class LocalCameraController:
     """
@@ -596,6 +599,7 @@ class LocalCameraController:
                 "onnx_inference_executed": False,
             },
             "calibration": cal_payload,
+            "display": self._build_display_metrics(result),
         }
         self._latest_telemetry_payload = telemetry_payload
 
@@ -650,6 +654,54 @@ class LocalCameraController:
             self._broadcast_ws({"type": "CALIBRATION", "calibration": cal_payload}, critical=True)
         if safety_event_payload is not None:
             self._broadcast_ws(safety_event_payload, critical=True)
+
+    def _build_display_metrics(self, result: LocalMonitoringFrameResult) -> Dict[str, Any]:
+        """
+        Values for the dashboard's driver / detailed views and alert sounds (display only).
+        Mirrors `_buildDisplayMetrics` in frontend/lib/ai/browser-detection-engine.ts.
+        """
+        service = self._service
+        snap = result.telemetry
+        metrics = result.assessment.temporal_metrics
+        engine = service.drowsiness_engine.decision_engine
+        reason = service.alert_manager.active_reason
+        in_mirror_zone = bool(engine.mirror_suppression_enabled and metrics.is_in_mirror_zone)
+        off_road_limit_ms = float(engine.off_road_distraction_limit_ms)
+        if in_mirror_zone:
+            off_road_limit_ms = max(float(engine.mirror_zone_distraction_limit_ms), off_road_limit_ms)
+        avg_blink_ms = metrics.mean_blink_duration_excl_microsleep_ms_60s
+        if avg_blink_ms is None:
+            avg_blink_ms = metrics.mean_blink_duration_ms_60s
+
+        return {
+            "held_alert_state": result.alert_state.value,
+            "is_recovering": bool(result.is_recovering),
+            "active_reason_code": reason.code.value if reason is not None else None,
+            "eyes_closed_ms": round(float(metrics.active_closure_duration_ms)),
+            "off_road_ms": round(float(metrics.active_off_road_dwell_ms)),
+            "head_down_ms": round(float(metrics.downward_dwell_ms)),
+            "is_nodding": bool(metrics.is_nodding_microsleep),
+            "in_mirror_zone": in_mirror_zone,
+            "face_lost_ms": round(float(metrics.face_lost_duration_ms)),
+            "rel_yaw_deg": round(float(snap.rel_yaw_deg), 1),
+            "rel_pitch_deg": round(float(snap.rel_pitch_deg), 1),
+            "rel_roll_deg": round(float(snap.rel_roll_deg), 1),
+            "blinks_60s": int(metrics.blink_count_60s),
+            "long_blinks_60s": int(metrics.prolonged_only_count_60s or 0),
+            "avg_blink_ms": round(float(avg_blink_ms)) if metrics.blink_count_60s > 0 else None,
+            "yawns_60s": int(metrics.yawn_count_60s),
+            "yawn_duration_ms": round(float(metrics.active_yawn_duration_ms)),
+            "confidence": round(float(result.assessment.confidence.overall_confidence), 2),
+            "limits": {
+                "eyes_closed_ms": float(engine.sustained_closure_threshold_ms),
+                "off_road_ms": off_road_limit_ms,
+                "head_down_ms": HEAD_SLUMP_DWELL_LIMIT_MS,
+                "perclos_attention_pct": float(engine.perclos_attention_threshold_pct),
+                "perclos_warning_pct": float(engine.perclos_warning_threshold_pct),
+                "perclos_severe_pct": float(engine.severe_perclos_threshold_pct),
+                "prolonged_blink_ms": float(engine.prolonged_blink_threshold_ms),
+            },
+        }
 
     def _encode_preview_jpeg_locked(self, frame_bgr: np.ndarray) -> None:
         try:

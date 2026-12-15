@@ -13,6 +13,7 @@
  */
 
 import type { OpticalFrameQuality } from "@/types/camera";
+import type { MonitorDisplayMetrics } from "@/types/telemetry";
 import {
   AlertStateManager,
   AlertTransition,
@@ -50,7 +51,11 @@ import {
   OperationalState,
   PoseZone,
   RuntimePerformanceMetrics,
+  TemporalMetrics,
 } from "./types";
+
+/** Display copy of DecisionEngine's SUSPECTED_HEAD_SLUMP limit (`downwardDwellMs > 2000.0`). */
+const HEAD_SLUMP_DWELL_LIMIT_MS = 2000;
 
 export interface DetectionEngineConfig {
   targetInferenceFps?: number;
@@ -700,6 +705,11 @@ export class BrowserDetectionEngine {
       ),
       runtimeMode: "browser",
       persistenceSyncStatus: this._syncStatus,
+      display: this._buildDisplayMetrics(
+        temporal,
+        features.headPose,
+        confidence.overallConfidence
+      ),
     };
 
     this._latestTelemetry = telemetry;
@@ -843,6 +853,51 @@ export class BrowserDetectionEngine {
     }
 
     return { features, decision, transition, telemetry };
+  }
+
+  /** Mirrors `_build_display_metrics` in backend/app/services/local_camera_controller.py. */
+  private _buildDisplayMetrics(
+    temporal: TemporalMetrics,
+    pose: { relYawDeg: number; relPitchDeg: number; relRollDeg: number },
+    confidence: number
+  ): MonitorDisplayMetrics {
+    const engine = this._decisionEngine;
+    const alerts = this._alertStateManager;
+    const inMirrorZone = engine.mirrorSuppressionEnabled && Boolean(temporal.isInMirrorZone);
+    const avgBlinkMs =
+      temporal.meanBlinkDurationExclMicrosleepMs60s ?? temporal.meanBlinkDurationMs60s;
+
+    return {
+      held_alert_state: alerts.currentState,
+      is_recovering: alerts.isRecovering,
+      active_reason_code: alerts.activeReason?.code ?? null,
+      eyes_closed_ms: Math.round(temporal.activeClosureDurationMs),
+      off_road_ms: Math.round(temporal.activeOffRoadDwellMs),
+      head_down_ms: Math.round(temporal.downwardDwellMs),
+      is_nodding: temporal.isNoddingMicrosleep,
+      in_mirror_zone: inMirrorZone,
+      face_lost_ms: Math.round(temporal.faceLostDurationMs),
+      rel_yaw_deg: Number(pose.relYawDeg.toFixed(1)),
+      rel_pitch_deg: Number(pose.relPitchDeg.toFixed(1)),
+      rel_roll_deg: Number(pose.relRollDeg.toFixed(1)),
+      blinks_60s: temporal.blinkCount60s,
+      long_blinks_60s: temporal.prolongedOnlyCount60s ?? 0,
+      avg_blink_ms: temporal.blinkCount60s > 0 ? Math.round(avgBlinkMs) : null,
+      yawns_60s: temporal.yawnCount60s,
+      yawn_duration_ms: Math.round(temporal.activeYawnDurationMs),
+      confidence: Number(confidence.toFixed(2)),
+      limits: {
+        eyes_closed_ms: engine.sustainedClosureThresholdMs,
+        off_road_ms: inMirrorZone
+          ? Math.max(engine.mirrorZoneDistractionLimitMs, engine.offRoadDistractionLimitMs)
+          : engine.offRoadDistractionLimitMs,
+        head_down_ms: HEAD_SLUMP_DWELL_LIMIT_MS,
+        perclos_attention_pct: engine.perclosAttentionThresholdPct,
+        perclos_warning_pct: engine.perclosWarningThresholdPct,
+        perclos_severe_pct: engine.severePerclosThresholdPct,
+        prolonged_blink_ms: engine.prolongedBlinkThresholdMs,
+      },
+    };
   }
 
   private _processCurrentFrame(timestampMs: number): void {
