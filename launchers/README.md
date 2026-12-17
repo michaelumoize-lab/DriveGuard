@@ -18,6 +18,7 @@ You can run them in **two ways**:
 | `02_run_laptop_webcam.bat` | `python scripts/run_camera_test.py --device 0` | Streams from built-in HP EliteBook webcam |
 | `03_run_unit_tests.bat` | `pytest -v` | Runs the full automated verification test suite |
 | `04_probe_cameras.bat` | `python scripts/run_camera_test.py --probe` | Probes and lists all local video capture indices |
+| `05_sync_to_school_repo.bat` | `scripts/sync_to_school_hg.ps1`, then `hg push` | Copies new GitHub `main` commits into the school Mercurial repo; asks before copying and before pushing |
 
 ---
 
