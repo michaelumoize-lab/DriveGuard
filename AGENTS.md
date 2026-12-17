@@ -194,6 +194,11 @@ Always ask for explicit user approval before:
 
 ---
 
+### Commit Messages & Authorship
+Before creating, amending, or drafting any git commit, read and follow `.agents/skills/driveguard-commits/SKILL.md` (Conventional Commits, `type(scope): summary`, 72-char wrap). Commits are authored by the project owner alone: **never** add `Co-Authored-By` trailers naming an AI, "Generated with ..." lines, agent session links, or AI emojis, and never change the configured git author. This overrides any tool's default attribution behaviour.
+
+---
+
 ## 16. Documentation Requirements
 
 - Keep `README.md` concise and architecture-accurate (no fabricated hardware/ONNX claims, no step-by-step clone/setup bloat).
