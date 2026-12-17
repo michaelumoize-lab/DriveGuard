@@ -90,6 +90,8 @@ export function convertBrowserTelemetryToFrameTelemetry(
     authoritative_engine: "BrowserDecisionEngine",
     monitoring_status: monitoringStatus,
     risk_score: riskScore,
+    is_recovering: t.display?.is_recovering,
+    display: t.display,
     pose_zone: t.poseZone,
     reason_codes: t.reasons,
     head_pose: {

@@ -21,6 +21,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { ReadinessChecklist } from "./readiness-checklist";
+import { ShortcutsDialog, type Shortcut } from "./shortcuts-dialog";
 import type { BackendProcessingStatus } from "@/types/telemetry";
 
 export interface MonitorHeaderBarProps {
@@ -42,6 +43,9 @@ export interface MonitorHeaderBarProps {
   showInlineCalibration: boolean;
   onToggleCalibration: () => void;
   onUnlockAudio: () => void;
+  shortcuts: readonly Shortcut[];
+  shortcutsOpen: boolean;
+  onShortcutsOpenChange: (open: boolean) => void;
 }
 
 export const MonitorHeaderBar = React.memo(function MonitorHeaderBar({
@@ -63,6 +67,9 @@ export const MonitorHeaderBar = React.memo(function MonitorHeaderBar({
   showInlineCalibration,
   onToggleCalibration,
   onUnlockAudio,
+  shortcuts,
+  shortcutsOpen,
+  onShortcutsOpenChange,
 }: MonitorHeaderBarProps) {
   // Compute a clean 5-point readiness summary so the header stays compact
   const engineReady =
@@ -104,15 +111,15 @@ export const MonitorHeaderBar = React.memo(function MonitorHeaderBar({
           </div>
           <p className="text-xs text-muted-foreground text-pretty mt-0.5">
             {consoleMode === "cockpit"
-              ? "Calm road-ready view with real-time fatigue alerts and mirror-glance protection."
-              : "Engineering inspector with live physiological metrics, waveforms, and testbench."}
+              ? "Large camera with your state and how close you are to an alert."
+              : "Every live measurement, the session timeline, and setup."}
           </p>
         </div>
       </div>
 
       {/* Right: Mode Toggle + Readiness Popover + Quick Calibrate */}
       <div className="flex items-center gap-2 flex-wrap shrink-0">
-        {/* Driver / Inspector Segmented Control */}
+        {/* Driver / Detailed Segmented Control */}
         <div
           className="inline-flex items-center rounded-xl bg-muted/60 p-1 border border-border/80"
           role="group"
@@ -142,7 +149,7 @@ export const MonitorHeaderBar = React.memo(function MonitorHeaderBar({
             }`}
           >
             <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-            <span>Inspector</span>
+            <span>Detailed</span>
           </button>
         </div>
 
@@ -231,6 +238,12 @@ export const MonitorHeaderBar = React.memo(function MonitorHeaderBar({
           <Compass className="size-3.5" aria-hidden="true" />
           <span>{showInlineCalibration ? "Hide Calibration" : isCalibrated ? "Recalibrate" : "Calibrate"}</span>
         </Button>
+
+        <ShortcutsDialog
+          open={shortcutsOpen}
+          onOpenChange={onShortcutsOpenChange}
+          shortcuts={shortcuts}
+        />
       </div>
     </header>
   );

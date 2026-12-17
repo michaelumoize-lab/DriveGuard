@@ -3,6 +3,7 @@
 import React from "react";
 import { CameraState } from "@/types/camera";
 import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
 import {
   Camera,
   Play,
@@ -25,8 +26,9 @@ interface CameraControlsProps {
   isFullscreen: boolean;
   onStart: () => void;
   onStop: () => void;
-  onPause: () => void;
-  onResume: () => void;
+  /** Leave out when the engine cannot pause (Local Python AI). */
+  onPause?: () => void;
+  onResume?: () => void;
   onSwitchFacing: () => void;
   onCaptureSnapshot: () => void;
   onToggleFraming: () => void;
@@ -37,6 +39,8 @@ interface CameraControlsProps {
   isMuted?: boolean;
   onToggleMute?: () => void;
   onUnlockAudio?: () => void;
+  volume?: number;
+  onSetVolume?: (volume: number) => void;
 }
 
 export const CameraControls = React.memo(function CameraControls({
@@ -58,6 +62,8 @@ export const CameraControls = React.memo(function CameraControls({
   isMuted = false,
   onToggleMute,
   onUnlockAudio,
+  volume = 1,
+  onSetVolume,
 }: CameraControlsProps) {
   const isActive = cameraState === "active";
   const isPaused = cameraState === "paused";
@@ -103,7 +109,7 @@ export const CameraControls = React.memo(function CameraControls({
         )}
 
         {/* Pause / Resume Button */}
-        {isRunning && (
+        {isRunning && onPause && onResume && (
           <Button
             type="button"
             size="icon"
@@ -146,14 +152,14 @@ export const CameraControls = React.memo(function CameraControls({
                 ? "Enable alert audio"
                 : isMuted
                   ? "Unmute alert audio"
-                  : "Mute alert audio"
+                  : "Mute alert audio (the critical alarm still sounds)"
             }
             aria-label={
               audioStatus === "blocked"
                 ? "Enable alert audio"
                 : isMuted
                   ? "Unmute alert audio"
-                  : "Mute alert audio"
+                  : "Mute alert audio (the critical alarm still sounds)"
             }
           >
             {audioStatus === "blocked" || isMuted ? (
@@ -162,6 +168,20 @@ export const CameraControls = React.memo(function CameraControls({
               <Volume2 className="size-4 text-emerald-500" aria-hidden="true" />
             )}
           </Button>
+        )}
+        {onSetVolume && !isMuted && audioStatus === "ready" && (
+          <Slider
+            min={0}
+            max={1}
+            step={0.05}
+            value={[volume]}
+            onValueChange={([next]) => onSetVolume(next ?? volume)}
+            aria-label="Alert volume"
+            className="w-24 cursor-pointer py-4"
+          />
+        )}
+        {isMuted && (
+          <span className="text-xs text-muted-foreground">Critical alarm still sounds</span>
         )}
       </div>
 

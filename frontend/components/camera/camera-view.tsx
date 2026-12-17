@@ -18,6 +18,10 @@ interface CameraViewProps {
   isFullscreen?: boolean;
   opticalQuality?: OpticalFrameQuality | null;
   positioningGuidance?: PositioningGuidance | null;
+  /** Screen shown instead of the picture (ready, paused, camera lost). Replaces the built-in ones. */
+  standby?: React.ReactNode;
+  /** Taller camera, for the driver view. */
+  large?: boolean;
   onStartClick?: () => void;
   children?: React.ReactNode;
 }
@@ -35,6 +39,8 @@ export function CameraView({
   isFullscreen = false,
   opticalQuality,
   positioningGuidance,
+  standby,
+  large = false,
   onStartClick,
   children,
 }: CameraViewProps) {
@@ -68,12 +74,14 @@ export function CameraView({
 
   return (
     <div
-      className={`relative bg-black rounded-2xl overflow-hidden border border-border/80 shadow-xl transition-colors duration-200 flex items-center justify-center ${
+      className={`bg-black rounded-2xl overflow-hidden border border-border/80 shadow-xl transition-colors duration-200 flex items-center justify-center ${
         isFullscreen
           ? "fixed inset-0 z-50 rounded-none border-0 w-dvw h-dvh pt-safe pb-safe px-safe"
           : isPortrait
-            ? "w-full max-w-[420px] mx-auto aspect-[3/4] sm:aspect-[4/5] md:aspect-[9/16] max-h-[50dvh] md:max-h-[580px] [@media(min-height:640px)]:md:min-h-[500px]"
-            : "w-full aspect-[4/3] sm:aspect-video max-h-[50dvh] lg:max-h-none lg:min-h-[360px]"
+            ? "relative w-full max-w-[420px] mx-auto aspect-[3/4] sm:aspect-[4/5] md:aspect-[9/16] max-h-[50dvh] md:max-h-[580px] [@media(min-height:640px)]:md:min-h-[500px]"
+            : large
+              ? "relative w-full aspect-[4/3] sm:aspect-video min-h-[260px] max-h-[max(260px,calc(100dvh-19rem))]"
+              : "relative w-full aspect-[4/3] sm:aspect-video max-h-[50dvh] lg:max-h-none lg:min-h-[360px]"
       }`}
     >
       {/* Native HTML5 Video Element (Browser AI) OR Loopback MJPEG Feed (Python Local) */}
@@ -166,7 +174,7 @@ export function CameraView({
       )}
 
       {/* Paused State Overlay */}
-      {isPaused && (
+      {isPaused && standby === undefined && (
         <div className="absolute inset-0 bg-black/75 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center z-20">
           <div className="p-3.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 mb-3">
             <Pause className="size-8" aria-hidden="true" />
@@ -203,7 +211,7 @@ export function CameraView({
       )}
 
       {/* Idle / Stopped Standby Overlay */}
-      {isIdle && (
+      {isIdle && standby === undefined && (
         <div className="absolute inset-0 bg-background/95 backdrop-blur-xs flex flex-col items-center justify-center p-4 sm:p-6 text-center z-10 gap-3 sm:gap-4">
           <div className="p-3 sm:p-4 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
             <Camera className="size-7 sm:size-9" aria-hidden="true" />
@@ -234,6 +242,8 @@ export function CameraView({
           </div>
         </div>
       )}
+
+      {!isLoading && standby}
 
       {/* HUD Overlays / Gauges passed as children */}
       {children}

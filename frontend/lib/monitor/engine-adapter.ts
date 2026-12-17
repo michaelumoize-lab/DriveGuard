@@ -380,7 +380,7 @@ export async function reconcilePythonProfileWithServer(params: {
 
 /**
  * Convert a loopback `/ws/local/telemetry` message from Python `LocalCameraController`
- * into the canonical `FrameTelemetry` consumed by `DriverCockpitHUD` & `InspectorWorkspace`.
+ * into the canonical `FrameTelemetry` consumed by the driver and detailed views.
  */
 export function normalizeLocalTelemetryPayload(raw: Record<string, unknown>): FrameTelemetry {
   const eye = (raw.eye_metrics && typeof raw.eye_metrics === "object"
@@ -463,5 +463,11 @@ export function normalizeLocalTelemetryPayload(raw: Record<string, unknown>): Fr
       status: String(opt.status ?? "OPTIMAL"),
     },
     runtime_mode: "remote",
+    ...(raw.display && typeof raw.display === "object"
+      ? {
+          display: raw.display,
+          is_recovering: Boolean((raw.display as Record<string, unknown>).is_recovering),
+        }
+      : {}),
   } as unknown as FrameTelemetry;
 }

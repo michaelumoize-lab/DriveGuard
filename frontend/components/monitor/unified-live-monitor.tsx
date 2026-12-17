@@ -6,6 +6,7 @@ import { useCamera } from "@/hooks/use-camera";
 import { useBrowserDetection } from "@/hooks/use-browser-detection";
 import { usePythonLocalEngine } from "@/hooks/use-python-local-engine";
 import { useDriveGuardAudio } from "@/hooks/use-driveguard-audio";
+import { resolveAlertSoundInput } from "@/lib/audio/telemetry-alert";
 import { useMonitorSessionLifecycle } from "@/hooks/use-monitor-session-lifecycle";
 import {
   executeTwoPhaseCameraHandoff,
@@ -22,30 +23,39 @@ import {
 } from "@/lib/ai";
 import { CapturedFrame } from "@/types/camera";
 import { EXPECTED_USER_HEADER } from "@/lib/sessions/expected-user";
-import { AlertState, resolveActiveAlertState, SafetyEvent } from "@/types/telemetry";
+import { AlertState, FrameTelemetry, SafetyEvent } from "@/types/telemetry";
 import { CameraView } from "@/components/camera/camera-view";
 import { CameraControls } from "@/components/camera/camera-controls";
 import { CameraStatus } from "@/components/camera/camera-status";
 import { CameraErrorDisplay } from "@/components/camera/camera-error";
 import { CameraSnapshotPreview } from "@/components/camera/camera-snapshot-preview";
-import { DriverCockpitHUD } from "./driver-cockpit-hud";
+import {
+  DetailedSessionPanels,
+  DetailedSignalPanels,
+  DetailedStatusPanels,
+  EarTracePanel,
+  type FrameQuality,
+} from "./detailed-view";
+import { DriverGauges, DriverStatusBar, FullscreenDriverOverlay } from "./driver-view";
 import { MonitorHeaderBar } from "./monitor-header-bar";
-import { InspectorWorkspace, InspectorTab } from "./inspector-workspace";
+import { InspectorTabs, InspectorWorkspace, InspectorTab } from "./inspector-workspace";
 import { MonitorInlineCalibrationBar } from "./monitor-inline-calibration-bar";
-import { MonitoringLostBanner } from "./monitoring-lost-banner";
 import { MonitorOverlayStateBadge } from "./monitor-overlay-badge";
+import { CameraLostScreen, PausedScreen, ReadyScreen } from "./standby-screens";
+import type { Shortcut } from "./shortcuts-dialog";
+import { useMonitorShortcuts } from "@/hooks/use-monitor-shortcuts";
+import {
+  cameraAlertState,
+  resolveCalibrationStep,
+  resolveMonitorPhase,
+  resolveMonitorStatus,
+} from "@/lib/monitor/monitor-view-model";
+import { cn } from "@/lib/utils";
 import { runPreFlightHandshake } from "@/lib/monitor/preflight-handshake";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
-import {
-  AlertTriangle,
-  Flame,
-  Minimize2,
-  RefreshCw,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+import { AlertTriangle, Crop, Minimize2, RefreshCw, Volume2, VolumeX } from "lucide-react";
 import type {
   InitialDriverProfileData,
   InitialUserPreferencesData,
@@ -59,6 +69,19 @@ export type {
   RuntimeMode,
   UnifiedLiveMonitorProps,
 };
+
+const MONITOR_PANEL_ID = "monitor-panel";
+
+const SHORTCUTS: readonly Shortcut[] = [
+  [["Space"], "Start, pause or resume"],
+  [["C"], "Calibrate, or cancel it"],
+  [["A", "M"], "Mute or unmute"],
+  [["T"], "Test the alert sounds"],
+  [["L", "D"], "Switch Driver / Detailed"],
+  [["1", "2", "3", "4"], "Detailed view tabs"],
+  [["F"], "Fullscreen"],
+  [["H"], "Show this list"],
+];
 
 export function UnifiedLiveMonitor({
   driverId = "driver_default",
@@ -82,19 +105,15 @@ export function UnifiedLiveMonitor({
   }, [setSidebarOpen]);
 
   // Layout & UI States (Default to On-Device Browser AI + calm Driver Cockpit)
-  const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>(
-    initialRuntimeMode ?? "browser"
-  );
+  const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>(initialRuntimeMode ?? "browser");
   const [isSwitchingEngine, setIsSwitchingEngine] = useState(false);
   const [viewOrientation, setViewOrientation] = useState<"portrait" | "landscape">(
-    initialOrientation ?? "landscape"
+    initialOrientation ?? "landscape",
   );
   const [consoleMode, setConsoleMode] = useState<"cockpit" | "diagnostics">(
-    initialConsoleMode ?? "cockpit"
+    initialConsoleMode ?? "cockpit",
   );
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>(
-    initialInspectorTab ?? "overview"
-  );
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>(initialInspectorTab ?? "overview");
   const [framingMode, setFramingMode] = useState<"cover" | "fit">("cover");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isMobileDevice, setIsMobileDevice] = useState(false);
@@ -104,10 +123,10 @@ export function UnifiedLiveMonitor({
     initialPythonProfile ??
     (initialDriverProfile?.engineType === "PYTHON" ? initialDriverProfile : null);
   const [pythonIsCalibrated, setPythonIsCalibrated] = useState<boolean>(
-    Boolean(initialPythonResolved?.isCalibrated)
+    Boolean(initialPythonResolved?.isCalibrated),
   );
   const [pythonCenterEarBaseline, setPythonCenterEarBaseline] = useState<number>(
-    initialPythonResolved?.centerEarMedian ?? 0.285
+    initialPythonResolved?.centerEarMedian ?? 0.285,
   );
 
   // Restore saved preferences asynchronously after hydration when URL params didn't specify them
@@ -175,6 +194,7 @@ export function UnifiedLiveMonitor({
     setVolume: setAudioVolume,
     unlockAudio,
     testAlert,
+    testAllAlerts,
     engine: audioEngine,
   } = useDriveGuardAudio({
     masterVolume: 0.8,
@@ -194,6 +214,8 @@ export function UnifiedLiveMonitor({
     sessionStartWallMsRef,
     sessionStatsRef,
     chartHistory,
+    sessionView,
+    pauseSessionClock,
     resetSessionStats,
     clearChartHistory,
     recordTelemetryFrame,
@@ -258,7 +280,7 @@ export function UnifiedLiveMonitor({
         lastAnnouncedStateRef.current = event.new_state;
         if (event.new_state === "CRITICAL") {
           setSrAnnouncement(
-            "Critical drowsiness alert! Prolonged eye closure or high fatigue detected. Pull over safely."
+            "Critical drowsiness alert! Prolonged eye closure or high fatigue detected. Pull over safely.",
           );
         } else if (event.new_state === "WARNING") {
           setSrAnnouncement("Drowsiness warning: elevated eyelid closure detected.");
@@ -315,7 +337,7 @@ export function UnifiedLiveMonitor({
         }).catch(() => {});
       }
     },
-    [audioEngine, activeSessionCodeRef, sessionStatsRef]
+    [audioEngine, activeSessionCodeRef, sessionStatsRef],
   );
 
   // Browser AI Safety Alert Callback (AlertStateManager transitions only; persistence owned by OfflineEventQueue)
@@ -332,14 +354,18 @@ export function UnifiedLiveMonitor({
       const eventTsMs = t.timestampMs || Date.now();
 
       if (isMonitoringAudioAllowedRef.current) {
-        audioEngine?.setRiskState(alertState, eventId, eventTsMs);
+        audioEngine?.setRiskState(transition?.newState ?? alertState, eventId, eventTsMs, {
+          criticalLive: isCritical,
+          isRecovering: decision.isAlertRecovering,
+          reasonCode: transition?.reasonCode,
+        });
       }
 
       if (alertState !== lastAnnouncedStateRef.current) {
         lastAnnouncedStateRef.current = alertState;
         if (isCritical) {
           setSrAnnouncement(
-            "Critical drowsiness alert! Prolonged eye closure or high fatigue detected. Pull over safely."
+            "Critical drowsiness alert! Prolonged eye closure or high fatigue detected. Pull over safely.",
           );
         } else {
           setSrAnnouncement("Drowsiness warning: elevated eyelid closure detected.");
@@ -352,7 +378,7 @@ export function UnifiedLiveMonitor({
         sessionStatsRef.current.warningCount++;
       }
     },
-    [audioEngine, sessionStatsRef]
+    [audioEngine, sessionStatsRef],
   );
 
   // 2A. Browser-Side AI Detection Hook (On-Device MediaPipe WASM — offline-ready)
@@ -371,6 +397,8 @@ export function UnifiedLiveMonitor({
     setSessionCode: setBrowserSessionCode,
     syncStatus: browserSyncStatus,
     startMonitoring: startBrowserMonitoring,
+    pauseMonitoring: pauseBrowserMonitoring,
+    resumeMonitoring: resumeBrowserMonitoring,
     stopMonitoring: stopBrowserMonitoring,
     recordedFrameCount: browserRecordedFrames,
     exportTelemetryJsonl: exportBrowserTelemetryJsonl,
@@ -383,7 +411,7 @@ export function UnifiedLiveMonitor({
     queueSessionEnd: queueBrowserSessionEnd,
   } = useBrowserDetection({
     driverId,
-    initialProfile: (initialBrowserProfile as unknown) as DriverBehaviourProfileData | null,
+    initialProfile: initialBrowserProfile as unknown as DriverBehaviourProfileData | null,
     isMirrored: false,
     sensitivityLevel: initialPreferences?.sensitivityLevel ?? "STANDARD",
     mirrorSuppression: initialPreferences?.mirrorSuppression ?? true,
@@ -393,7 +421,7 @@ export function UnifiedLiveMonitor({
     onCalibrationCompleted: (profile) => {
       toast.success(
         `Browser AI 4-Zone Calibration complete (Center EAR: ${profile.centerEarMedian.toFixed(3)}) — saved locally & syncing.`,
-        { id: "browser-calibration-completed-toast" }
+        { id: "browser-calibration-completed-toast" },
       );
     },
     onCalibrationProgress: (progress) => {
@@ -499,18 +527,17 @@ export function UnifiedLiveMonitor({
     }
     if (cameraState === "active" && videoRef.current) {
       startBrowserMonitoring(videoRef.current);
-    } else if (
-      cameraState === "stopped" ||
-      cameraState === "paused" ||
-      cameraState === "connection-error"
-    ) {
+    } else if (cameraState === "stopped" || cameraState === "connection-error") {
       stopBrowserMonitoring();
     }
   }, [cameraState, runtimeMode, startBrowserMonitoring, stopBrowserMonitoring, videoRef]);
 
   // Handle telemetry updates: session accumulators, rolling 60s chart buffer, and audio sync
+  const lastRecordedFrameRef = useRef<FrameTelemetry | null>(null);
   useEffect(() => {
-    if (!effectiveTelemetry) return;
+    // Each frame counts once: resuming must not replay the last frame from before the pause.
+    if (!effectiveTelemetry || lastRecordedFrameRef.current === effectiveTelemetry) return;
+    lastRecordedFrameRef.current = effectiveTelemetry;
 
     recordTelemetryFrame(effectiveTelemetry);
 
@@ -519,11 +546,8 @@ export function UnifiedLiveMonitor({
       isMonitoringAudioAllowedRef.current &&
       effectiveCameraState === "active"
     ) {
-      audioEngine?.setRiskState(
-        resolveActiveAlertState(effectiveTelemetry),
-        undefined,
-        effectiveTelemetry.timestamp_ms
-      );
+      const { state, context } = resolveAlertSoundInput(effectiveTelemetry);
+      audioEngine?.setRiskState(state, undefined, effectiveTelemetry.timestamp_ms, context);
     }
   }, [effectiveTelemetry, effectiveCameraState, audioEngine, recordTelemetryFrame]);
 
@@ -594,10 +618,9 @@ export function UnifiedLiveMonitor({
     if (typeof window === "undefined") return;
     const detectMobile = (applyOrientation: boolean) => {
       const isSmallScreen = window.innerWidth <= 768;
-      const isMobileUA =
-        /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(
-          navigator.userAgent
-        );
+      const isMobileUA = /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(
+        navigator.userAgent,
+      );
       const mobile = isSmallScreen || isMobileUA;
       setIsMobileDevice(mobile);
 
@@ -636,48 +659,13 @@ export function UnifiedLiveMonitor({
     }
   }, []);
 
-  // Keyboard shortcuts for hands-free desktop navigation
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-
-      const key = e.key.toLowerCase();
-      if (key === "d") {
-        handleConsoleModeChange(consoleMode === "cockpit" ? "diagnostics" : "cockpit");
-      } else if (key === "m") {
-        toggleMute();
-      } else if (key === "f") {
-        toggleFullscreen();
-      } else if (consoleMode === "diagnostics") {
-        if (key === "1") setInspectorTab("overview");
-        else if (key === "2") setInspectorTab("signals");
-        else if (key === "3") setInspectorTab("testbench");
-        else if (key === "4") setInspectorTab("setup");
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [consoleMode, handleConsoleModeChange, toggleFullscreen, toggleMute]);
-
   // Switch between Browser AI and Local Python AI with strict Two-Phase Exclusive Camera Handoff
   const handleSwitchRuntimeMode = useCallback(
     async (targetMode: RuntimeMode) => {
       if (isSwitchingEngine || targetMode === runtimeMode) return;
       setIsSwitchingEngine(true);
 
-      const toAdapterId = (m: RuntimeMode) =>
-        m === "browser" ? "BROWSER" : "PYTHON_LOCAL";
+      const toAdapterId = (m: RuntimeMode) => (m === "browser" ? "BROWSER" : "PYTHON_LOCAL");
 
       try {
         isMonitoringAudioAllowedRef.current = false;
@@ -712,7 +700,7 @@ export function UnifiedLiveMonitor({
             engineId: toAdapterId(targetMode),
             start: async () => true,
           },
-          { settleDelayMs: 200, autoStartTarget: false }
+          { settleDelayMs: 200, autoStartTarget: false },
         );
 
         if (!handoff.previousReleased) {
@@ -734,7 +722,7 @@ export function UnifiedLiveMonitor({
         toast.info(
           targetMode === "browser"
             ? "Switched to Browser AI (On-device MediaPipe WASM — works offline)."
-            : "Switched to Local Python AI (Direct OpenCV camera via 127.0.0.1:8000)."
+            : "Switched to Local Python AI (Direct OpenCV camera via 127.0.0.1:8000).",
         );
       } finally {
         setIsSwitchingEngine(false);
@@ -754,7 +742,7 @@ export function UnifiedLiveMonitor({
       stopCamera,
       resetSessionStats,
       clearChartHistory,
-    ]
+    ],
   );
 
   // Start live monitoring (Browser AI or Local Python AI)
@@ -770,7 +758,7 @@ export function UnifiedLiveMonitor({
       activeSessionCodeRef.current = null;
       setHasActiveSession(false);
       queueBrowserSessionEnd(
-        Math.max(1, Math.round((Date.now() - sessionStartWallMsRef.current) / 1000))
+        Math.max(1, Math.round((Date.now() - sessionStartWallMsRef.current) / 1000)),
       );
     }
 
@@ -790,7 +778,7 @@ export function UnifiedLiveMonitor({
       } else {
         toast.error(
           pythonLocal.error ||
-            "Could not start Local Python AI. Ensure FastAPI is running on 127.0.0.1:8000 with LOCAL_CAMERA_API_ENABLED=true."
+            "Could not start Local Python AI. Ensure FastAPI is running on 127.0.0.1:8000 with LOCAL_CAMERA_API_ENABLED=true.",
         );
       }
       return;
@@ -819,7 +807,7 @@ export function UnifiedLiveMonitor({
     if (!handshake.canStart) {
       const reasons = handshake.failedSubsystems.join(", ");
       toast.error(
-        `Pre-Flight Safety Interlock: ${reasons} failed readiness check. Please resolve before starting.`
+        `Pre-Flight Safety Interlock: ${reasons} failed readiness check. Please resolve before starting.`,
       );
       return;
     }
@@ -834,7 +822,7 @@ export function UnifiedLiveMonitor({
         activeSessionCodeRef.current = provisional.sessionCode;
         setHasActiveSession(true);
         toast.info(
-          `Offline mode active: local monitoring session #${provisional.sessionCode} started (queued for sync).`
+          `Offline mode active: local monitoring session #${provisional.sessionCode} started (queued for sync).`,
         );
       }
       return;
@@ -870,7 +858,7 @@ export function UnifiedLiveMonitor({
         activeSessionCodeRef.current = provisional.sessionCode;
         setHasActiveSession(true);
         toast.info(
-          `Offline mode active: local monitoring session #${provisional.sessionCode} started (queued for sync).`
+          `Offline mode active: local monitoring session #${provisional.sessionCode} started (queued for sync).`,
         );
       }
     }
@@ -995,7 +983,7 @@ export function UnifiedLiveMonitor({
         setCapturedSnapshot(frame);
         setIsSnapshotOpen(true);
         toast.success(
-          `Captured ${frame.width}×${frame.height} frame (${(frame.sizeBytes / 1024).toFixed(0)} KB)`
+          `Captured ${frame.width}×${frame.height} frame (${(frame.sizeBytes / 1024).toFixed(0)} KB)`,
         );
       }
     } catch {
@@ -1009,28 +997,19 @@ export function UnifiedLiveMonitor({
     setShowInlineCalibration((prev) => !prev);
   }, []);
 
-  const handleOpenInlineCalibration = useCallback(() => {
-    setShowInlineCalibration(true);
-  }, []);
-
-  const handleSwitchToDiagnostics = useCallback(() => {
-    handleConsoleModeChange("diagnostics");
-  }, [handleConsoleModeChange]);
-
-  const handleSwitchToCockpit = useCallback(() => {
-    handleConsoleModeChange("cockpit");
-  }, [handleConsoleModeChange]);
-
   const handlePauseCamera = useCallback(() => {
     isMonitoringAudioAllowedRef.current = false;
     audioEngine?.resetSilent();
+    pauseBrowserMonitoring();
+    pauseSessionClock();
     pauseCamera();
-  }, [audioEngine, pauseCamera]);
+  }, [audioEngine, pauseBrowserMonitoring, pauseSessionClock, pauseCamera]);
 
   const handleResumeCamera = useCallback(() => {
     isMonitoringAudioAllowedRef.current = true;
+    resumeBrowserMonitoring();
     resumeCamera();
-  }, [resumeCamera]);
+  }, [resumeBrowserMonitoring, resumeCamera]);
 
   const handleToggleFraming = useCallback(() => {
     setFramingMode((prev) => (prev === "cover" ? "fit" : "cover"));
@@ -1058,7 +1037,13 @@ export function UnifiedLiveMonitor({
     } else {
       run();
     }
-  }, [runtimeMode, effectiveCameraState, handleStartMonitoring, startBrowserCalibration, pythonLocal]);
+  }, [
+    runtimeMode,
+    effectiveCameraState,
+    handleStartMonitoring,
+    startBrowserCalibration,
+    pythonLocal,
+  ]);
 
   const handleInlineSkipZone = useCallback(() => {
     if (runtimeMode === "browser") {
@@ -1091,13 +1076,108 @@ export function UnifiedLiveMonitor({
         run();
       }
     },
-    [runtimeMode, effectiveCameraState, handleStartMonitoring, recalibrateBrowserZone, pythonLocal]
+    [runtimeMode, effectiveCameraState, handleStartMonitoring, recalibrateBrowserZone, pythonLocal],
   );
 
   const isPortrait = viewOrientation === "portrait";
 
+  // What the driver and detailed views show
+  const isDriverView = consoleMode === "cockpit";
+  const phase = resolveMonitorPhase(
+    effectiveCameraState,
+    effectiveTelemetry !== null,
+    isMonitoringLost,
+  );
+  const calibrationStep =
+    phase !== "live"
+      ? null
+      : runtimeMode === "browser"
+        ? resolveCalibrationStep(browserCalibrationPhase)
+        : resolveCalibrationStep(null, pythonLocal.calibration);
+  const status = resolveMonitorStatus(phase, effectiveTelemetry, calibrationStep);
+  const liveTelemetry = phase === "live" ? effectiveTelemetry : null;
+  // Calibration steps need a clear picture, and there is nothing to gauge yet.
+  const showGauges = phase === "live" && status.tone !== "info";
+  const showOverview = !isDriverView && inspectorTab === "overview" && !isFullscreen;
+  const canPause = runtimeMode === "browser";
+  const isRunning = effectiveCameraState === "active" || effectiveCameraState === "paused";
+
+  const pythonQuality = liveTelemetry?.optical_quality;
+  const frameQuality: FrameQuality | null =
+    phase !== "live"
+      ? null
+      : runtimeMode === "browser"
+        ? opticalQuality && {
+            label: opticalQuality.overallQuality,
+            isGood: ["EXCELLENT", "ACCEPTABLE"].includes(opticalQuality.overallQuality),
+            luminance: opticalQuality.meanLuminance,
+            blurVariance: opticalQuality.blurVarianceScore,
+          }
+        : pythonQuality
+          ? {
+              label: pythonQuality.status,
+              isGood: ["EXCELLENT", "ACCEPTABLE", "OPTIMAL"].includes(pythonQuality.status),
+              luminance: pythonQuality.mean_luminance,
+              blurVariance: pythonQuality.blur_variance,
+            }
+          : null;
+
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  const toggleView = () => handleConsoleModeChange(isDriverView ? "diagnostics" : "cockpit");
+  const openTab = (tab: InspectorTab) => {
+    if (!isDriverView) setInspectorTab(tab);
+  };
+  useMonitorShortcuts({
+    space: () => {
+      if (phase === "paused") handleResumeCamera();
+      else if (phase === "ready" || phase === "lost") void handleStartMonitoring();
+      else if (phase === "live" && canPause) handlePauseCamera();
+      else if (phase === "live") {
+        toast.info("Local Python AI can't be paused here. Use Stop to end the session.");
+      }
+    },
+    c: () => {
+      if (calibrationStep) handleInlineCancelCalibration();
+      else if (phase === "live" || phase === "ready") {
+        setShowInlineCalibration(true);
+        handleInlineStartAllZones();
+      }
+    },
+    t: () =>
+      void testAllAlerts().then((played) => {
+        if (!played) toast.info("Sounds can't be tested while muted or while a sound is playing.");
+      }),
+    a: toggleMute,
+    m: toggleMute,
+    l: toggleView,
+    d: toggleView,
+    f: () => void toggleFullscreen(),
+    h: () => setShortcutsOpen(true),
+    "1": () => openTab("overview"),
+    "2": () => openTab("signals"),
+    "3": () => openTab("testbench"),
+    "4": () => openTab("setup"),
+  });
+
+  const standbyScreen =
+    phase === "lost" ? (
+      <CameraLostScreen onRestart={handleStartMonitoring} />
+    ) : phase === "paused" ? (
+      <PausedScreen clockS={sessionView.history.clockS} onResume={handleResumeCamera} />
+    ) : phase === "ready" ? (
+      <ReadyScreen
+        onStart={handleStartMonitoring}
+        isCalibrated={isCalibrated}
+        isMuted={audioMuted}
+      />
+    ) : null;
+
   return (
-    <div ref={containerRef} className="w-full space-y-3.5">
+    <div
+      ref={containerRef}
+      className={cn("flex w-full flex-col gap-3.5", !isFullscreen && "@container")}
+    >
       {/* Centralized Screen-Reader Assertive Announcer for Safety State Changes */}
       <div role="alert" aria-live="assertive" aria-atomic="true" className="sr-only">
         {srAnnouncement}
@@ -1116,9 +1196,7 @@ export function UnifiedLiveMonitor({
           faceDetected={Boolean(effectiveTelemetry?.face_detected)}
           isCalibrated={isCalibrated}
           centerEarBaseline={centerEarBaseline}
-          connectionStatus={
-            runtimeMode === "browser" ? "connected" : pythonLocal.connectionStatus
-          }
+          connectionStatus={runtimeMode === "browser" ? "connected" : pythonLocal.connectionStatus}
           backendProcessingStatus={effectiveProcessingStatus}
           isStale={isMonitoringLost}
           rttMs={0}
@@ -1128,10 +1206,11 @@ export function UnifiedLiveMonitor({
           showInlineCalibration={showInlineCalibration}
           onToggleCalibration={handleToggleCalibration}
           onUnlockAudio={unlockAudio}
+          shortcuts={SHORTCUTS}
+          shortcutsOpen={shortcutsOpen}
+          onShortcutsOpenChange={setShortcutsOpen}
         />
       )}
-
-      {isMonitoringLost && <MonitoringLostBanner isFullscreen={isFullscreen} />}
 
       {/* Local Python AI Connection Warning Banner */}
       {!isFullscreen && runtimeMode === "python-local" && pythonLocal.error && (
@@ -1161,74 +1240,83 @@ export function UnifiedLiveMonitor({
       )}
 
       {/* Error Display Card if hardware camera error occurs */}
-      {cameraError && (
-        <CameraErrorDisplay error={cameraError} onRetry={handleStartMonitoring} />
-      )}
+      {cameraError && <CameraErrorDisplay error={cameraError} onRetry={handleStartMonitoring} />}
 
-      {/* Main Grid: Video Viewport & Companion Live Telemetry */}
+      {!isFullscreen &&
+        (isDriverView ? (
+          <DriverStatusBar
+            status={status}
+            clockS={sessionView.history.clockS}
+            isMuted={audioMuted}
+            audioStatus={audioStatus}
+            isCalibrated={isCalibrated}
+            onCalibrate={handleToggleCalibration}
+          />
+        ) : (
+          <InspectorTabs
+            activeTab={inspectorTab}
+            onTabChange={setInspectorTab}
+            panelId={MONITOR_PANEL_ID}
+          />
+        ))}
+
+      {/* The camera stays mounted in one place while the panels around it change with the view */}
       <div
-        className={`grid gap-4 ${
-          isFullscreen
-            ? "grid-cols-1 p-0 m-0"
-            : isPortrait
-              ? "grid-cols-1 md:grid-cols-12 max-w-5xl mx-auto"
-              : "grid-cols-1 lg:grid-cols-12"
-        }`}
+        id={MONITOR_PANEL_ID}
+        role={isDriverView ? undefined : "tabpanel"}
+        aria-label={isDriverView ? undefined : "Detailed view"}
+        className="flex flex-col gap-3"
       >
-        {/* Main Video Viewport Column */}
         <div
-          className={`flex flex-col gap-3 ${
-            isFullscreen
-              ? "col-span-1"
-              : isPortrait
-                ? "md:col-span-7 lg:col-span-6 mx-auto w-full"
-                : "lg:col-span-7"
-          }`}
-        >
-          {/* Compact Inline 4-Zone Calibration Bar */}
-          {!isFullscreen && showInlineCalibration && (
-            <MonitorInlineCalibrationBar
-              runtimeMode={runtimeMode}
-              browserCalibrationPhase={browserCalibrationPhase}
-              pythonCalibration={pythonLocal.calibration}
-              onStartAllZones={handleInlineStartAllZones}
-              onSkipZone={handleInlineSkipZone}
-              onCancelCalibration={handleInlineCancelCalibration}
-              onRecalibrateSingleZone={handleInlineSingleZone}
-            />
+          className={cn(
+            "grid grid-cols-1 items-start gap-3",
+            showOverview && "@2xl:grid-cols-2 @5xl:grid-cols-[15rem_minmax(0,1fr)_16rem]",
+            !isFullscreen &&
+              !isDriverView &&
+              !showOverview &&
+              (isPortrait ? "@3xl:grid-cols-2" : "@4xl:grid-cols-[7fr_5fr]"),
           )}
-
-          {/* Camera Viewport */}
-          <CameraView
-            videoRef={videoRef}
-            cameraState={effectiveCameraState}
-            previewMode={runtimeMode === "python-local" ? "mjpeg" : "video"}
-            mjpegUrl={runtimeMode === "python-local" ? pythonLocal.mjpegPreviewUrl : null}
-            alertState={
-              effectiveTelemetry && !isMonitoringLost
-                ? resolveActiveAlertState(effectiveTelemetry)
-                : "MONITORING_UNAVAILABLE"
-            }
-            isStale={isMonitoringLost}
-            isMirrored={isMirrored}
-            framingMode={framingMode}
-            viewOrientation={viewOrientation}
-            isFullscreen={isFullscreen}
-            opticalQuality={opticalQuality}
-            onStartClick={handleStartMonitoring}
+        >
+          {/* Camera column */}
+          <div
+            className={cn(
+              "flex min-w-0 flex-col gap-3",
+              showOverview && "@2xl:col-span-2 @5xl:col-span-1",
+            )}
           >
-            {/* In-viewport Floating Cockpit HUD Overlays */}
-            {effectiveCameraState === "active" && (
-              <>
-                {/* Top Floating Status Strip */}
-                <div
-                  className={`absolute flex items-start justify-between pointer-events-none z-10 gap-2 ${
-                    isFullscreen
-                      ? "top-[max(0.75rem,env(safe-area-inset-top,0px))] left-[max(0.75rem,env(safe-area-inset-left,0px))] right-[max(0.75rem,env(safe-area-inset-right,0px))]"
-                      : "top-3 left-3 right-3"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 flex-wrap pointer-events-auto">
+            {/* Compact Inline 4-Zone Calibration Bar */}
+            {!isFullscreen && showInlineCalibration && (
+              <MonitorInlineCalibrationBar
+                runtimeMode={runtimeMode}
+                browserCalibrationPhase={browserCalibrationPhase}
+                pythonCalibration={pythonLocal.calibration}
+                onStartAllZones={handleInlineStartAllZones}
+                onSkipZone={handleInlineSkipZone}
+                onCancelCalibration={handleInlineCancelCalibration}
+                onRecalibrateSingleZone={handleInlineSingleZone}
+              />
+            )}
+
+            {/* Camera Viewport */}
+            <div className="relative">
+              <CameraView
+                videoRef={videoRef}
+                cameraState={effectiveCameraState}
+                previewMode={runtimeMode === "python-local" ? "mjpeg" : "video"}
+                mjpegUrl={runtimeMode === "python-local" ? pythonLocal.mjpegPreviewUrl : null}
+                alertState={cameraAlertState(status)}
+                large={isDriverView}
+                standby={standbyScreen}
+                isStale={isMonitoringLost}
+                isMirrored={isMirrored}
+                framingMode={framingMode}
+                viewOrientation={viewOrientation}
+                isFullscreen={isFullscreen}
+                opticalQuality={opticalQuality}
+                onStartClick={handleStartMonitoring}
+              >
+                {phase === "live" && !isFullscreen && !isDriverView && (
+                  <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-center gap-1.5">
                     <MonitorOverlayStateBadge
                       runtimeMode={runtimeMode}
                       browserEngineStatus={browserEngineStatus}
@@ -1236,7 +1324,6 @@ export function UnifiedLiveMonitor({
                       effectiveTelemetry={effectiveTelemetry}
                       effectiveProcessingStatus={effectiveProcessingStatus}
                     />
-
                     {effectiveTelemetry && (
                       <Badge
                         variant="outline"
@@ -1246,213 +1333,196 @@ export function UnifiedLiveMonitor({
                       </Badge>
                     )}
                   </div>
+                )}
 
-                  {/* Right side: Optical Quality (Shown in Inspector mode only) */}
-                  {consoleMode === "diagnostics" && opticalQuality && (
-                    <div className="flex items-center gap-1.5 pointer-events-auto flex-wrap justify-end">
-                      <div className="flex items-center gap-1.5 bg-black/75 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/15 text-[10px] font-mono tabular-nums text-zinc-300 shadow-md">
-                        <span
-                          aria-hidden="true"
-                          className={`size-1.5 rounded-full ${
-                            opticalQuality.overallQuality === "EXCELLENT" ||
-                            opticalQuality.overallQuality === "ACCEPTABLE"
-                              ? "bg-emerald-400"
-                              : "bg-amber-400"
-                          }`}
-                        />
-                        <span>LUM: {Math.round(opticalQuality.meanLuminance)}</span>
-                        <span className="text-zinc-500" aria-hidden="true">
-                          ·
-                        </span>
-                        <span
-                          className={
-                            opticalQuality.blurCondition === "BLURRY"
-                              ? "text-rose-400"
-                              : "text-zinc-300"
-                          }
-                        >
-                          {opticalQuality.blurCondition} ({Math.round(opticalQuality.blurVarianceScore)})
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Minimal Bottom Overlay in Fullscreen */}
                 {isFullscreen && (
-                  <div className="absolute bottom-[max(1rem,env(safe-area-inset-bottom,0px))] left-[max(1rem,env(safe-area-inset-left,0px))] right-[max(1rem,env(safe-area-inset-right,0px))] flex flex-wrap items-center justify-between gap-2 z-30 pointer-events-auto">
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      onClick={handleStopMonitoring}
-                      className="rounded-xl min-h-11 px-4 text-xs font-semibold shadow-xl"
-                    >
-                      Stop Stream
-                    </Button>
-
+                  <FullscreenDriverOverlay
+                    telemetry={effectiveTelemetry}
+                    status={status}
+                    showGauges={showGauges}
+                  >
+                    {isRunning ? (
+                      <Button
+                        variant="secondary"
+                        onClick={handleStopMonitoring}
+                        className="min-h-11 px-4"
+                      >
+                        Stop
+                      </Button>
+                    ) : (
+                      <span />
+                    )}
                     <div className="flex items-center gap-2">
                       {audioStatus === "blocked" ? (
                         <Button
                           size="icon"
                           variant="secondary"
                           onClick={() => unlockAudio()}
-                          className="size-11 rounded-xl bg-amber-500/80 backdrop-blur-md border border-amber-400 text-white animate-pulse motion-reduce:animate-none"
-                          title="Browser blocked audio. Click to Enable Sound Alerts"
-                          aria-label="Enable sound alerts"
+                          className="size-11"
+                          title="Enable alert sound"
+                          aria-label="Enable alert sound"
                         >
-                          <VolumeX className="size-4" aria-hidden="true" />
+                          <VolumeX aria-hidden="true" />
                         </Button>
                       ) : (
                         <Button
                           size="icon"
                           variant="secondary"
                           onClick={toggleMute}
-                          className="size-11 rounded-xl bg-black/80 backdrop-blur-md border border-white/20 text-white"
-                          title={audioMuted ? "Unmute Audio Alerts" : "Mute Audio Alerts"}
-                          aria-label={audioMuted ? "Unmute audio alerts" : "Mute audio alerts"}
+                          className="size-11"
+                          title={
+                            audioMuted
+                              ? "Unmute alert audio"
+                              : "Mute alert audio (the critical alarm still sounds)"
+                          }
+                          aria-label={
+                            audioMuted
+                              ? "Unmute alert audio"
+                              : "Mute alert audio (the critical alarm still sounds)"
+                          }
                         >
                           {audioMuted ? (
-                            <VolumeX className="size-4" aria-hidden="true" />
+                            <VolumeX aria-hidden="true" />
                           ) : (
-                            <Volume2 className="size-4 text-primary" aria-hidden="true" />
+                            <Volume2 aria-hidden="true" />
                           )}
                         </Button>
                       )}
-
                       <Button
                         size="icon"
                         variant="secondary"
                         onClick={handleToggleFraming}
-                        className="size-11 rounded-xl bg-black/80 backdrop-blur-md border border-white/20 text-white"
+                        className="size-11"
                         title={
-                          framingMode === "cover"
-                            ? "Switch to uncropped fit"
-                            : "Switch to viewport cover"
+                          framingMode === "cover" ? "Show the whole picture" : "Fill the screen"
                         }
                         aria-label={
-                          framingMode === "cover"
-                            ? "Switch to uncropped fit view"
-                            : "Switch to viewport cover view"
+                          framingMode === "cover" ? "Show the whole picture" : "Fill the screen"
                         }
                       >
-                        <Flame className="size-4 text-primary" aria-hidden="true" />
+                        <Crop aria-hidden="true" />
                       </Button>
-
                       <Button
                         size="icon"
                         variant="secondary"
                         onClick={toggleFullscreen}
-                        className="size-11 rounded-xl bg-black/80 backdrop-blur-md border border-white/20 text-white"
-                        title="Exit Fullscreen"
-                        aria-label="Exit fullscreen monitor"
+                        className="size-11"
+                        title="Exit fullscreen"
+                        aria-label="Exit fullscreen"
                       >
-                        <Minimize2 className="size-4" aria-hidden="true" />
+                        <Minimize2 aria-hidden="true" />
                       </Button>
                     </div>
-                  </div>
+                  </FullscreenDriverOverlay>
                 )}
-              </>
+              </CameraView>
+
+              {/* Under the camera on phones and in portrait, over its bottom edge otherwise */}
+              {isDriverView && !isFullscreen && showGauges && (
+                <DriverGauges
+                  telemetry={liveTelemetry}
+                  status={status}
+                  className={cn(
+                    "mt-3",
+                    isPortrait
+                      ? "@2xl:grid-cols-4"
+                      : "@3xl:pointer-events-none @3xl:absolute @3xl:inset-x-4 @3xl:bottom-4 @3xl:z-10 @3xl:mt-0 @3xl:grid-cols-4",
+                  )}
+                />
+              )}
+            </div>
+
+            {/* Controls come right after the camera on narrow screens */}
+            {!isFullscreen && (
+              <div className={cn("flex flex-col gap-3", showOverview && "@5xl:order-last")}>
+                <CameraControls
+                  cameraState={effectiveCameraState}
+                  isMirrored={isMirrored}
+                  framingMode={framingMode}
+                  isFullscreen={isFullscreen}
+                  onStart={handleStartMonitoring}
+                  onStop={handleStopMonitoring}
+                  onPause={canPause ? handlePauseCamera : undefined}
+                  onResume={canPause ? handleResumeCamera : undefined}
+                  onSwitchFacing={switchFacingMode}
+                  onCaptureSnapshot={handleCaptureSnapshot}
+                  onToggleFraming={handleToggleFraming}
+                  onToggleFullscreen={toggleFullscreen}
+                  onToggleMirror={handleToggleMirror}
+                  isCapturing={isCapturing}
+                  audioStatus={audioStatus}
+                  isMuted={audioMuted}
+                  onToggleMute={toggleMute}
+                  onUnlockAudio={unlockAudio}
+                  volume={audioVolume}
+                  onSetVolume={setAudioVolume}
+                />
+
+                <CameraStatus
+                  cameraState={effectiveCameraState}
+                  resolution={resolution}
+                  facingMode={facingMode}
+                  durationSec={Math.floor(sessionView.history.clockS)}
+                  runtimeLabel={
+                    runtimeMode === "browser" ? "On-Device Privacy AI" : "Local Python OpenCV AI"
+                  }
+                />
+              </div>
             )}
-          </CameraView>
 
-          {/* Unified Controls Bar & Camera Status */}
-          {!isFullscreen && (
+            {showOverview && (
+              <EarTracePanel telemetry={liveTelemetry} history={sessionView.history} />
+            )}
+          </div>
+
+          {showOverview && (
             <>
-              <CameraControls
-                cameraState={effectiveCameraState}
-                isMirrored={isMirrored}
-                framingMode={framingMode}
-                isFullscreen={isFullscreen}
-                onStart={handleStartMonitoring}
-                onStop={handleStopMonitoring}
-                onPause={handlePauseCamera}
-                onResume={handleResumeCamera}
-                onSwitchFacing={switchFacingMode}
-                onCaptureSnapshot={handleCaptureSnapshot}
-                onToggleFraming={handleToggleFraming}
-                onToggleFullscreen={toggleFullscreen}
-                onToggleMirror={handleToggleMirror}
-                isCapturing={isCapturing}
-                audioStatus={audioStatus}
-                isMuted={audioMuted}
-                onToggleMute={toggleMute}
-                onUnlockAudio={unlockAudio}
-              />
-
-              <CameraStatus
-                cameraState={effectiveCameraState}
-                resolution={resolution}
-                facingMode={facingMode}
-                durationSec={streamDurationSec}
-                runtimeLabel={
-                  runtimeMode === "browser"
-                    ? "On-Device Privacy AI"
-                    : "Local Python OpenCV AI"
-                }
-              />
+              <div className="grid gap-3 @5xl:order-first">
+                <DetailedStatusPanels
+                  telemetry={liveTelemetry}
+                  status={status}
+                  quality={frameQuality}
+                />
+              </div>
+              <div className="grid gap-3">
+                <DetailedSignalPanels telemetry={liveTelemetry} />
+              </div>
             </>
+          )}
+
+          {/* Signals, Testbench and Setup tabs */}
+          {!isDriverView && !showOverview && !isFullscreen && (
+            <InspectorWorkspace
+              activeTab={inspectorTab}
+              telemetry={effectiveTelemetry}
+              cameraState={effectiveCameraState}
+              runtimeMode={runtimeMode}
+              onSwitchRuntimeMode={handleSwitchRuntimeMode}
+              isSwitchingEngine={isSwitchingEngine}
+              latencyDiagnostics={null}
+              isStale={isMonitoringLost}
+              volume={audioVolume}
+              onSetVolume={setAudioVolume}
+              onTestAudioTier={testAlert}
+              chartHistory={chartHistory}
+              devices={devices}
+              selectedDeviceId={selectedDeviceId}
+              onSelectDevice={selectDevice}
+              onRefreshDevices={refreshDevices}
+              viewOrientation={viewOrientation}
+              onOrientationChange={setViewOrientation}
+              hasActiveSession={hasActiveSession}
+              browserRecordedFrames={browserRecordedFrames}
+              onExportBrowserTelemetry={handleExportBrowserTelemetry}
+            />
           )}
         </div>
 
-        {/* Companion Panel: Calm Driver Cockpit or 4-Tab Engineering Inspector */}
-        {!isFullscreen && (
-          <div
-            className={`space-y-4 ${
-              isPortrait ? "md:col-span-5 lg:col-span-6" : "lg:col-span-5"
-            }`}
-          >
-            {consoleMode === "cockpit" ? (
-              <DriverCockpitHUD
-                telemetry={effectiveTelemetry}
-                cameraState={effectiveCameraState}
-                isStale={isMonitoringLost}
-                isCalibrated={isCalibrated}
-                runtimeMode={runtimeMode}
-                sessionDurationSec={streamDurationSec}
-                isAudioUnlocked={isAudioUnlocked}
-                isMuted={audioMuted}
-                volume={audioVolume}
-                audioStatus={audioStatus}
-                onStartMonitoring={handleStartMonitoring}
-                onCalibrateClick={handleOpenInlineCalibration}
-                onToggleMute={toggleMute}
-                onSetVolume={setAudioVolume}
-                onUnlockAudio={unlockAudio}
-                onSwitchToDiagnostics={handleSwitchToDiagnostics}
-              />
-            ) : (
-              <InspectorWorkspace
-                activeTab={inspectorTab}
-                onTabChange={setInspectorTab}
-                telemetry={effectiveTelemetry}
-                cameraState={effectiveCameraState}
-                runtimeMode={runtimeMode}
-                onSwitchRuntimeMode={handleSwitchRuntimeMode}
-                isSwitchingEngine={isSwitchingEngine}
-                latencyDiagnostics={null}
-                isStale={isMonitoringLost}
-                isAudioUnlocked={isAudioUnlocked}
-                isMuted={audioMuted}
-                volume={audioVolume}
-                audioStatus={audioStatus}
-                onToggleMute={toggleMute}
-                onSetVolume={setAudioVolume}
-                onUnlockAudio={unlockAudio}
-                onTestAudioTier={testAlert}
-                onSwitchToCockpit={handleSwitchToCockpit}
-                chartHistory={chartHistory}
-                devices={devices}
-                selectedDeviceId={selectedDeviceId}
-                onSelectDevice={selectDevice}
-                onRefreshDevices={refreshDevices}
-                viewOrientation={viewOrientation}
-                onOrientationChange={setViewOrientation}
-                hasActiveSession={hasActiveSession}
-                browserRecordedFrames={browserRecordedFrames}
-                onExportBrowserTelemetry={handleExportBrowserTelemetry}
-              />
-            )}
-          </div>
+        {showOverview && (
+          <DetailedSessionPanels
+            history={sessionView.history}
+            aggregates={sessionView.aggregates}
+          />
         )}
       </div>
 

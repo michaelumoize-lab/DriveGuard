@@ -47,6 +47,7 @@ test("1. SystemHealthPanel reports truthful Browser WASM / Geometric Authoritati
 test("2. Live Monitor & InspectorWorkspace do not mount no-op FaultInjectionToolbar or ExperimentSelector", () => {
   const inspector = readFrontend("components/monitor/inspector-workspace.tsx");
   const monitor = readFrontend("components/monitor/unified-live-monitor.tsx");
+  const detailed = readFrontend("components/monitor/detailed-view.tsx");
 
   assert.equal(inspector.includes("FaultInjectionToolbar"), false, "InspectorWorkspace must not reference FaultInjectionToolbar");
   assert.equal(inspector.includes("ExperimentSelector"), false, "InspectorWorkspace must not reference ExperimentSelector");
@@ -55,8 +56,8 @@ test("2. Live Monitor & InspectorWorkspace do not mount no-op FaultInjectionTool
   assert.equal(monitor.includes("ExperimentSelector"), false, "UnifiedLiveMonitor must not reference ExperimentSelector");
 
   assert.ok(
-    inspector.includes("Operational State") && inspector.includes("Drowsiness State"),
-    "InspectorWorkspace must display Operational State and Drowsiness State separately"
+    detailed.includes("Operational State") && detailed.includes("Drowsiness State"),
+    "The detailed view must display Operational State and Drowsiness State separately"
   );
   assert.ok(
     inspector.includes("GEOMETRIC_AUTHORITATIVE"),

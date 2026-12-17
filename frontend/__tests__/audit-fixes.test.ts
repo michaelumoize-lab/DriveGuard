@@ -14,7 +14,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { DriverCockpitHUD } from "../components/monitor/driver-cockpit-hud";
+import { DriverStatusPill } from "../components/monitor/driver-view";
 import { BrowserDetectionEngine } from "../lib/ai/browser-detection-engine";
 import {
   getUnsyncedOfflineSessionCounts,
@@ -23,8 +23,10 @@ import {
 } from "../lib/ai/offline-event-queue";
 import { convertBrowserTelemetryToFrameTelemetry } from "../lib/ai/telemetry-adapter";
 import { DriveGuardAudioEngine } from "../lib/audio/audio-engine";
+import { resolveAlertSoundInput } from "../lib/audio/telemetry-alert";
 import type { ServerSessionResult } from "../lib/get-session";
 import { normalizeLocalTelemetryPayload } from "../lib/monitor/engine-adapter";
+import { resolveMonitorStatus } from "../lib/monitor/monitor-view-model";
 import {
   TELEMETRY_LOST_AFTER_MS,
   TELEMETRY_STARTUP_GRACE_MS,
@@ -38,8 +40,9 @@ const test = (name: string, fn: () => void | Promise<void>) => tests.push({ name
 
 interface AudioInternals {
   isCriticalLoopActive: boolean;
-  synthesizeCriticalPulse: () => void;
-  synthesizeMonitoringLost: () => void;
+  createSource: (tone: string, output: unknown) => object;
+  criticalGain: object;
+  masterGain: object;
   initialize: () => boolean;
 }
 
@@ -48,8 +51,13 @@ function makeAudio() {
   const engine = new DriveGuardAudioEngine();
   const internals = engine as unknown as AudioInternals;
   const played = { critical: 0, lost: 0 };
-  internals.synthesizeCriticalPulse = () => void played.critical++;
-  internals.synthesizeMonitoringLost = () => void played.lost++;
+  internals.masterGain = {};
+  internals.criticalGain = {};
+  internals.createSource = (tone) => {
+    if (tone === "CRITICAL") played.critical++;
+    if (tone === "SYSTEM") played.lost++;
+    return { start() {}, stop() {}, disconnect() {} };
+  };
   internals.initialize = () => true;
   return { engine, internals, played };
 }
@@ -78,7 +86,8 @@ test("Siren keeps sounding when the face disappears with eyes closed (real engin
     if (transition && (transition.newState === "CRITICAL" || transition.newState === "WARNING")) {
       audio.setRiskState(transition.newState, transition.eventId, converted.timestamp_ms);
     }
-    audio.setRiskState(resolveActiveAlertState(converted), undefined, converted.timestamp_ms);
+    const { state, context } = resolveAlertSoundInput(converted);
+    audio.setRiskState(state, undefined, converted.timestamp_ms, context);
 
     if (telemetry.alertState === "CRITICAL_WARNING") {
       criticalFrames++;
@@ -145,25 +154,25 @@ test("Camera-lost tone starts once, stops, and never replaces the critical siren
   assert.equal(engine.isMonitoringLost, false, "stop clears the lost tone");
 });
 
-test("Cockpit never says 'Attentive & Focused' when the driver is not being assessed", () => {
+test("Driver view never says 'Normal' when the driver is not being assessed", () => {
   const render = (operational_state: string, state: string) =>
     renderToStaticMarkup(
-      createElement(DriverCockpitHUD, {
-        telemetry: normalizeLocalTelemetryPayload({
+      createElement(DriverStatusPill, {
+        status: resolveMonitorStatus(
+          "live",
+          normalizeLocalTelemetryPayload({
           session_id: "s",
           frame_id: 1,
           state,
           drowsiness_state: state === "NORMAL" ? "NORMAL" : "INSUFFICIENT_DATA",
           operational_state,
-        }),
-        cameraState: "active",
-        isCalibrated: true,
-        runtimeMode: "python-local",
-      } as unknown as Parameters<typeof DriverCockpitHUD>[0])
+          })
+        ),
+      })
     );
-  assert.match(render("MONITORING_ACTIVE", "NORMAL"), /Attentive &amp; Focused/);
+  assert.match(render("MONITORING_ACTIVE", "NORMAL"), /Normal/);
   for (const op of ["DEGRADED", "CALIBRATION_REQUIRED", "CALIBRATING", "ERROR"]) {
-    assert.doesNotMatch(render(op, "MONITORING_UNAVAILABLE"), /Attentive/, op);
+    assert.doesNotMatch(render(op, "MONITORING_UNAVAILABLE"), /Normal/, op);
   }
 });
 

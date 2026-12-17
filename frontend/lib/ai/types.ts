@@ -14,6 +14,8 @@
  * - Runtime telemetry, performance metrics, and offline sync contracts
  */
 
+import type { MonitorDisplayMetrics } from "@/types/telemetry";
+
 export interface NormalizedLandmark {
   x: number;
   y: number;
@@ -363,6 +365,7 @@ export interface DetectionTelemetry {
   qualityScore?: number;
   runtimeMode: "browser" | "remote";
   persistenceSyncStatus: "synced" | "pending" | "offline";
+  display?: MonitorDisplayMetrics;
 }
 
 export interface RuntimePerformanceMetrics {
