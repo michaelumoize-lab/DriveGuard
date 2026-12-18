@@ -33,13 +33,13 @@ import cv2
 import numpy as np
 
 from backend.app.camera.session_recorder import VIDEO_TIMING_TIMESTAMP_PACED, video_frame_index
-from backend.app.ai.geometry import (
+from backend.app.ai.legacy.geometry import (
     EyeCropQuality,
     LEFT_EYE_INDICES,
     RIGHT_EYE_INDICES,
     extract_eye_crop_with_quality,
 )
-from backend.app.ai.landmarker import DriveGuardFaceLandmarker
+from backend.app.ai.legacy.landmarker import DriveGuardFaceLandmarker
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("DriveGuardDatasetPrep")

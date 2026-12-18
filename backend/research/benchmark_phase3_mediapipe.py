@@ -16,7 +16,7 @@ import numpy as np
 import cv2
 from concurrent.futures import ThreadPoolExecutor
 
-from backend.app.ai.landmarker import DriveGuardFaceLandmarker
+from backend.app.ai.legacy.landmarker import DriveGuardFaceLandmarker
 
 
 def generate_synthetic_driver_frames(n_frames: int = 60, width: int = 640, height: int = 480):

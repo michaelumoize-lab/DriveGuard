@@ -68,6 +68,11 @@ class LocalCameraController:
         # Serialises whole start()/stop() calls. Taken before `_lock`, and never by the capture
         # thread, so stop() can join that thread while other calls keep using `_lock`.
         self._lifecycle_lock = threading.RLock()
+        # G1: serialises everything that runs or mutates the LocalMonitoringService (frame
+        # inference, calibration commands, profile hot-swap, teardown). Always taken BEFORE
+        # `_lock`. `_lock` itself only guards controller state, so status, the MJPEG preview
+        # and the WebSocket no longer wait behind every MediaPipe call.
+        self._service_lock = threading.RLock()
         self._lock = threading.RLock()
         self._camera: Optional[BaseCamera] = None
         self._service: Optional[LocalMonitoringService] = None
@@ -317,7 +322,7 @@ class LocalCameraController:
                 if thread_to_join.is_alive():
                     logger.warning("Local camera capture thread did not terminate within 5.0s.")
 
-        with self._lock:
+        with self._service_lock, self._lock:
             self._capture_thread = None
 
             if self._camera is not None:
@@ -436,16 +441,21 @@ class LocalCameraController:
             ts_ms = float(packet.timestamp_ms)
 
             try:
-                with self._lock:
-                    if self._service is None or stop_event.is_set():
+                with self._service_lock:
+                    service = self._service
+                    if service is None or stop_event.is_set():
                         break
-                    result = self._service.process_frame(
+                    # Inference runs under `_service_lock` only (G1).
+                    result = service.process_frame(
                         frame_bgr=frame_bgr,
                         timestamp_ms=ts_ms,
                         frame_index=packet.frame_index,
                         packet=packet,
                     )
-                    self._handle_frame_result_locked(result, frame_bgr, session)
+                    with self._lock:
+                        if self._service is not service or stop_event.is_set():
+                            break
+                        self._handle_frame_result_locked(result, frame_bgr, session)
             except Exception as exc:
                 logger.error("Local monitoring frame processing error: %s", exc, exc_info=True)
                 with self._lock:
@@ -780,7 +790,7 @@ class LocalCameraController:
         four_zone_mode: bool = True,
         step_duration_sec: float = 4.0,
     ) -> Dict[str, Any]:
-        with self._lock:
+        with self._service_lock, self._lock:
             if not self._is_running or self._service is None:
                 raise RuntimeError("Local camera monitoring must be running before starting calibration.")
             self._service.start_calibration(
@@ -796,18 +806,20 @@ class LocalCameraController:
             }
 
     def skip_calibration_step(self) -> Dict[str, Any]:
-        with self._lock:
+        with self._service_lock, self._lock:
             if not self._is_running or self._service is None:
                 raise RuntimeError("Local camera monitoring is not running.")
             completed = self._service.skip_calibration_step()
+            rejection = getattr(self._service, "last_calibration_rejection_reason", None)
             return {
                 "skipped": True,
                 "completed": completed is not None,
+                "rejection_reason": rejection,
                 "profile": profile_to_dto(completed).model_dump() if completed is not None else None,
             }
 
     def cancel_calibration(self) -> Dict[str, Any]:
-        with self._lock:
+        with self._service_lock, self._lock:
             if self._service is not None:
                 self._service.cancel_calibration()
             self._latest_calibration_payload = None
@@ -818,7 +830,7 @@ class LocalCameraController:
         zone: str,
         step_duration_sec: float = 4.0,
     ) -> Dict[str, Any]:
-        with self._lock:
+        with self._service_lock, self._lock:
             if not self._is_running or self._service is None:
                 raise RuntimeError("Local camera monitoring must be running before recalibrating a zone.")
             self._service.start_calibration(
@@ -846,7 +858,7 @@ class LocalCameraController:
     ) -> Dict[str, Any]:
         result = self._store.reconcile_profile(driver_id, remote_profile)
         active_dto: DriverProfileDTO = result["profile"]
-        with self._lock:
+        with self._service_lock, self._lock:
             if self._service is not None and self._driver_id == driver_id and active_dto.is_calibrated:
                 try:
                     self._service.set_profile(dto_to_profile(active_dto))

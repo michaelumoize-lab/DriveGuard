@@ -17,14 +17,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import numpy as np
 
-from backend.app.ai.cascade_classifier import (
+from backend.app.ai.legacy.cascade_classifier import (
     ConfidenceGatedEyeCascade,
     ExperimentMode,
     EyeCropPrediction,
     MobileNetV3EyeVerifier,
     VerifierPrediction,
 )
-from backend.app.ai.geometry import EyeCropQuality, FrameGeometryFeatures, PoseZone
+from backend.app.ai.legacy.geometry import EyeCropQuality, FrameGeometryFeatures, PoseZone
 
 
 class TestPerformanceInstrumentation(unittest.IsolatedAsyncioTestCase):

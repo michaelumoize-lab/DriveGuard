@@ -41,7 +41,7 @@ from typing import Any, Deque, Dict, Optional, Tuple
 import cv2
 import numpy as np
 
-from backend.app.ai.geometry import (
+from backend.app.ai.legacy.geometry import (
     EyeCropQuality,
     LEFT_EYE_INDICES,
     RIGHT_EYE_INDICES,

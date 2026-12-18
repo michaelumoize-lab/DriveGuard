@@ -140,7 +140,7 @@ class ScriptedFaceLandmarker:
         self._open_lms = _build_synthetic_landmarks(ear_scale=1.0)
         self._closed_lms = _build_synthetic_landmarks(ear_scale=0.10)
 
-    def detect(self, frame_or_packet, timestamp_ms: int = 0) -> FaceLandmarkResult:
+    def detect(self, frame_or_packet, timestamp_ms: int = 0, color_format: str = "BGR") -> FaceLandmarkResult:
         self._count += 1
         lms = self._open_lms if self._count <= self._close_after else self._closed_lms
         return FaceLandmarkResult(

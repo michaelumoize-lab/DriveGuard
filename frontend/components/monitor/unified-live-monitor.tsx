@@ -6,6 +6,8 @@ import { useCamera } from "@/hooks/use-camera";
 import { useBrowserDetection } from "@/hooks/use-browser-detection";
 import { usePythonLocalEngine } from "@/hooks/use-python-local-engine";
 import { useDriveGuardAudio } from "@/hooks/use-driveguard-audio";
+import { useMonitorSafetyState } from "@/hooks/use-monitor-safety-state";
+import { isBrowserMonitoringLost } from "@/lib/monitor/monitor-safety";
 import { resolveAlertSoundInput } from "@/lib/audio/telemetry-alert";
 import { useMonitorSessionLifecycle } from "@/hooks/use-monitor-session-lifecycle";
 import {
@@ -506,13 +508,17 @@ export function UnifiedLiveMonitor({
     : null;
   // The camera feed is gone mid-session, or frames keep failing to process: nothing can be
   // detected, so say so loudly (the last reading is shown as stale, never as current).
+  // Browser AI uses the rule shared with LocalMonitorShell (D2).
   const isMonitoringLost =
-    hasActiveSession &&
-    (runtimeMode === "python-local"
-      ? pythonLocal.isTelemetryLost
-      : cameraState === "connection-error" ||
-        isFeedStalled ||
-        (browserEngineStatus === "running" && browserProcessingHealth === "PERSISTENT_FAILURE"));
+    runtimeMode === "python-local"
+      ? hasActiveSession && pythonLocal.isTelemetryLost
+      : isBrowserMonitoringLost({
+          sessionActive: hasActiveSession,
+          cameraState,
+          isFeedStalled,
+          engineRunning: browserEngineStatus === "running",
+          processingHealth: browserProcessingHealth,
+        });
   const effectiveProcessingStatus = !isSessionLive
     ? "idle"
     : isMonitoringLost
@@ -562,11 +568,6 @@ export function UnifiedLiveMonitor({
       audioEngine?.setRiskState(state, undefined, effectiveTelemetry.timestamp_ms, context);
     }
   }, [effectiveTelemetry, effectiveCameraState, audioEngine, recordTelemetryFrame]);
-
-  // Repeat a warning tone for as long as the camera feed is lost
-  useEffect(() => {
-    audioEngine?.setMonitoringLost(isMonitoringLost && isMonitoringAudioAllowedRef.current);
-  }, [isMonitoringLost, audioEngine]);
 
   // Refs so unmount/pagehide cleanup NEVER re-runs when streamDurationSec ticks every 1s
   const runtimeModeRef = useRef(runtimeMode);
@@ -1031,17 +1032,18 @@ export function UnifiedLiveMonitor({
   // reading. Resuming is the driver's choice (Resume button / Space), as in LocalMonitorShell;
   // it reuses the paused camera and engine, so no second camera or processing loop starts.
   // Local Python AI keeps running in the backend and is not paused.
-  useEffect(() => {
-    if (runtimeMode !== "browser") return;
-    const handleVisibilityChange = () => {
-      if (document.hidden && cameraState === "active") {
-        handlePauseCamera();
-        setBackgroundSuspended(true);
-      }
-    };
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [runtimeMode, cameraState, handlePauseCamera]);
+  // Shared with LocalMonitorShell (D2), which also repeats the monitoring-lost tone.
+  useMonitorSafetyState({
+    isMonitoringLost,
+    audioEngine,
+    isMonitoringAudioAllowedRef,
+    pauseWhenHidden: runtimeMode === "browser",
+    isActive: cameraState === "active",
+    onBackgroundPause: () => {
+      handlePauseCamera();
+      setBackgroundSuspended(true);
+    },
+  });
 
   const handleToggleFraming = useCallback(() => {
     setFramingMode((prev) => (prev === "cover" ? "fit" : "cover"));

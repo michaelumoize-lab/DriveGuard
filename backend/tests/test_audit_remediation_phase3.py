@@ -349,6 +349,10 @@ def test_medium4_load_profile_from_file_supports_dto_and_domain_json(tmp_path: P
     # 3. Verify LocalMonitoringService passes existing_profile on recalibration and checks has_pending_profile
     svc_start_src = inspect.getsource(LocalMonitoringService.start_calibration)
     svc_proc_src = inspect.getsource(LocalMonitoringService.process_frame)
+    # Profile activation (including the pending safe-latch check) is shared by normal completion
+    # and skip_calibration_step() since E4.
+    svc_activate_src = inspect.getsource(LocalMonitoringService._activate_calibrated_profile)
     assert "existing_profile=" in svc_start_src
-    assert "self.feature_extractor.has_pending_profile" in svc_proc_src
+    assert "self._activate_calibrated_profile(" in svc_proc_src
+    assert "self.feature_extractor.has_pending_profile" in svc_activate_src
     assert "DriverProfileDTO.from_dict" not in inspect.getsource(run_benchmark)

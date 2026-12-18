@@ -10,17 +10,17 @@ from __future__ import annotations
 import unittest
 import numpy as np
 
-from backend.app.ai.blink_kinematics import (
+from backend.app.ai.legacy.blink_kinematics import (
     BlinkClassification,
     BlinkEvent,
     BlinkState,
     TemporalKinematicsTracker,
 )
-from backend.app.ai.cascade_classifier import CascadeStageResult, ExperimentMode
-from backend.app.ai.gaze_attention import GazeAttentionSnapshot, GazeAttentionTracker
-from backend.app.ai.geometry import FrameGeometryFeatures, PoseZone
+from backend.app.ai.legacy.cascade_classifier import CascadeStageResult, ExperimentMode
+from backend.app.ai.legacy.gaze_attention import GazeAttentionSnapshot, GazeAttentionTracker
+from backend.app.ai.legacy.geometry import FrameGeometryFeatures, PoseZone
 from backend.app.ai.pdbp_calibration import DriverBehaviourProfile
-from backend.app.ai.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
+from backend.app.ai.legacy.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
 
 
 class MockLandmarker:

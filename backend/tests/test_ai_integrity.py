@@ -13,9 +13,9 @@ import time
 import numpy as np
 import pytest
 
-from backend.app.ai.geometry import PoseZone
-from backend.app.ai.landmarker import DriveGuardFaceLandmarker
-from backend.app.ai.gaze_attention import GazeAttentionTracker
+from backend.app.ai.legacy.geometry import PoseZone
+from backend.app.ai.legacy.landmarker import DriveGuardFaceLandmarker
+from backend.app.ai.legacy.gaze_attention import GazeAttentionTracker
 
 
 class TestLandmarkerIntegrityDG02:
@@ -76,7 +76,7 @@ class TestLandmarkerIntegrityDG02:
 
 
 def _make_calibrated_integrity_profile(driver_id: str = "driver_test"):
-    from backend.app.ai.geometry import PoseZone
+    from backend.app.ai.legacy.geometry import PoseZone
     from backend.app.ai.pdbp_calibration import DriverBehaviourProfile, ZoneBaseline
 
     return DriverBehaviourProfile(

@@ -56,7 +56,9 @@ DriveGuard — Eye Aspect Ratio (EAR) Feature Extraction Module (Phase 5).
      - `left_ear`: EAR for left landmark eye contour (MediaPipe idx 33 / camera left).
      - `right_ear`: EAR for right landmark eye contour (MediaPipe idx 362 / camera right).
      - `weighted_ear`: C1-continuous perspective-weighted EAR based on yaw angle and eye validity.
-     - `compensated_ear`: Experimental pitch-compensated EAR (only active for open eyes during downward pitch).
+     - `compensated_ear`: Pitch-compensated EAR (only differs for open eyes during downward pitch).
+       Display and telemetry only: no detection decision reads it. Blink, closure and PERCLOS
+       logic use `weighted_ear` and the uncompensated closure states.
      - `closure_threshold`: Effective EAR closure threshold (nominal 0.20 or personalized baseline).
      - `is_left_closed`: Boolean closure state of left eye.
      - `is_right_closed`: Boolean closure state of right eye.

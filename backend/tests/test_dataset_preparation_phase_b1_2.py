@@ -23,7 +23,7 @@ import cv2
 import numpy as np
 import pytest
 
-from backend.app.ai.geometry import (
+from backend.app.ai.legacy.geometry import (
     LEFT_EYE_INDICES,
     RIGHT_EYE_INDICES,
     extract_eye_crop_with_quality,

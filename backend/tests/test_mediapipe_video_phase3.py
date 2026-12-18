@@ -18,7 +18,7 @@ import unittest
 import numpy as np
 import cv2
 
-from backend.app.ai.landmarker import DriveGuardFaceLandmarker
+from backend.app.ai.legacy.landmarker import DriveGuardFaceLandmarker
 
 
 class TestMediaPipeVideoPhase3(unittest.IsolatedAsyncioTestCase):

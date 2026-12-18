@@ -541,6 +541,13 @@ class LocalMonitoringService:
 
         # 4. Guided calibration state
         self.calibration_session: Optional[GuidedCalibrationSession] = None
+        self.last_calibration_rejection_reason: Optional[str] = None
+        # E4: outcome of a calibration finished outside process_frame() (skipping the last step),
+        # reported on the next frame through the same channel as a normal completion:
+        # (activated profile or None, status message, rejection reason or None).
+        self._pending_calibration_outcome: Optional[
+            Tuple[Optional[DriverBehaviourProfile], str, Optional[str]]
+        ] = None
         if self.config.start_calibrating:
             self.start_calibration(is_mirrored=self.config.is_mirrored)
 
@@ -742,22 +749,63 @@ class LocalMonitoringService:
         )
         return self.calibration_session
 
+    def _activate_calibrated_profile(self, profile: DriverBehaviourProfile) -> Tuple[bool, str]:
+        """
+        Persist (when configured) and activate a freshly calibrated profile.
+
+        Returns (ok, status message). Shared by normal completion in process_frame() and by
+        skip_calibration_step(), so both report success and rejection the same way.
+        """
+        if self._persist_calibration_to_store:
+            ok, status_msg = commit_and_activate_profile(
+                profile=profile,
+                feature_extractor=self.feature_extractor,
+                store=self.store,
+            )
+        else:
+            ok = self.set_profile(profile)
+            status_msg = "Profile activated in memory." if ok else "Runtime activation rejected profile."
+        if not ok:
+            return False, status_msg
+        # Calibration blinks/yawns must not carry into monitoring (recorded case:
+        # PROLONGED_BLINK WARNING at t=0 from blinks made during calibration).
+        self.drowsiness_engine.temporal_analyzer.clear_event_history()
+        if self.feature_extractor.has_pending_profile:
+            return True, (
+                f"CALIBRATION SAVED: '{profile.driver_id}' pending safe activation (after current blink)"
+            )
+        c_ctr = self.feature_extractor.active_closure_threshold
+        r_ctr = self.feature_extractor.active_reopening_threshold
+        return True, (
+            f"CALIBRATION COMPLETE: '{profile.driver_id}' active! "
+            f"Thresholds: Center c={c_ctr:.3f}/r={r_ctr:.3f}"
+        )
+
     def skip_calibration_step(self, timestamp_ms: Optional[float] = None) -> Optional[DriverBehaviourProfile]:
-        """Advance past the current calibration zone; returns completed profile if final step."""
+        """
+        Advance past the current calibration zone.
+
+        Returns the completed profile only when skipping finished calibration AND the profile was
+        accepted and activated. A rejected profile returns None, is kept in
+        `last_calibration_rejection_reason`, and is reported on the next frame like any other
+        calibration failure (E4: it used to be discarded silently). Either outcome is reported on
+        the next frame, so the driver sees "complete" or "failed" instead of nothing.
+        """
+        self.last_calibration_rejection_reason = None
         if self.calibration_session is None or not self.calibration_session.is_running:
             return None
         completed = self.calibration_session.skip_current_step(timestamp_ms=timestamp_ms)
-        if completed is not None:
-            if self._persist_calibration_to_store:
-                commit_and_activate_profile(
-                    profile=completed,
-                    feature_extractor=self.feature_extractor,
-                    store=self.store,
-                )
-            else:
-                self.set_profile(completed)
-            self.calibration_session = None
-        return completed
+        if completed is None:
+            return None
+        self.calibration_session = None
+        ok, status_msg = self._activate_calibrated_profile(completed)
+        if ok:
+            self._pending_calibration_outcome = (completed, status_msg, None)
+            return completed
+        logger.warning("Calibration rejected after skipping the last step: %s", status_msg)
+        self.last_calibration_rejection_reason = status_msg
+        self._pending_calibration_outcome = (None, f"CALIBRATION FAILED: {status_msg}", status_msg)
+        return None
 
     def cancel_calibration(self) -> None:
         """Cancel any active guided calibration session."""
@@ -884,24 +932,20 @@ class LocalMonitoringService:
         fmt = color_format.upper()
 
         # 1. Optical frame quality analysis (supports native BGR or RGB directly)
-        try:
-            quality = self.quality_analyzer.analyze(frame_bgr, color_format=fmt)
-        except TypeError:
-            quality = self.quality_analyzer.analyze(frame_bgr)
+        quality = self.quality_analyzer.analyze(frame_bgr, color_format=fmt)
 
         # 2. Facial landmark localization (bypasses BGR->RGB conversion when fmt == 'RGB')
         if landmark_result_override is not None:
             landmark = landmark_result_override
         elif self.landmarker is not None:
             detect_input = packet if packet is not None else frame_bgr
-            try:
-                landmark = self.landmarker.detect(
-                    detect_input,
-                    timestamp_ms=int(timestamp_ms),
-                    color_format=fmt,
-                )
-            except TypeError:
-                landmark = self.landmarker.detect(detect_input, timestamp_ms=int(timestamp_ms))
+            # Called exactly once per frame: MediaPipe VIDEO mode rejects a repeated timestamp,
+            # so retrying here would hide the original error behind a second one (E3).
+            landmark = self.landmarker.detect(
+                detect_input,
+                timestamp_ms=int(timestamp_ms),
+                color_format=fmt,
+            )
         else:
             raise RuntimeError("No FaceLandmarker configured and no landmark_result_override supplied.")
 
@@ -953,6 +997,12 @@ class LocalMonitoringService:
         calib_status_msg: Optional[str] = None
         completed_calib_profile: Optional[DriverBehaviourProfile] = None
         calib_rejection_reason: Optional[str] = None
+        if self._pending_calibration_outcome is not None:
+            # A calibration finished by skip_calibration_step(); report it on this frame.
+            completed_calib_profile, calib_status_msg, calib_rejection_reason = (
+                self._pending_calibration_outcome
+            )
+            self._pending_calibration_outcome = None
         if self.calibration_session is not None and self.calibration_session.is_running:
             calib_progress = self.calibration_session.get_progress(timestamp_ms)
             # Only use the active profile's eye-closure state when recalibrating against that
@@ -985,35 +1035,9 @@ class LocalMonitoringService:
             )
             if completed_profile is not None:
                 completed_calib_profile = completed_profile
-                if self._persist_calibration_to_store:
-                    ok, status_msg = commit_and_activate_profile(
-                        profile=completed_profile,
-                        feature_extractor=self.feature_extractor,
-                        store=self.store,
-                    )
-                else:
-                    ok = self.set_profile(completed_profile)
-                    status_msg = (
-                        "Profile activated in memory."
-                        if ok
-                        else "Runtime activation rejected profile."
-                    )
+                ok, status_msg = self._activate_calibrated_profile(completed_profile)
                 if ok:
-                    # Calibration blinks/yawns must not carry into monitoring (recorded case:
-                    # PROLONGED_BLINK WARNING at t=0 from blinks made during calibration).
-                    self.drowsiness_engine.temporal_analyzer.clear_event_history()
-                    if self.feature_extractor.has_pending_profile:
-                        calib_status_msg = (
-                            f"CALIBRATION SAVED: '{completed_profile.driver_id}' pending safe activation "
-                            "(after current blink)"
-                        )
-                    else:
-                        c_ctr = self.feature_extractor.active_closure_threshold
-                        r_ctr = self.feature_extractor.active_reopening_threshold
-                        calib_status_msg = (
-                            f"CALIBRATION COMPLETE: '{completed_profile.driver_id}' active! "
-                            f"Thresholds: Center c={c_ctr:.3f}/r={r_ctr:.3f}"
-                        )
+                    calib_status_msg = status_msg
                 else:
                     calib_status_msg = f"CALIBRATION FAILED: {status_msg}"
                     calib_rejection_reason = status_msg

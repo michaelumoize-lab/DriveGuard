@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from backend.app.ai.geometry import PoseZone
+from backend.app.ai.legacy.geometry import PoseZone
 from backend.app.ai.pdbp_calibration import DriverBehaviourProfile, ZoneBaseline
 from backend.app.intelligence.reason_codes import DrowsinessState, OperationalState
 from backend.app.services.local_monitoring_service import (
@@ -37,7 +37,7 @@ class _StubLandmarker:
         self.yaw_deg = yaw_deg
         self.pitch_deg = pitch_deg
 
-    def detect(self, frame, timestamp_ms: int = 0) -> FaceLandmarkResult:
+    def detect(self, frame, timestamp_ms: int = 0, color_format: str = "BGR") -> FaceLandmarkResult:
         lms = _make_synthetic_landmarks(
             ear_target=self.ear,
             yaw_deg=self.yaw_deg,

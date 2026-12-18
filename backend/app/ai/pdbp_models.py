@@ -23,6 +23,7 @@ import numpy as np
 
 from backend.app.core.time_utils import validate_iso_timestamp
 from backend.app.features.head_pose import PoseZone
+from backend.app.features.profile_validation import compute_closure_threshold
 
 
 class BlinkEventLike(Protocol):
@@ -85,8 +86,7 @@ class ZoneBaseline:
     @property
     def dynamic_closure_threshold(self) -> float:
         """Driver-specific and zone-specific eye closure cutoff."""
-        raw = min(self.ear_median * 0.76, self.ear_median - 2.3 * self.ear_mad_scaled)
-        return float(np.clip(raw, 0.12, 0.22))
+        return compute_closure_threshold(self.ear_median, self.ear_mad_scaled)
 
 
 @dataclass
@@ -466,8 +466,7 @@ class ImmutableZoneBaseline:
 
     @property
     def dynamic_closure_threshold(self) -> float:
-        raw = min(self.ear_median * 0.76, self.ear_median - 2.3 * self.ear_mad_scaled)
-        return float(np.clip(raw, 0.12, 0.22))
+        return compute_closure_threshold(self.ear_median, self.ear_mad_scaled)
 
 
 @dataclass(frozen=True)

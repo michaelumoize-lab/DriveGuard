@@ -38,13 +38,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from backend.app.ai.blink_kinematics import TemporalKinematicsTracker
-from backend.app.ai.cascade_classifier import (
+from backend.app.ai.legacy.blink_kinematics import TemporalKinematicsTracker
+from backend.app.ai.legacy.cascade_classifier import (
     CascadeStageResult,
     ConfidenceGatedEyeCascade,
     ExperimentMode,
 )
-from backend.app.ai.geometry import (
+from backend.app.ai.legacy.geometry import (
     EyeCropQuality,
     FrameGeometryFeatures,
     PoseZone,
@@ -55,7 +55,7 @@ from backend.app.ai.pdbp_calibration import (
     GuidedCalibrationSession,
     ZoneBaseline,
 )
-from backend.app.ai.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
+from backend.app.ai.legacy.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
 
 
 @dataclass
@@ -354,7 +354,7 @@ def load_trace_from_video(
     video_path: Path, profile: DriverBehaviourProfile
 ) -> List[EvaluationFrameSample]:
     """Extract a real `EvaluationFrameSample` sequence from an `.mp4`/`.avi` video file."""
-    from backend.app.ai.landmarker import DriveGuardFaceLandmarker
+    from backend.app.ai.legacy.landmarker import DriveGuardFaceLandmarker
 
     landmarker = DriveGuardFaceLandmarker()
     cap = cv2.VideoCapture(str(video_path))

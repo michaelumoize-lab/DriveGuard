@@ -23,7 +23,7 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from backend.app.ai.geometry import PoseZone as GeometryPoseZone
+from backend.app.ai.legacy.geometry import PoseZone as GeometryPoseZone
 from backend.app.ai.pdbp_calibration import (
     DriverBehaviourProfile,
     GuidedCalibrationSession,

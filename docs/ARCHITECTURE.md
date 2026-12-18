@@ -116,7 +116,7 @@ Every frame entering `LocalMonitoringService.process_adapted_frame()` executes t
 
 ## 6. Legacy Research Code
 
-The older direct AI stack (`ai.risk_engine`, `ai.blink_kinematics`, `ai.gaze_attention`, `ai.landmarker`, `ai.geometry`, `ai.cascade_classifier`) is isolated in `backend/app/ai/legacy/` behind compatibility shims and is research-only. No production module imports it; this is enforced by AST and fresh-process tests in `backend/tests/test_technical_debt_remediation.py` (see [TECHNICAL_DEBT.md](./TECHNICAL_DEBT.md)).
+The older direct AI stack (`ai.risk_engine`, `ai.blink_kinematics`, `ai.gaze_attention`, `ai.landmarker`, `ai.geometry`, `ai.cascade_classifier`) lives in `backend/app/ai/legacy/` and is research-only; research scripts and tests import it as `backend.app.ai.legacy.*` (the old `backend/app/ai/*.py` re-export shims were removed). The detection pipeline never imports it, which AST and fresh-process tests in `backend/tests/test_technical_debt_remediation.py` enforce. The one exception is the optional, non-authoritative eye-shadow observer (`eye_shadow_observer.py`, off by default), which reuses the legacy eye-crop helper (see [TECHNICAL_DEBT.md](./TECHNICAL_DEBT.md)).
 
 ---
 

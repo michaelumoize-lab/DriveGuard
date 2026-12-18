@@ -18,6 +18,17 @@ from backend.app.features.blink_detector import BlinkState
 from backend.app.features.head_pose import PoseZone, is_valid_rotation_matrix
 
 
+def compute_closure_threshold(ear_median: float, ear_mad_scaled: float) -> float:
+    """
+    The one PDBP closure-threshold formula (D3: every other module calls this):
+      c = clip(min(ear_median * 0.76, ear_median - 2.3 * ear_mad_scaled), 0.12, 0.22)
+    Mirrored in TypeScript (`frontend/lib/ai/pdbp-calibration.ts`) and checked by the
+    golden parity harness.
+    """
+    raw_c = min(ear_median * 0.76, ear_median - 2.3 * ear_mad_scaled)
+    return float(np.clip(raw_c, 0.12, 0.22))
+
+
 def compute_zone_thresholds(
     ear_median: float,
     ear_mad_scaled: float,
@@ -38,8 +49,7 @@ def compute_zone_thresholds(
       r - c >= 0.025
       ear_median - r >= 0.015
     """
-    raw_c = min(ear_median * 0.76, ear_median - 2.3 * ear_mad_scaled)
-    c = float(np.clip(raw_c, 0.12, 0.22))
+    c = compute_closure_threshold(ear_median, ear_mad_scaled)
     span = ear_median - c
     r = min(0.30, max(c + 0.025, min(ear_median * 0.82, ear_median - 0.015)))
 
@@ -233,8 +243,7 @@ def validate_profile_structure(profile: Any) -> Tuple[bool, str]:
             return False, f"Zone '{zk_name}' has non-finite neutral angles"
 
         # Verify dynamic_closure_threshold property consistency
-        raw_c = min(zb.ear_median * 0.76, zb.ear_median - 2.3 * zb.ear_mad_scaled)
-        expected_c = float(np.clip(raw_c, 0.12, 0.22))
+        expected_c = compute_closure_threshold(zb.ear_median, zb.ear_mad_scaled)
         if abs(zb.dynamic_closure_threshold - expected_c) > 1e-4:
             return False, (
                 f"Zone '{zk_name}' dynamic_closure_threshold ({zb.dynamic_closure_threshold}) "

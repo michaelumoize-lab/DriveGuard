@@ -20,6 +20,7 @@ from typing import Dict
 import numpy as np
 
 from backend.app.features.head_pose import PoseZone
+from backend.app.features.profile_validation import compute_closure_threshold
 from backend.app.ai.pdbp_calibration import DriverBehaviourProfile, ZoneBaseline
 from backend.app.schemas.profile import DriverProfileDTO, ZoneBaselineDTO
 
@@ -99,8 +100,7 @@ def dto_to_profile(dto: DriverProfileDTO) -> DriverBehaviourProfile:
             continue
 
         # Validate stored dynamic_closure_threshold against authoritative formula
-        raw_expected = min(zb_dto.ear_median * 0.76, zb_dto.ear_median - 2.3 * zb_dto.ear_mad_scaled)
-        expected_threshold = float(np.clip(raw_expected, 0.12, 0.22))
+        expected_threshold = compute_closure_threshold(zb_dto.ear_median, zb_dto.ear_mad_scaled)
         discrepancy = abs(zb_dto.dynamic_closure_threshold - expected_threshold)
 
         if discrepancy > DYNAMIC_CLOSURE_THRESHOLD_TOLERANCE:
