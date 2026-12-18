@@ -230,6 +230,8 @@ class DecisionEngine:
         self._recovery_candidate_sev: Optional[int] = None
         self._stable_face_start_ts_ms: Optional[float] = None
         self._sensor_unreliable_start_ts_ms: Optional[float] = None
+        # Start of the current interval with the face tracked but the eyes unmeasurable.
+        self._ocular_unavailable_start_ts_ms: Optional[float] = None
         self._prev_ts_ms: Optional[float] = None
 
         # Alert Continuity (Phase 6 Task 4)
@@ -385,6 +387,22 @@ class DecisionEngine:
                 self._alert_recovery_start_ts_ms = None
 
         self._prev_ts_ms = ts_ms
+
+        # Eyes unmeasurable while the face is tracked: TemporalAnalyzer reports is_eye_closed=None
+        # (it already ignores blink-timing gaps when EAR itself is valid).
+        is_ocular_unavailable = bool(
+            is_profile_calibrated
+            and not is_calibrating
+            and metrics.has_face
+            and metrics.is_eye_closed is None
+        )
+        if is_ocular_unavailable:
+            if self._ocular_unavailable_start_ts_ms is None:
+                self._ocular_unavailable_start_ts_ms = ts_ms
+            ocular_unavailable_ms = ts_ms - self._ocular_unavailable_start_ts_ms
+        else:
+            self._ocular_unavailable_start_ts_ms = None
+            ocular_unavailable_ms = 0.0
 
         # ------------------------------------------------------------------
         # STEP 0b: Strict Operational Calibration Gate (Decision 2)
@@ -747,6 +765,17 @@ class DecisionEngine:
                     )
                 )
 
+        # Unmeasurable eyes: never claim normal eye metrics. Head-pose and yawn rules above still
+        # run. Appended as context, not a drowsiness finding: an elevated reason or a mirror /
+        # dashboard glance (which often explains the unreadable eyes) stays primary.
+        if is_ocular_unavailable:
+            reasons.append(ExplainableReason(
+                code=ReasonCode.OCULAR_UNAVAILABLE,
+                message="Eye measurements unavailable; head-pose and yawn monitoring only",
+                metric_value=ocular_unavailable_ms,
+                threshold=self.sensor_unreliable_grace_ms,
+            ))
+
         # Tier 0: NORMAL (Nominal Alert Driving)
         if candidate_state == DrowsinessState.NORMAL and not reasons:
             reasons.append(
@@ -928,6 +957,7 @@ class DecisionEngine:
             ReasonCode.ALERT_NORMAL,
             ReasonCode.MIRROR_CHECK_CONTEXT,
             ReasonCode.DASHBOARD_CHECK_CONTEXT,
+            ReasonCode.OCULAR_UNAVAILABLE,
         )
         if (
             self.SEVERITY_MAP[self.current_state] > candidate_sev
@@ -955,8 +985,12 @@ class DecisionEngine:
             unresolved_alert_state=self._unresolved_alert_state,
             historical_reason=self._historical_reason,
             is_alert_recovering=is_alert_recovering,
+            # DEGRADED once the eyes have been unmeasurable past the same grace used for sensor
+            # faults, so a single bad frame does not flicker the state.
             operational_state=(
-                OperationalState.DEGRADED if is_face_lost else OperationalState.MONITORING_ACTIVE
+                OperationalState.DEGRADED
+                if is_face_lost or ocular_unavailable_ms >= self.sensor_unreliable_grace_ms
+                else OperationalState.MONITORING_ACTIVE
             ),
         )
 
@@ -967,6 +1001,7 @@ class DecisionEngine:
         self._recovery_candidate_sev = None
         self._stable_face_start_ts_ms = None
         self._sensor_unreliable_start_ts_ms = None
+        self._ocular_unavailable_start_ts_ms = None
         self._prev_ts_ms = None
         self.alert_active = False
         self._unresolved_alert_state = None

@@ -88,14 +88,34 @@ function ReadyFact({ ok, children }: { ok: boolean; children: React.ReactNode })
   );
 }
 
-export function PausedScreen({ clockS, onResume }: { clockS: number; onResume: () => void }) {
+export function PausedScreen({
+  clockS,
+  onResume,
+  reason = "manual",
+}: {
+  clockS: number;
+  onResume: () => void;
+  /** "background": paused automatically because the browser tab was hidden. */
+  reason?: "manual" | "background";
+}) {
+  const isBackground = reason === "background";
   return (
-    <StandbyScreen title={`Paused ${formatClock(clockS)}`} titleClassName="text-warning">
+    <StandbyScreen
+      title={`Paused ${formatClock(clockS)}`}
+      titleClassName="text-warning"
+      role={isBackground ? "alert" : undefined}
+    >
       <SpaceHint action="to resume monitoring" />
       <Button type="button" size="lg" onClick={onResume} className="min-h-11 px-6">
         <Play data-icon="inline-start" aria-hidden="true" />
         Resume monitoring
       </Button>
+      {isBackground && (
+        <p className="max-w-md text-base font-semibold text-pretty">
+          Monitoring paused when this tab was hidden. Browsers stop camera processing in background
+          tabs, so drowsiness was not being detected.
+        </p>
+      )}
       <p className="max-w-md text-sm text-pretty text-muted-foreground">
         Monitoring is paused: there are no alerts, and this timer is stopped.
       </p>
@@ -103,15 +123,29 @@ export function PausedScreen({ clockS, onResume }: { clockS: number; onResume: (
   );
 }
 
-export function CameraLostScreen({ onRestart }: { onRestart: () => void }) {
+export function CameraLostScreen({
+  onRestart,
+  cause = "camera",
+}: {
+  onRestart: () => void;
+  /** "detection": the camera still delivers frames but they cannot be processed. */
+  cause?: "camera" | "detection";
+}) {
+  const isDetection = cause === "detection";
   return (
-    <StandbyScreen title="Camera lost" titleClassName="text-critical" role="alert">
+    <StandbyScreen
+      title={isDetection ? "Detection stopped" : "Camera lost"}
+      titleClassName="text-critical"
+      role="alert"
+    >
       <VideoOff className="order-first size-8 text-critical sm:size-10" aria-hidden="true" />
       <p className="max-w-md text-base font-semibold text-pretty sm:text-lg">
         Monitoring has stopped. Drowsiness cannot be detected.
       </p>
       <p className="max-w-md text-sm text-pretty text-muted-foreground">
-        When it is safe, check the camera connection and restart.
+        {isDetection
+          ? "Camera frames keep failing to process. When it is safe, restart monitoring; reload the page if it continues."
+          : "When it is safe, check the camera connection and restart."}
       </p>
       <Button type="button" size="lg" onClick={onRestart} className="min-h-11 px-6">
         <RotateCcw data-icon="inline-start" aria-hidden="true" />

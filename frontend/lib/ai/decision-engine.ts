@@ -158,6 +158,8 @@ export class DecisionEngine {
   private _recoveryCandidateSev: number | null = null;
   private _stableFaceStartTsMs: number | null = null;
   private _sensorUnreliableStartTsMs: number | null = null;
+  // Start of the current interval with the face tracked but the eyes unmeasurable.
+  private _ocularUnavailableStartTsMs: number | null = null;
   private _prevTsMs: number | null = null;
 
   // Alert Continuity
@@ -362,6 +364,23 @@ export class DecisionEngine {
     }
 
     this._prevTsMs = tsMs;
+
+    // Eyes unmeasurable while the face is tracked: TemporalAnalyzer reports isEyeClosed=null
+    // (it already ignores blink-timing gaps when EAR itself is valid).
+    const isOcularUnavailable =
+      conf.isCalibrated !== false &&
+      conf.isCalibrating !== true &&
+      metrics.hasFace &&
+      metrics.isEyeClosed === null;
+    let ocularUnavailableMs = 0.0;
+    if (isOcularUnavailable) {
+      if (this._ocularUnavailableStartTsMs === null) {
+        this._ocularUnavailableStartTsMs = tsMs;
+      }
+      ocularUnavailableMs = tsMs - this._ocularUnavailableStartTsMs;
+    } else {
+      this._ocularUnavailableStartTsMs = null;
+    }
 
     // STEP 0: Strict Operational Calibration Gate (Decision 2)
     // Never emit NORMAL when calibration is in progress or missing/infeasible.
@@ -656,6 +675,18 @@ export class DecisionEngine {
       }
     }
 
+    // Unmeasurable eyes: never claim normal eye metrics. Head-pose and yawn rules above still
+    // run. Appended as context, not a drowsiness finding: an elevated reason or a mirror /
+    // dashboard glance (which often explains the unreadable eyes) stays primary.
+    if (isOcularUnavailable) {
+      reasons.push({
+        code: ReasonCode.OCULAR_UNAVAILABLE,
+        message: "Eye measurements unavailable; head-pose and yawn monitoring only",
+        metricValue: ocularUnavailableMs,
+        threshold: this.sensorUnreliableGraceMs,
+      });
+    }
+
     // Tier 0: NORMAL
     if (candidateState === DrowsinessState.NORMAL && reasons.length === 0) {
       reasons.push({
@@ -841,7 +872,8 @@ export class DecisionEngine {
       primaryReason === null ||
       primaryReason.code === ReasonCode.ALERT_NORMAL ||
       primaryReason.code === ReasonCode.MIRROR_CHECK_CONTEXT ||
-      primaryReason.code === ReasonCode.DASHBOARD_CHECK_CONTEXT;
+      primaryReason.code === ReasonCode.DASHBOARD_CHECK_CONTEXT ||
+      primaryReason.code === ReasonCode.OCULAR_UNAVAILABLE;
     if (DecisionEngine.SEVERITY_MAP[this.currentState] > candidateSev && isNominalOrContext) {
       // During hysteresis cooldown hold, retain the most recent elevated reason
       // (falling back to historical alert reason) rather than emitting a nominal or
@@ -862,7 +894,11 @@ export class DecisionEngine {
       isAlertRecovering,
       Boolean(this.mirrorSuppressionEnabled && metrics.isMirrorCheckContext),
       // Face-loss escalation (Fix 2) reaches here with the face still missing.
-      isFaceLost ? OperationalState.DEGRADED : OperationalState.MONITORING_ACTIVE
+      // DEGRADED once the eyes have been unmeasurable past the sensor-fault grace, so a single
+      // bad frame does not flicker the state.
+      isFaceLost || ocularUnavailableMs >= this.sensorUnreliableGraceMs
+        ? OperationalState.DEGRADED
+        : OperationalState.MONITORING_ACTIVE
     );
   }
 
@@ -902,6 +938,7 @@ export class DecisionEngine {
     this._recoveryCandidateSev = null;
     this._stableFaceStartTsMs = null;
     this._sensorUnreliableStartTsMs = null;
+    this._ocularUnavailableStartTsMs = null;
     this._prevTsMs = null;
     this._unresolvedAlertState = null;
     this._historicalReason = null;

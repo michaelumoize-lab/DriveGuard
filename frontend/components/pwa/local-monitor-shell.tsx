@@ -207,6 +207,7 @@ export function LocalMonitorShell() {
 
   const {
     engineStatus: browserEngineStatus,
+    processingHealth: browserProcessingHealth,
     telemetry: browserTelemetry,
     calibration: browserCalibrationPhase,
     isCalibrated,
@@ -241,7 +242,8 @@ export function LocalMonitorShell() {
       setShowCalibrationBar(false);
     },
     onError: (err) => {
-      toast.error(err.message || "Local Browser AI initialization error.");
+      // Fixed id: a repeated failure replaces the toast instead of stacking new ones.
+      toast.error(err.message || "Local Browser AI error.", { id: "local-browser-ai-error" });
     },
   });
 
@@ -278,7 +280,10 @@ export function LocalMonitorShell() {
 
   // The camera feed is gone while monitoring: nothing can be detected, so say so loudly
   const isMonitoringLost =
-    browserEngineStatus === "running" && (cameraState === "connection-error" || isFeedStalled);
+    browserEngineStatus === "running" &&
+    (cameraState === "connection-error" ||
+      isFeedStalled ||
+      browserProcessingHealth === "PERSISTENT_FAILURE");
   useEffect(() => {
     audioEngine?.setMonitoringLost(isMonitoringLost && isMonitoringAudioAllowedRef.current);
   }, [isMonitoringLost, audioEngine]);

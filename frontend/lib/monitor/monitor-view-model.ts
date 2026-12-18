@@ -171,6 +171,10 @@ export function resolveMonitorStatus(
     telemetry.state !== "MONITORING_UNAVAILABLE" &&
     telemetry.drowsiness_state !== "INSUFFICIENT_DATA";
 
+  // Face tracked but eyes unmeasurable: never present this as "Normal" (C3).
+  const eyesUnmeasurable =
+    telemetry.face_detected && (telemetry.reason_codes ?? []).includes("OCULAR_UNAVAILABLE");
+
   const level = heldAlertLevel(telemetry);
   if (level !== "NORMAL") {
     const { title, tone, severity } = ALERT_LEVELS[level];
@@ -179,7 +183,13 @@ export function resolveMonitorStatus(
     const notes = [`Severity ${severity} of 3`];
     if (recovering) notes.push("keep your eyes open to clear it");
     if (!canJudge) {
-      notes.push(telemetry.face_detected ? "camera input unreliable" : faceLostText.toLowerCase());
+      notes.push(
+        !telemetry.face_detected
+          ? faceLostText.toLowerCase()
+          : eyesUnmeasurable
+            ? "eyes not measurable"
+            : "camera input unreliable",
+      );
     }
     return {
       title: recovering ? `${title}, recovering` : title,
@@ -191,6 +201,9 @@ export function resolveMonitorStatus(
     };
   }
 
+  if (eyesUnmeasurable) {
+    return simple("Eyes not measurable", "Head and yawn checks only", "attention");
+  }
   if (!canJudge) {
     if (!telemetry.face_detected) {
       return simple("No face", "Center your face in the camera", "neutral", faceLostText);

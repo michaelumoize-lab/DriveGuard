@@ -101,6 +101,10 @@ class DriverBehaviourProfile:
     # Primary Center Reference Baseline (B0)
     center_ear_median: float
     center_ear_mad_scaled: float
+    # INFORMATIONAL ONLY (E1): blink duration / RCR / frequency summaries and
+    # baseline_perclos_pct are stored for reports and research (and the legacy, research-only
+    # risk engine) but no live DecisionEngine rule reads them; alert timing uses the preset's
+    # population limits. Guarded by backend/tests/test_ocular_unavailable_state.py.
     blink_duration_median_ms: float
     blink_duration_mad_ms: float
     blink_rcr_median: float
