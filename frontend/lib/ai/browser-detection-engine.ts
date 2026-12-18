@@ -57,6 +57,20 @@ import {
 /** Display copy of DecisionEngine's SUSPECTED_HEAD_SLUMP limit (`downwardDwellMs > 2000.0`). */
 const HEAD_SLUMP_DWELL_LIMIT_MS = 2000;
 
+/**
+ * Health of the frame-processing loop, separate from what the driver is doing:
+ * - OK: the last frame was processed.
+ * - TRANSIENT_FAILURE: one or more recent frames failed; detection is briefly blind but the
+ *   failure is not yet treated as lost monitoring.
+ * - PERSISTENT_FAILURE: frames keep failing; nothing is being watched and the UI must say so.
+ */
+export type ProcessingHealth = "OK" | "TRANSIENT_FAILURE" | "PERSISTENT_FAILURE";
+
+/** Consecutive failed frames after which processing counts as persistently failed (~0.4 s at 12 FPS). */
+export const PERSISTENT_FAILURE_FRAME_COUNT = 5;
+/** Time without a good frame, while frames are failing, after which processing counts as failed. */
+export const PERSISTENT_FAILURE_AFTER_MS = 1500;
+
 export interface DetectionEngineConfig {
   targetInferenceFps?: number;
   driverId?: string;
@@ -93,7 +107,13 @@ export interface DetectionEngineConfig {
     profile: DriverBehaviourProfileData,
     syncOutcome?: ProfileSyncOutcome
   ) => void;
+  /**
+   * Initialisation failures, and frame-processing failures once they become persistent
+   * (called once per failure episode, never once per frame).
+   */
   onError?: (err: Error) => void;
+  /** Called only when `ProcessingHealth` changes (never per frame). */
+  onProcessingHealthChange?: (health: ProcessingHealth, lastError: Error | null) => void;
 }
 
 export interface FrameTimingSample {
@@ -172,8 +192,11 @@ export class BrowserDetectionEngine {
   private _latestOpticalQuality: OpticalFrameQuality | null = null;
 
   private _animationFrameId: number | null = null;
-  private _intervalTimerId: ReturnType<typeof setInterval> | null = null;
   private _isProcessingFrame: boolean = false;
+  private _processingHealth: ProcessingHealth = "OK";
+  private _consecutiveFrameFailures: number = 0;
+  private _lastGoodFrameWallMs: number | null = null;
+  private _lastFrameError: Error | null = null;
   private _lastInferenceWallMs: number = 0;
   private _frameIntervalMs: number = 80; // default ~12.5 FPS (1000 / 12.5)
 
@@ -393,6 +416,7 @@ export class BrowserDetectionEngine {
     this._fpsCounter = 0;
     this._recordedFrames = [];
     this._resetSessionStats();
+    this._resetProcessingHealth();
     this._scheduleNextLoop();
   }
 
@@ -401,11 +425,13 @@ export class BrowserDetectionEngine {
     this._status = "paused";
     this._aggregateAccumulator.resetClock();
     this._stopScheduling();
+    this._resetProcessingHealth();
   }
 
   public resume(): void {
     if (this._status !== "paused" || !this._videoElement) return;
     this._status = "running";
+    this._resetProcessingHealth();
     this._scheduleNextLoop();
   }
 
@@ -436,6 +462,7 @@ export class BrowserDetectionEngine {
     this._droppedFrames = 0;
     this._totalFrames = 0;
     this._sessionStartWallMs = null;
+    this._resetProcessingHealth();
   }
 
   public startCalibration(options?: {
@@ -552,10 +579,53 @@ export class BrowserDetectionEngine {
       cancelAnimationFrame(this._animationFrameId);
       this._animationFrameId = null;
     }
-    if (this._intervalTimerId !== null) {
-      clearInterval(this._intervalTimerId);
-      this._intervalTimerId = null;
+  }
+
+  public get processingHealth(): ProcessingHealth {
+    return this._processingHealth;
+  }
+
+  private _setProcessingHealth(next: ProcessingHealth): void {
+    if (next === this._processingHealth) return;
+    this._processingHealth = next;
+    this._config.onProcessingHealthChange?.(next, this._lastFrameError);
+    if (next === "PERSISTENT_FAILURE") {
+      this._config.onError?.(
+        this._lastFrameError ?? new Error("Browser AI frame processing keeps failing.")
+      );
     }
+  }
+
+  /** Forget any failure episode (start, resume, pause, stop): the next frame starts clean. */
+  private _resetProcessingHealth(): void {
+    this._consecutiveFrameFailures = 0;
+    this._lastGoodFrameWallMs = null;
+    this._lastFrameError = null;
+    this._setProcessingHealth("OK");
+  }
+
+  /**
+   * Record one frame that could not be processed. It is NOT fed into the pipeline as
+   * "no face": the frame is simply unobserved, and the sampling-gap guards downstream
+   * handle the hole. Repeated failures escalate to PERSISTENT_FAILURE.
+   */
+  public noteFrameFailure(error: Error, wallMs: number): void {
+    this._consecutiveFrameFailures++;
+    this._lastFrameError = error;
+    if (this._lastGoodFrameWallMs === null) this._lastGoodFrameWallMs = wallMs;
+    const blindForMs = wallMs - this._lastGoodFrameWallMs;
+    const persistent =
+      this._consecutiveFrameFailures >= PERSISTENT_FAILURE_FRAME_COUNT ||
+      blindForMs >= PERSISTENT_FAILURE_AFTER_MS;
+    this._setProcessingHealth(persistent ? "PERSISTENT_FAILURE" : "TRANSIENT_FAILURE");
+  }
+
+  /** Record one successfully processed frame; ends any failure episode. */
+  public noteFrameSuccess(wallMs: number): void {
+    this._consecutiveFrameFailures = 0;
+    this._lastGoodFrameWallMs = wallMs;
+    this._lastFrameError = null;
+    this._setProcessingHealth("OK");
   }
 
   /**
@@ -919,7 +989,16 @@ export class BrowserDetectionEngine {
     const tStart = performance.now();
 
     try {
-      const result = this._mediaPipeService.detectForVideo(video, timestampMs);
+      const outcome = this._mediaPipeService.detectForVideoResult(video, timestampMs);
+      if (outcome.status === "not-ready") {
+        return;
+      }
+      if (outcome.status === "error") {
+        // A failed inference is not "no face": count it as an unobserved frame.
+        this.noteFrameFailure(outcome.error, performance.now());
+        return;
+      }
+      const result = outcome.result;
 
       const hasFace = Boolean(
         result &&
@@ -967,6 +1046,8 @@ export class BrowserDetectionEngine {
         return;
       }
 
+      this.noteFrameSuccess(performance.now());
+
       if (this._config.onTelemetry) {
         this._config.onTelemetry(telemetry);
       }
@@ -979,10 +1060,12 @@ export class BrowserDetectionEngine {
         });
       }
     } catch (err) {
-      console.warn("[BrowserDetectionEngine] Process frame error:", err);
-      if (this._config.onError) {
-        this._config.onError(err instanceof Error ? err : new Error(String(err)));
+      const error = err instanceof Error ? err : new Error(String(err));
+      if (this._processingHealth === "OK") {
+        // Log the first failure of an episode only, not every frame.
+        console.warn("[BrowserDetectionEngine] Process frame error:", error);
       }
+      this.noteFrameFailure(error, performance.now());
     } finally {
       this._isProcessingFrame = false;
     }

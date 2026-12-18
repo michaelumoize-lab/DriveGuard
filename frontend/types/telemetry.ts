@@ -564,6 +564,13 @@ export const REASON_CODE_CATALOG: Record<string, ReasonExplanation> = {
     subsystem: "QUALITY",
     severity: "WARNING",
   },
+  OCULAR_UNAVAILABLE: {
+    code: "OCULAR_UNAVAILABLE",
+    title: "Eyes Not Measurable",
+    description: "The face is tracked but the eyes cannot be measured (glare, occlusion or eyewear). Eye-closure and PERCLOS checks are paused; head-pose and yawn monitoring continue.",
+    subsystem: "QUALITY",
+    severity: "WARNING",
+  },
   CALIBRATION_REQUIRED: {
     code: "CALIBRATION_REQUIRED",
     title: "Personal Calibration Required",

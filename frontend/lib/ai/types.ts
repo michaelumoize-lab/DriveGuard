@@ -192,6 +192,8 @@ export enum ReasonCode {
   ALERT_NORMAL = "ALERT_NORMAL",
   FACE_LOST = "FACE_LOST",
   SENSOR_DEGRADED = "SENSOR_DEGRADED",
+  // Face tracked but eyes unmeasurable: eye-based rules cannot fire (mirrors Python).
+  OCULAR_UNAVAILABLE = "OCULAR_UNAVAILABLE",
   CALIBRATION_REQUIRED = "CALIBRATION_REQUIRED",
   CALIBRATION_IN_PROGRESS = "CALIBRATION_IN_PROGRESS",
 }
@@ -278,6 +280,11 @@ export interface DriverBehaviourProfileData {
   calibrationMode: string;
   centerEarMedian: number;
   centerEarMadScaled: number;
+  // INFORMATIONAL ONLY (E1): the blink duration / RCR / frequency summaries and
+  // baselinePerclosPct are measured and stored for reports and research, but no live
+  // DecisionEngine rule reads them; alert timing uses the sensitivity preset's population
+  // limits. blinkAmplitudeMedian feeds the PERCLOS P80 line only when temporalBlinksSampled
+  // reaches the measured-amplitude minimum. Guarded by __tests__/monitoring-safety-state.test.ts.
   blinkDurationMedianMs: number;
   blinkDurationMadMs: number;
   blinkRcrMedian: number;

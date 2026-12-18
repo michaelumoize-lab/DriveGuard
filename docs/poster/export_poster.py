@@ -1,4 +1,5 @@
-"""Export driveguard-poster.html to an A3 vector PDF and a 300 dpi PNG (3508 x 4961 px).
+"""Export driveguard-poster.html to an A3 vector PDF plus 300 dpi PNG and JPEG (3508 x 4961 px),
+and driveguard-poster-notes.html to an A4 presenter-notes PDF.
 
 Run:  .\\.venv311\\Scripts\\python.exe docs\\poster\\export_poster.py
 """
@@ -44,6 +45,11 @@ print("raw size", im.size)
 im = im.crop((0, 0, 3508, 4961)) if im.width >= 3508 and im.height >= 4961 \
     else im.resize((3508, 4961), Image.LANCZOS)
 im.save(HERE / "DriveGuard_Poster_A3_300dpi.png", dpi=(300, 300))
+im.save(HERE / "DriveGuard_Poster_A3_300dpi.jpg", quality=95, subsampling=0, dpi=(300, 300))
 raw.unlink()
+
+notes = HERE / "DriveGuard_Poster_Presenter_Notes.pdf"
+run_chrome(["--no-pdf-header-footer", f"--print-to-pdf={notes}",
+            (HERE / "driveguard-poster-notes.html").as_uri()], notes)
 shutil.rmtree(HERE / ".chrome-tmp", ignore_errors=True)
 print("done")

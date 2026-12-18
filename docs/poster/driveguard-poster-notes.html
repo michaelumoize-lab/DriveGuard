@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DriveGuard poster — presenter notes</title>
+<style>
+  @page { size: A4; margin: 15mm 16mm 15mm 16mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.45; color: #1b2233;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  header { border-bottom: 2px solid #1f5fd6; padding-bottom: 3mm; margin-bottom: 5mm; display: flex; justify-content: space-between; align-items: flex-end; }
+  header h1 { font-family: Bahnschrift, "Segoe UI", sans-serif; font-size: 18pt; white-space: nowrap; letter-spacing: .08em; color: #0b1a3a; }
+  header p { font-size: 9pt; color: #5a6680; text-align: right; }
+  h2 { font-family: Bahnschrift, "Segoe UI", sans-serif; font-size: 13pt; color: #1f5fd6; margin: 5mm 0 2mm; letter-spacing: .03em; break-after: avoid; }
+  h3 { font-size: 10.5pt; color: #0b1a3a; margin: 3mm 0 1mm; break-after: avoid; }
+  p { margin-bottom: 2mm; }
+  ul { margin: 0 0 2mm 5mm; }
+  li { margin-bottom: 1mm; }
+  b { color: #0b1a3a; }
+  .pitch { background: #eef4ff; border-left: 4px solid #1f5fd6; padding: 3mm 4mm; margin: 2mm 0 3mm; font-size: 10.5pt; }
+  .pitch.alt { background: #fff7e8; border-color: #e58b43; }
+  table { width: 100%; border-collapse: collapse; margin: 1mm 0 3mm; font-size: 9.4pt; }
+  th, td { text-align: left; vertical-align: top; padding: 1.4mm 2mm; border-bottom: 1px solid #dfe5f0; }
+  th { background: #f2f5fb; color: #0b1a3a; font-weight: 600; }
+  .tag { display: inline-block; padding: .3mm 2mm; border-radius: 1mm; font-weight: 700; font-size: 8.6pt; color: #0b1a3a; }
+  .qa { break-inside: avoid; margin-bottom: 2.4mm; }
+  .qa .q { font-weight: 700; color: #0b1a3a; }
+  .qa .a { margin-left: 4mm; }
+  .note { font-size: 8.8pt; color: #5a6680; }
+  .warn { color: #b3261e; font-weight: 600; }
+  .page-break { break-before: page; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>DRIVEGUARD · POSTER NOTES</h1>
+  <p>Poster session, 23 December 2026<br>Michael Umoize · 23247146 · Supervisor: Prof. Dr. Cem Kalyoncu</p>
+</header>
+
+<h2>1. The whole poster in 30 seconds</h2>
+<div class="pitch">"DriveGuard is a camera co-driver. It uses an ordinary laptop webcam or phone camera, so it works in
+any car. In a 35-second setup it learns <b>your</b> face: how your eyes look when you're alert at the road, the
+mirrors and the dashboard. While you drive, it watches for early signs of sleepiness and distraction (long eye
+closures, slow blinks, yawns, nodding and looking away) and warns you with alerts that get stronger as the danger
+grows, each with a plain reason. All video stays on your device."</div>
+
+<h2>2. Walking through the poster, top to bottom</h2>
+
+<h3>Header and QR code</h3>
+<ul>
+  <li>Title: <b>Personalized Driver Drowsiness &amp; Distraction Warning System</b>. It covers both falling asleep and not watching the road.</li>
+  <li>QR code: opens the browser version, <b>drive-guard-mu.vercel.app</b>. Visitors can try it on their phone: sign in, allow the camera, calibrate.</li>
+</ul>
+
+<h3>Why DriveGuard? (the "2×" fact)</h3>
+<ul>
+  <li>Looking away from the road for <b>more than 2 seconds</b> at least doubles crash / near-crash risk. Source: the <b>100-Car Naturalistic Driving Study</b> (Klauer et al., NHTSA, 2006), report reference [19].</li>
+  <li>Built-in driver monitors (Euro NCAP now expects them) mostly come in new, expensive cars with infrared cameras. Cheap camera projects use one fixed "eyes closed" limit for everyone, which causes false alarms, and drivers then ignore the alarm.</li>
+</ul>
+
+<h3>How it works: 4 steps</h3>
+<table>
+  <tr><th style="width:18%">Step</th><th>Plain explanation</th><th style="width:34%">Small grey note means…</th></tr>
+  <tr><td><b>01 Learn you</b></td><td>Look at the road for 20 s, then 5 s each at the left mirror, right mirror and dashboard. It saves your normal eye openness for each spot.</td><td><b>median + MAD per zone</b>: the typical value (median) and normal variation (median absolute deviation). Both ignore odd readings such as blinks.</td></tr>
+  <tr><td><b>02 Watch</b></td><td>The camera follows eyes, mouth and head, up to 30 times per second. No video is uploaded.</td><td><b>MediaPipe · 478 points</b>: Google's face-landmark model finds 478 3D points on the face plus the head's rotation, running on the device.</td></tr>
+  <tr><td><b>03 Compare</b></td><td>Checks how long the eyes stay shut, slow blinks, yawns, nodding and looking away, all against YOUR normal.</td><td><b>EAR</b> = eye openness; <b>PERCLOS</b> = share of the last minute the eyes were mostly closed; <b>head pose</b> = where the head points.</td></tr>
+  <tr><td><b>04 Warn</b></td><td>Sound + coloured on-screen alert that gets stronger as the danger grows.</td><td><b>rules + reason code</b>: fixed, testable rules (not a black box). Every alert says why, e.g. "Eyes closed for 1.6 s, the limit is 1.5 s".</td></tr>
+</table>
+<p><b>"Too dark, blurry or face hidden?"</b> The system reports DEGRADED ("I can't see") instead of pretending everything is fine. It also never says NORMAL before calibration is finished.</p>
+
+<h2>3. FIG.01: "Everyone's eyes are different"</h2>
+<p><b>Reading the picture:</b> the bar is an eye-openness scale (left = closed, right = wide open).
+<span style="color:#d6334f;font-weight:600">Red dashed line, "same for all"</span> = the one limit most detectors use for everybody.
+<span style="color:#1f9d55;font-weight:600">Green line, "made for you"</span> = DriveGuard's limit for this driver, set during calibration.
+White dot = the driver's normal eyes. Pink hollow dot = the same driver squinting. Yellow dot = the same driver getting sleepy.</p>
+<div class="two">
+  <div><h3>Driver A: naturally narrow eyes</h3>
+    <p>Even wide awake, the eyes sit close to the red line. A small squint (sun glare) drops them below it.
+    One-size-fits-all says <b>"Asleep!"</b>, a <b>false alarm</b>. DriveGuard's green line is lower because it knows narrow is normal for this person, so there's <b>no alarm</b>.</p></div>
+  <div><h3>Driver B: naturally wide eyes</h3>
+    <p>When sleepy the eyes droop to half-closed. That's a big change for this driver, but they're still above the red line.
+    One-size-fits-all says <b>"Awake"</b>, so <b>no warning</b>. DriveGuard's green line is higher, the half-closed eyes fall below it, and <b>it warns</b>.</p></div>
+</div>
+<div class="pitch alt">"Everyone's eyes are a different size. One line for everybody gives narrow-eyed drivers false alarms and lets
+wide-eyed drivers fall asleep unnoticed. DriveGuard learns your eyes first, then draws a line made for you."</div>
+<p class="note">The values on the bars are examples to show the idea. A detector doesn't react to a single frame: the eyes must stay below the
+line for a short time, but a squint against the sun can last that long.</p>
+
+<h2>4. FIG.02: the four zones</h2>
+<ul>
+  <li>The 4 places a driver normally looks: <b>road (20 s)</b>, <b>left mirror (5 s)</b>, <b>right mirror (5 s)</b>, <b>dashboard (5 s)</b>, 35 s in total.</li>
+  <li>Looking down at the dashboard makes everyone's eyes look narrower, so each zone gets its own personal limit. A dashboard glance doesn't look like sleeping.</li>
+  <li>The dashboard is drawn behind the steering wheel (instrument cluster). The camera (laptop or phone) sits on the dashboard, facing the driver.</li>
+  <li>A mirror check is <b>not</b> ignored. The system still watches the eyes, it just allows longer (5 s) before a "looking away" warning.</li>
+</ul>
+
+<h2>5. Alert levels (STANDARD sensitivity)</h2>
+<table>
+  <tr><th style="width:17%">Level</th><th>Triggered by</th></tr>
+  <tr><td><span class="tag" style="background:#5dff9a">NORMAL</span></td><td>Eyes open and on the road, or a quick mirror / dashboard check.</td></tr>
+  <tr><td><span class="tag" style="background:#ffe066">ATTENTION</span></td><td>Eyes shut ≥ 0.5 s, a yawn (mouth open 1.5–8 s, so talking doesn't count), or PERCLOS ≥ 8 %.</td></tr>
+  <tr><td><span class="tag" style="background:#ff9f43">WARNING</span></td><td>Repeated slow, heavy blinks; looking away ≥ 3.5 s (5 s at a mirror); or PERCLOS ≥ 15 %.</td></tr>
+  <tr><td><span class="tag" style="background:#ff4d6d">CRITICAL</span></td><td>Eyes shut ≥ 1.5 s, the head nodding with eyes closed, or PERCLOS ≥ 30 %. Loud siren.</td></tr>
+  <tr><td><span class="tag" style="background:#c3cad8">DEGRADED</span></td><td>Too dark, blurry or face not visible: it says it can't see instead of guessing.</td></tr>
+</table>
+<ul>
+  <li><b>RELAXED / HIGH</b> presets only move the limits. For example, eye closure for CRITICAL is 1.8 s on RELAXED and 1.2 s on HIGH.</li>
+  <li>Alerts go <b>up immediately</b> but only come <b>down after a short, confirmed recovery</b>, so the alarm doesn't flicker on and off.</li>
+  <li><b>PERCLOS</b> counts the eye as closed only when it is at least 80 % closed, measured over the last 60 seconds. It's a well-studied tiredness measure (NHTSA / FHWA research).</li>
+</ul>
+
+<h2>6. What's inside, in one line each</h2>
+<ul>
+  <li><b>Camera + face tracker</b>: webcam or phone over Wi-Fi; MediaPipe finds 478 face points on the device.</li>
+  <li><b>Decision engine</b>: turns the measurements into graded alerts with reasons (fixed rules, checked in order of importance).</li>
+  <li><b>Two versions, same brain</b>: a browser version (TypeScript) and a desktop version (Python). An automatic test harness runs the same scenarios through both and checks that <b>6,070</b> results match exactly.</li>
+  <li><b>Drive report</b>: after each drive: time at each level, PERCLOS, yawns, look-away time, timeline and every warning with its reason. Numbers only, no video. <b>Tamper-evident</b>: each event is linked to the previous one with a SHA-256 hash chain and the report is signed by the server, so any change shows up.</li>
+  <li><b>Dashboard alert unit (planned)</b>: ESP32 board with buzzer, RGB light, small OLED screen and an alarm-stop button, with a 500 ms watchdog that falls back to laptop sound. Built in Graduation Project II.</li>
+</ul>
+
+<h2>7. Questions you may be asked</h2>
+
+<div class="qa"><div class="q">How accurate is it?</div>
+<div class="a">Accuracy has not been measured with participants yet. That evaluation is part of Graduation Project II, using public drowsiness datasets (YawDD and UTA-RLDD) and volunteers, with eye-closure tests only in a parked car. <span class="warn">Don't quote a percentage.</span> What you can say is that the two engines give identical results (6,070 checks) and every alert is explained.</div></div>
+
+<div class="qa"><div class="q">Why not use deep learning to decide if the driver is drowsy?</div>
+<div class="a">Deep learning is used only to find the face (MediaPipe). The safety decision uses clear rules, because they can be explained ("eyes closed 1.6 s, limit 1.5 s"), tested and trusted, and they don't need a huge drowsy-driver dataset or break on a new camera.</div></div>
+
+<div class="qa"><div class="q">What if I wear sunglasses?</div>
+<div class="a">That's a known, stated limitation. The face tracker can still "guess" eye points behind dark glasses, so closed eyes could look open. The planned fix is an eye-visibility check (future work).</div></div>
+
+<div class="qa"><div class="q">Does it work at night?</div>
+<div class="a">Not reliably with a normal webcam. In poor light it reports DEGRADED instead of guessing. Night use needs an infrared camera and light, the first item in future work.</div></div>
+
+<div class="qa"><div class="q">Is my video stored or uploaded?</div>
+<div class="a">No. Video is processed on the device and never uploaded. Only numbers (alert times, PERCLOS, etc.) are saved, local recording is off unless the user turns it on, and the driver decides whether to share the report.</div></div>
+
+<div class="qa"><div class="q">Doesn't looking at the mirror trigger false alarms?</div>
+<div class="a">No. Calibration learns how the driver's eyes and head look at each mirror and the dashboard. Mirror checks get a longer allowance (5 s instead of 3.5 s), but the eyes are still checked the whole time, so falling asleep while "at the mirror" is still caught.</div></div>
+
+<div class="qa"><div class="q">How fast is it? Do I need a powerful computer?</div>
+<div class="a">No graphics card needed. About 12 frames per second in the browser and up to 30 in the Python version. That's why it relies on signals that stay stable at webcam speed: closure time and PERCLOS.</div></div>
+
+<div class="qa"><div class="q">Why two versions (browser and Python)?</div>
+<div class="a">The browser version needs no installation (just the link). The desktop Python version can use a phone camera over Wi-Fi and has richer sounds. Both use the same rules, proven by the 6,070-check test harness, so the driver gets the same decision either way. When switching, one version fully releases the camera before the other starts.</div></div>
+
+<div class="qa"><div class="q">What happens if calibration goes wrong?</div>
+<div class="a">Blinks, fast movement and poor-quality frames are thrown away during calibration. A profile that doesn't make sense is rejected, and until a valid calibration exists the system shows "calibration required", never NORMAL.</div></div>
+
+<div class="qa"><div class="q">Can the driver silence the alarm?</div>
+<div class="a">The CRITICAL alarm cannot be muted, to avoid over-trust. On the planned ESP32 unit the stop button silences the current alarm, records the reaction time, and a new alarm will still sound.</div></div>
+
+<div class="qa"><div class="q">How is it different from systems in new cars?</div>
+<div class="a">Those use dedicated infrared cameras wired into the car: reliable, but expensive and not available for older cars. DriveGuard runs on a laptop or phone, offline, at almost no cost, and adapts to each driver's face.</div></div>
+
+<div class="qa"><div class="q">Is this a certified safety product?</div>
+<div class="a">No. It is an academic research prototype, not certified automotive safety equipment (IEEE Code of Ethics: be honest about limits). It's a warning aid, not a replacement for rest.</div></div>
+
+<div class="qa"><div class="q">Is the hardware (alert unit) built?</div>
+<div class="a">It's designed (parts and wiring in the report: ESP32-WROOM-32, SSD1306 OLED, piezo buzzer, RGB LED, push button, optional DRV2605L vibration) and is built in Graduation Project II. That's why the poster says <span style="white-space:nowrap">"(planned)"</span>. Today the warnings come from the laptop or phone speaker and screen.</div></div>
+
+<div class="qa"><div class="q">Is it fair to everyone?</div>
+<div class="a">Personal calibration reduces the bias of one fixed limit across eye shapes, which is the whole point of FIG.01. Skin tone, glasses and lighting still need testing with a diverse group in Graduation Project II.</div></div>
+
+<h2>8. Mini glossary</h2>
+<table>
+  <tr><td style="width:22%"><b>EAR</b></td><td>Eye Aspect Ratio: eye height ÷ eye width, from 6 points around the eye (Soukupová &amp; Čech, 2016). Drops toward 0 as the eye closes.</td></tr>
+  <tr><td><b>PERCLOS</b></td><td>PERcentage of eyelid CLOSure: share of the last 60 s the eyes were at least 80 % closed.</td></tr>
+  <tr><td><b>MAR</b></td><td>Mouth Aspect Ratio: how open the mouth is; used to detect yawns (1.5–8 s).</td></tr>
+  <tr><td><b>Head pose</b></td><td>Yaw (left/right), pitch (up/down), roll (tilt), measured from the driver's own straight-ahead position.</td></tr>
+  <tr><td><b>Median / MAD</b></td><td>Robust "typical value" and "normal spread". Unlike the average, one blink can't drag them off.</td></tr>
+  <tr><td><b>MediaPipe</b></td><td>Google's on-device face-landmark model: 478 3D points + head rotation per frame.</td></tr>
+  <tr><td><b>DEGRADED</b></td><td>The camera can't see well enough to judge, so it says so instead of guessing.</td></tr>
+  <tr><td><b>Hash chain</b></td><td>Each report event carries a fingerprint (SHA-256) of the previous one, so editing any event breaks the chain.</td></tr>
+</table>
+
+</body>
+</html>

@@ -76,6 +76,9 @@ class ReasonCode(str, Enum):
     # Vision & Sensor Stream Viability
     FACE_LOST = "FACE_LOST"
     SENSOR_DEGRADED = "SENSOR_DEGRADED"
+    # Face and head pose are tracked but the eyes cannot be measured (glasses glare, occlusion,
+    # degenerate eye landmarks). Eye-based rules cannot fire, so eye metrics are never "normal".
+    OCULAR_UNAVAILABLE = "OCULAR_UNAVAILABLE"
 
     # Calibration Operational Readiness
     CALIBRATION_REQUIRED = "CALIBRATION_REQUIRED"

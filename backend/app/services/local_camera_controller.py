@@ -84,6 +84,10 @@ class LocalCameraController:
         self._session_start_mono: float = 0.0
         self._last_error: Optional[str] = None
         self._alert_seq: int = 0
+        # C4: camera delivered no frames for CAMERA_STREAM_LOST_AFTER_FAILURES reads in a row.
+        self._camera_stream_lost: bool = False
+        # Monotonic time of the last frame the camera delivered (None before the first one).
+        self._last_frame_read_mono: Optional[float] = None
 
         # Session accumulators
         self._stats = self._new_stats()
@@ -102,6 +106,10 @@ class LocalCameraController:
         # Loopback WebSocket subscribers: list of (asyncio.AbstractEventLoop, asyncio.Queue)
         self._ws_lock = threading.Lock()
         self._ws_subscribers: List[Tuple[asyncio.AbstractEventLoop, asyncio.Queue]] = []
+
+    # Consecutive failed reads (~20 ms apart, so about one second) before the stream counts as lost.
+    CAMERA_STREAM_LOST_AFTER_FAILURES = 50
+    CAMERA_STREAM_LOST_MESSAGE = "Camera read timeout / stream lost."
 
     @staticmethod
     def _new_stats() -> Dict[str, Any]:
@@ -171,6 +179,8 @@ class LocalCameraController:
         """Start a run. Caller holds `_lifecycle_lock` and no run is active."""
         with self._lock:
             self._last_error = None
+            self._camera_stream_lost = False
+            self._last_frame_read_mono = None
             # One event per run: a thread that outlived its join can never be revived by a restart.
             self._stop_event = threading.Event()
             self._driver_id = driver_id or "driver_default"
@@ -415,13 +425,13 @@ class LocalCameraController:
 
             if not ok or packet is None or packet.frame is None:
                 consecutive_read_failures += 1
-                if consecutive_read_failures >= 50:
-                    with self._lock:
-                        self._last_error = "Camera read timeout / stream lost."
+                if consecutive_read_failures >= self.CAMERA_STREAM_LOST_AFTER_FAILURES:
+                    self._mark_camera_stream_lost()
                 time.sleep(0.02)
                 continue
 
             consecutive_read_failures = 0
+            self._mark_camera_frame_received()
             frame_bgr = packet.frame
             ts_ms = float(packet.timestamp_ms)
 
@@ -445,6 +455,48 @@ class LocalCameraController:
             sleep_sec = frame_period_sec - elapsed
             if sleep_sec > 0.001:
                 stop_event.wait(timeout=sleep_sec)
+
+    def _mark_camera_stream_lost(self) -> None:
+        """
+        C4: the camera stopped delivering frames. Reported once per loss: nothing is being
+        watched, so the state is DEGRADED and the last telemetry is stale, not current.
+        """
+        with self._lock:
+            if self._camera_stream_lost:
+                return
+            self._camera_stream_lost = True
+            self._last_error = self.CAMERA_STREAM_LOST_MESSAGE
+            self._latest_operational_state = OperationalState.DEGRADED.value
+            payload = self._stream_status_payload_locked()
+        logger.warning("Local camera stream lost: no frames for %d reads.", self.CAMERA_STREAM_LOST_AFTER_FAILURES)
+        self._broadcast_ws(payload, critical=True)
+
+    def _mark_camera_frame_received(self) -> None:
+        """Record a delivered frame; ends a camera-loss episode (reported once)."""
+        with self._lock:
+            self._last_frame_read_mono = time.monotonic()
+            if not self._camera_stream_lost:
+                return
+            self._camera_stream_lost = False
+            if self._last_error == self.CAMERA_STREAM_LOST_MESSAGE:
+                self._last_error = None
+            payload = self._stream_status_payload_locked()
+        logger.info("Local camera stream recovered.")
+        self._broadcast_ws(payload, critical=True)
+
+    def _telemetry_age_ms_locked(self) -> Optional[float]:
+        if self._last_frame_read_mono is None:
+            return None
+        return round((time.monotonic() - self._last_frame_read_mono) * 1000.0, 1)
+
+    def _stream_status_payload_locked(self) -> Dict[str, Any]:
+        return {
+            "type": "STATUS",
+            "running": self._is_running,
+            "camera_stream_lost": self._camera_stream_lost,
+            "operational_state": self._latest_operational_state,
+            "last_error": self._last_error,
+        }
 
     def _handle_frame_result_locked(
         self,
@@ -829,6 +881,11 @@ class LocalCameraController:
                 "active_session": self._active_session,
                 "frames_processed": self._stats["total_frames"],
                 "last_error": self._last_error,
+                # C4: while the camera delivers nothing, latest_telemetry is the last good frame,
+                # kept for context only; clients must not present it as current.
+                "camera_stream_lost": self._camera_stream_lost if self._is_running else False,
+                "telemetry_age_ms": self._telemetry_age_ms_locked() if self._is_running else None,
+                "latest_telemetry_stale": bool(self._is_running and self._camera_stream_lost),
                 "latest_telemetry": self._latest_telemetry_payload,
             }
 

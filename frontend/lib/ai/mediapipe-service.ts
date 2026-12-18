@@ -22,6 +22,11 @@ export interface MediaPipeConfig {
   minTrackingConfidence?: number;
 }
 
+export type VideoDetectionOutcome =
+  | { status: "ok"; result: FaceLandmarkerResult }
+  | { status: "not-ready" }
+  | { status: "error"; error: Error };
+
 /**
  * L9: the CDN fallback is pinned to the installed `@mediapipe/tasks-vision` version so the
  * runtime cannot change underneath the app (an `@latest` WASM could mismatch the bundled JS API).
@@ -164,17 +169,22 @@ export class MediaPipeService {
     return this._initPromise;
   }
 
-  public detectForVideo(videoElement: HTMLVideoElement, timestampMs: number): FaceLandmarkerResult | null {
-    if (!this._landmarker) {
-      return null;
-    }
+  /**
+   * Run detection and say what happened, so callers never mistake a failed inference for
+   * "no face in view": `ok` (result may hold zero faces), `not-ready` (video has no frame yet),
+   * or `error` (landmarker missing or MediaPipe threw).
+   */
+  public detectForVideoResult(videoElement: HTMLVideoElement, timestampMs: number): VideoDetectionOutcome {
     if (
       !videoElement ||
       videoElement.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
       videoElement.videoWidth === 0 ||
       videoElement.videoHeight === 0
     ) {
-      return null;
+      return { status: "not-ready" };
+    }
+    if (!this._landmarker) {
+      return { status: "error", error: new Error("MediaPipe FaceLandmarker is not initialized.") };
     }
 
     try {
@@ -183,11 +193,19 @@ export class MediaPipeService {
         this._lastVideoTimestampMs
       );
       this._lastVideoTimestampMs = monotonicTs;
-      return this._landmarker.detectForVideo(videoElement, monotonicTs);
+      return { status: "ok", result: this._landmarker.detectForVideo(videoElement, monotonicTs) };
     } catch (err) {
-      console.warn("[MediaPipe] detectForVideo frame skipped:", err);
-      return null;
+      return { status: "error", error: err instanceof Error ? err : new Error(String(err)) };
     }
+  }
+
+  /** Legacy form: `null` for not-ready AND for failures. Prefer `detectForVideoResult`. */
+  public detectForVideo(videoElement: HTMLVideoElement, timestampMs: number): FaceLandmarkerResult | null {
+    const outcome = this.detectForVideoResult(videoElement, timestampMs);
+    if (outcome.status === "error") {
+      console.warn("[MediaPipe] detectForVideo frame skipped:", outcome.error);
+    }
+    return outcome.status === "ok" ? outcome.result : null;
   }
 
   public close(): void {

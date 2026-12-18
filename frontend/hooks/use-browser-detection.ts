@@ -17,6 +17,7 @@ import {
   OperationalState,
   PersistenceSyncStatus,
   PoseZone,
+  ProcessingHealth,
   ProfileSyncOutcome,
 } from "@/lib/ai";
 
@@ -61,6 +62,9 @@ export function useBrowserDetection(options: UseBrowserDetectionOptions = {}) {
   } = options;
 
   const [engineStatus, setEngineStatus] = useState<EngineStatus>("idle");
+  // Health of the frame-processing loop while running (see ProcessingHealth). Kept apart from
+  // engineStatus so one failed frame never makes a working engine look stopped.
+  const [processingHealth, setProcessingHealth] = useState<ProcessingHealth>("OK");
   const [telemetry, setTelemetry] = useState<DetectionTelemetry | null>(null);
   const [calibration, setCalibration] = useState<CalibrationProgress | null>(null);
   const [sessionCode, setSessionCode] = useState<string | null>(null);
@@ -149,8 +153,13 @@ export function useBrowserDetection(options: UseBrowserDetectionOptions = {}) {
         }
         onCalibrationCompletedRef.current?.(profile, syncOutcome);
       },
+      onProcessingHealthChange: (health) => {
+        setProcessingHealth(health);
+      },
       onError: (err) => {
-        setEngineStatus("error");
+        // Initialisation failures are reported by startMonitoring's catch below; only forward
+        // failures raised while running (persistent frame-processing failure, once per episode).
+        if (engineRef.current?.status !== "running") return;
         onErrorRef.current?.(err);
       },
     });
@@ -395,7 +404,8 @@ export function useBrowserDetection(options: UseBrowserDetectionOptions = {}) {
   );
 
   const operationalState: OperationalState =
-    engineStatus === "error"
+    engineStatus === "error" ||
+    (engineStatus === "running" && processingHealth === "PERSISTENT_FAILURE")
       ? OperationalState.ERROR
       : telemetry?.operationalState ??
         (calibration && !calibration.isCompleted
@@ -406,6 +416,7 @@ export function useBrowserDetection(options: UseBrowserDetectionOptions = {}) {
 
   return {
     engineStatus,
+    processingHealth,
     operationalState,
     telemetry,
     calibration,

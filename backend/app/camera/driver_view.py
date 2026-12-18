@@ -121,6 +121,9 @@ def driver_cause_text(card: StatusCard, operational_state: Any, cause_code: Opti
         return card.lines[0] if card.lines else ""
     if card.title.startswith("NO FACE"):
         return "Face not visible"
+    if cause_code == ReasonCode.OCULAR_UNAVAILABLE:
+        # Face tracked but eyes unmeasurable: never shown as "No fatigue indicators" (C3).
+        return "Eyes not measurable"
     if card.title == "DEGRADED":
         return "Camera input unreliable"
     if card.title == "INSUFFICIENT DATA":

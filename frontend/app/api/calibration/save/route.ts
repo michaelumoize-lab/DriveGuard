@@ -12,6 +12,7 @@ import {
   validateCalibrationBiometrics,
 } from "@/lib/calibration/profile-hash";
 import { normalizeSensitivityLevel } from "@/lib/user-profile";
+import { parseCalibrationSavePayload } from "@/lib/calibration/save-payload";
 
 interface LockedDriverProfileRow {
   id: string;
@@ -19,21 +20,6 @@ interface LockedDriverProfileRow {
   profileUuid: string;
   contentHash: string | null;
   isCalibrated: boolean;
-}
-
-function parseEngineType(raw: unknown): { valid: boolean; value: EngineType } {
-  // Legacy payloads omitting engineType default to PYTHON calibration
-  if (raw === undefined || raw === null || raw === "") {
-    return { valid: true, value: "PYTHON" };
-  }
-  if (typeof raw !== "string") {
-    return { valid: false, value: "PYTHON" };
-  }
-  const upper = raw.trim().toUpperCase();
-  if (upper === "BROWSER" || upper === "PYTHON") {
-    return { valid: true, value: upper as EngineType };
-  }
-  return { valid: false, value: "PYTHON" };
 }
 
 function parseOptionalClientDate(raw: unknown): Date | null {
@@ -55,54 +41,40 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    // Typed contract (C6): engineType required, wrong types / NaN / implausible values rejected,
+    // omitted temporal summaries filled with population defaults and recorded as defaulted.
+    const parsedPayload = parseCalibrationSavePayload(body);
+    if (!parsedPayload.ok) {
+      return NextResponse.json({ error: parsedPayload.error }, { status: 400 });
+    }
+    const { payload, temporal, defaultedFields } = parsedPayload.value;
+    const engineType: EngineType = payload.engineType;
+    const parsedBaseVersion: number | undefined = payload.baseServerVersion ?? undefined;
+    const clientCalibratedAt = payload.clientCalibratedAt;
+    const rawIsCalibrated = payload.isCalibrated ?? true;
+    const calibrationMode = payload.calibrationMode ?? "FOUR_ZONE";
+    const centerEarMedian = payload.centerEarMedian;
     const {
-      engineType: rawEngineType,
-      baseServerVersion,
-      clientCalibratedAt,
-      isCalibrated: rawIsCalibrated = true,
-      calibrationMode = "FOUR_ZONE",
-      centerEarMedian,
-      centerEarMadScaled = 0.018,
-      blinkDurationMedianMs = 235.0,
-      blinkDurationMadMs = 40.0,
-      blinkRcrMedian = 0.95,
-      blinkRcrMad = 0.18,
-      blinkFreqMedianPerMin = 16.0,
-      blinkFreqMadPerMin = 4.5,
-      baselinePerclosPct = 3.5,
-      blinkAmplitudeMedian = 0.14,
-      temporalBlinksSampled = 0,
-      temporalWindowSec = 120.0,
-      sensitivityLevel = "STANDARD",
-      neutralPitchDeg = 0.0,
-      neutralYawDeg = 0.0,
-      neutralRotMat = null,
-      calibrationIsMirrored = null,
-      calibrationReliability = 0.85,
-      zoneBaselines = null,
-    } = body;
-
-    const parsedEngine = parseEngineType(rawEngineType);
-    if (!parsedEngine.valid) {
-      return NextResponse.json(
-        { error: "Invalid engineType: must be 'BROWSER' or 'PYTHON'" },
-        { status: 400 }
-      );
-    }
-    const engineType = parsedEngine.value;
-
-    let parsedBaseVersion: number | undefined;
-    if (baseServerVersion !== undefined && baseServerVersion !== null) {
-      const n = Number(baseServerVersion);
-      if (!Number.isInteger(n) || n < 0) {
-        return NextResponse.json(
-          { error: "Invalid baseServerVersion: must be a non-negative integer" },
-          { status: 400 }
-        );
-      }
-      parsedBaseVersion = n;
-    }
+      centerEarMadScaled,
+      blinkDurationMedianMs,
+      blinkDurationMadMs,
+      blinkRcrMedian,
+      blinkRcrMad,
+      blinkFreqMedianPerMin,
+      blinkFreqMadPerMin,
+      baselinePerclosPct,
+      blinkAmplitudeMedian,
+      temporalBlinksSampled,
+      temporalWindowSec,
+    } = temporal;
+    const sensitivityLevel = payload.sensitivityLevel ?? "STANDARD";
+    const neutralPitchDeg = payload.neutralPitchDeg ?? 0.0;
+    const neutralYawDeg = payload.neutralYawDeg ?? 0.0;
+    const neutralRotMat = payload.neutralRotMat ?? null;
+    const calibrationIsMirrored = payload.calibrationIsMirrored ?? null;
+    const calibrationReliability = payload.calibrationReliability ?? 0.85;
+    const zoneBaselines = payload.zoneBaselines ?? null;
 
     const normalizedSensitivity =
       normalizeSensitivityLevel(String(sensitivityLevel || "STANDARD")) ?? "STANDARD";
@@ -147,6 +119,8 @@ export async function POST(req: NextRequest) {
         temporalBlinksSampled: Math.round(Number(temporalBlinksSampled)),
         temporalWindowSec: Number(temporalWindowSec),
         calibratedAt: calibratedAtNow.toISOString(),
+        // Omitted fields stored with population defaults (not measurements); see save-payload.ts.
+        defaultedFields,
       },
       _poseMetadata: {
         neutral_rot_mat: normalizedRotMat,

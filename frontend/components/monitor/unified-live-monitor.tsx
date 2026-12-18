@@ -224,6 +224,8 @@ export function UnifiedLiveMonitor({
 
   const isMonitoringAudioAllowedRef = useRef<boolean>(false);
   const handledEventIdsRef = useRef<Set<string>>(new Set());
+  // Set when monitoring was paused because the tab went into the background (C2).
+  const [backgroundSuspended, setBackgroundSuspended] = useState<boolean>(false);
 
   // 1. Browser Camera Hook (strictly for Browser AI — never invoked in python-local mode)
   const {
@@ -389,6 +391,7 @@ export function UnifiedLiveMonitor({
 
   const {
     engineStatus: browserEngineStatus,
+    processingHealth: browserProcessingHealth,
     telemetry: browserTelemetry,
     calibrationPhase: browserCalibrationPhase,
     isCalibrated: browserIsCalibrated,
@@ -418,6 +421,12 @@ export function UnifiedLiveMonitor({
     targetInferenceFps: 12,
     autoStartSession: false,
     onSafetyAlert: handleBrowserSafetyAlert,
+    onError: (err) => {
+      // Raised once per persistent processing failure; the fixed id stops repeats stacking.
+      toast.error(`Browser AI detection stopped working: ${err.message}`, {
+        id: "browser-ai-processing-error",
+      });
+    },
     onCalibrationCompleted: (profile) => {
       toast.success(
         `Browser AI 4-Zone Calibration complete (Center EAR: ${profile.centerEarMedian.toFixed(3)}) — saved locally & syncing.`,
@@ -495,12 +504,15 @@ export function UnifiedLiveMonitor({
       ? convertedBrowserTelemetry
       : pythonLocal.telemetry
     : null;
-  // The camera feed is gone mid-session: nothing can be detected, so say so loudly.
+  // The camera feed is gone mid-session, or frames keep failing to process: nothing can be
+  // detected, so say so loudly (the last reading is shown as stale, never as current).
   const isMonitoringLost =
     hasActiveSession &&
     (runtimeMode === "python-local"
       ? pythonLocal.isTelemetryLost
-      : cameraState === "connection-error" || isFeedStalled);
+      : cameraState === "connection-error" ||
+        isFeedStalled ||
+        (browserEngineStatus === "running" && browserProcessingHealth === "PERSISTENT_FAILURE"));
   const effectiveProcessingStatus = !isSessionLive
     ? "idle"
     : isMonitoringLost
@@ -998,6 +1010,7 @@ export function UnifiedLiveMonitor({
   }, []);
 
   const handlePauseCamera = useCallback(() => {
+    setBackgroundSuspended(false);
     isMonitoringAudioAllowedRef.current = false;
     audioEngine?.resetSilent();
     pauseBrowserMonitoring();
@@ -1006,10 +1019,29 @@ export function UnifiedLiveMonitor({
   }, [audioEngine, pauseBrowserMonitoring, pauseSessionClock, pauseCamera]);
 
   const handleResumeCamera = useCallback(() => {
+    setBackgroundSuspended(false);
     isMonitoringAudioAllowedRef.current = true;
     resumeBrowserMonitoring();
     resumeCamera();
   }, [resumeBrowserMonitoring, resumeCamera]);
+
+  // Browsers stop animation frames in hidden tabs, so Browser AI cannot watch the driver while
+  // the tab is in the background. Pause explicitly (same path as the Pause button: audio
+  // silenced, engine and session clock paused) and say why, rather than freezing on the last
+  // reading. Resuming is the driver's choice (Resume button / Space), as in LocalMonitorShell;
+  // it reuses the paused camera and engine, so no second camera or processing loop starts.
+  // Local Python AI keeps running in the backend and is not paused.
+  useEffect(() => {
+    if (runtimeMode !== "browser") return;
+    const handleVisibilityChange = () => {
+      if (document.hidden && cameraState === "active") {
+        handlePauseCamera();
+        setBackgroundSuspended(true);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [runtimeMode, cameraState, handlePauseCamera]);
 
   const handleToggleFraming = useCallback(() => {
     setFramingMode((prev) => (prev === "cover" ? "fit" : "cover"));
@@ -1162,9 +1194,23 @@ export function UnifiedLiveMonitor({
 
   const standbyScreen =
     phase === "lost" ? (
-      <CameraLostScreen onRestart={handleStartMonitoring} />
+      <CameraLostScreen
+        onRestart={handleStartMonitoring}
+        cause={
+          runtimeMode === "browser" &&
+          browserProcessingHealth === "PERSISTENT_FAILURE" &&
+          cameraState === "active" &&
+          !isFeedStalled
+            ? "detection"
+            : "camera"
+        }
+      />
     ) : phase === "paused" ? (
-      <PausedScreen clockS={sessionView.history.clockS} onResume={handleResumeCamera} />
+      <PausedScreen
+        clockS={sessionView.history.clockS}
+        onResume={handleResumeCamera}
+        reason={backgroundSuspended && cameraState === "paused" ? "background" : "manual"}
+      />
     ) : phase === "ready" ? (
       <ReadyScreen
         onStart={handleStartMonitoring}
