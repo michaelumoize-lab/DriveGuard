@@ -22,7 +22,6 @@ Comprehensive validation of the aligned 500 ms prolonged-blink boundary:
 
 from __future__ import annotations
 
-import math
 from typing import Optional, Tuple
 import pytest
 
@@ -38,7 +37,6 @@ from backend.app.features.feature_extractor import DriverFeatures
 from backend.app.features.head_pose import HeadPoseResult, PoseZone
 from backend.app.features.mar import MouthAspectRatioResult
 from backend.app.features.perclos import PerclosResult
-from backend.app.intelligence.decision_engine import DecisionEngine
 from backend.app.intelligence.drowsiness_engine import DrowsinessEngine
 from backend.app.intelligence.reason_codes import DrowsinessState, ReasonCode
 from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer

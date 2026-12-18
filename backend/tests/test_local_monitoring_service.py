@@ -16,7 +16,6 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import numpy as np
-import pytest
 
 from backend.app.ai.eye_shadow_observer import EyeCNNInvocationPolicy, EyeCNNShadowWorker
 from backend.app.alerts.alert_state import AlertState

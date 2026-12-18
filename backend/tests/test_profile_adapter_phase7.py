@@ -8,16 +8,14 @@ Tests: 46 explicitly named scenarios across 9 functional suites.
 
 from __future__ import annotations
 
-import concurrent.futures
 import copy
-from datetime import datetime, timezone
+from datetime import datetime
 import json
 from pathlib import Path
 import shutil
 import tempfile
 import threading
 import time
-from typing import Dict
 
 import numpy as np
 import pytest
@@ -30,7 +28,6 @@ from backend.app.ai.pdbp_calibration import (
     ZoneBaseline,
 )
 from backend.app.ai.profile_adapter import (
-    DYNAMIC_CLOSURE_THRESHOLD_TOLERANCE,
     dto_to_profile,
     profile_to_dto,
 )
@@ -455,7 +452,7 @@ def test_adapter_source_object_immutability():
     assert prof == prof_copy
 
     dto_copy = copy.deepcopy(dto)
-    prof2 = dto_to_profile(dto)
+    dto_to_profile(dto)
     assert dto == dto_copy
 
 

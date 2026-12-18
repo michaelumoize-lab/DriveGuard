@@ -22,12 +22,10 @@ Covers:
 from __future__ import annotations
 
 import math
-from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 import cv2
 import numpy as np
-import pytest
 
 from backend.app.ai.pdbp_calibration import (
     DriverBehaviourProfile,
@@ -36,19 +34,10 @@ from backend.app.ai.pdbp_calibration import (
 )
 from backend.app.ai.profile_adapter import dto_to_profile, profile_to_dto
 from backend.app.features.blink_detector import (
-    BlinkClassification,
-    BlinkEvent,
-    BlinkKinematicsDetector,
     BlinkState,
-)
-from backend.app.features.ear import (
-    LEFT_EYE_INDICES,
-    RIGHT_EYE_INDICES,
-    EyeAspectRatioResult,
 )
 from backend.app.features.feature_extractor import (
     DriverFeatureExtractor,
-    DriverFeatures,
     compute_zone_thresholds,
     validate_profile,
 )
@@ -56,14 +45,11 @@ from backend.app.features.head_pose import (
     CANONICAL_3D_FACE_POINTS,
     SOLVEPNP_LANDMARK_INDICES,
     PoseZone,
-    estimate_head_pose,
 )
 from backend.app.features.mar import (
-    MOUTH_OUTER_CORNERS,
     MOUTH_VERTICAL_PAIRS,
 )
 from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer
-from backend.app.schemas.profile import DriverProfileDTO
 from backend.app.services.profile_store import profile_store
 from backend.app.vision.face_landmarker import (
     FaceLandmarkResult,
@@ -648,14 +634,14 @@ def test_threshold_latch_during_active_blink() -> None:
 
     # Frame 1: CENTER, open eyes
     lms_open = build_synthetic_landmarks(ear_val=0.35, yaw_deg=0.0)
-    f1 = extractor.extract(make_landmark_result(lms_open, timestamp_ms=1000.0))
+    extractor.extract(make_landmark_result(lms_open, timestamp_ms=1000.0))
     assert extractor.blink_detector._state == BlinkState.OPEN
     latched_c = extractor.active_closure_threshold
     latched_r = extractor.active_reopening_threshold
 
     # Frame 2: Eyes close (EAR = 0.05 < closure) -> detector enters CLOSING / CLOSED
     lms_closed = build_synthetic_landmarks(ear_val=0.05, yaw_deg=0.0)
-    f2 = extractor.extract(make_landmark_result(lms_closed, timestamp_ms=1033.0))
+    extractor.extract(make_landmark_result(lms_closed, timestamp_ms=1033.0))
     assert extractor.blink_detector._state in (BlinkState.CLOSING, BlinkState.CLOSED)
 
     # Frame 3: While eyes are still closed, driver glances toward LEFT_MIRROR

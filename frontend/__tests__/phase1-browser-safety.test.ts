@@ -30,7 +30,6 @@ import {
   PoseZone,
   ReasonCode,
   RIGHT_EYE_INDICES,
-  RIGID_SOLVEPNP_INDICES,
   SOLVEPNP_LANDMARK_INDICES,
   TemporalAnalyzer,
 } from "../lib/ai";

@@ -592,7 +592,9 @@ export function UnifiedLiveMonitor({
     audioEngineRef.current = audioEngine;
   }, [audioEngine]);
 
-  // Flush active session ONLY on true pagehide / tab close / component unmount
+  // Flush active session ONLY on true pagehide / tab close / component unmount.
+  // Deps stay empty: re-running this effect would flush (end) the live session. The refs it reads
+  // are stable useRef objects from useMonitorSessionLifecycle, which the lint rule cannot see.
   useEffect(() => {
     const flushActiveSession = () => {
       const code = activeSessionCodeRef.current;
@@ -624,7 +626,7 @@ export function UnifiedLiveMonitor({
       audioEngineRef.current?.resetSilent();
       flushActiveSession();
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- must run once (see comment above)
 
   // Auto-detect mobile device on mount
   useEffect(() => {

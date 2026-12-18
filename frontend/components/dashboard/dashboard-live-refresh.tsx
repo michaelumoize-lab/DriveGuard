@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useTransition, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { RotateCw, Activity, Pause, Play, Check } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface DashboardLiveRefreshProps {

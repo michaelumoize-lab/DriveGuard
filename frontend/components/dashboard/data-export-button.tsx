@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { Download, FileSpreadsheet, FileJson } from "lucide-react";
+import { FileSpreadsheet, FileJson } from "lucide-react";
 import { toast } from "sonner";
 
 interface DataExportButtonProps {

@@ -16,7 +16,6 @@ from backend.app.features.feature_extractor import DriverFeatureExtractor
 from backend.app.features.head_pose import PoseZone
 from backend.app.intelligence.decision_engine import (
     SENSITIVITY_PRESETS,
-    DecisionEngine,
     normalize_sensitivity_level,
 )
 from backend.app.intelligence.drowsiness_engine import DrowsinessEngine

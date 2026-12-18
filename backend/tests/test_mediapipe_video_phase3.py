@@ -13,7 +13,6 @@ Phase 3 Verification Tests: MediaPipe VIDEO Mode, Temporal Landmark Tracking & S
 11. Regression testing for EAR, MAR, head pose, and cascade outputs.
 """
 
-import asyncio
 import unittest
 import numpy as np
 import cv2

@@ -17,6 +17,8 @@ import time
 from pathlib import Path
 import cv2
 import numpy as np
+from typing import Tuple
+
 import pytest
 
 from backend.app.ai.legacy.cascade_classifier import (
@@ -26,7 +28,6 @@ from backend.app.ai.legacy.cascade_classifier import (
 )
 from backend.app.ai.legacy.geometry import (
     LEFT_EYE_INDICES,
-    RIGHT_EYE_INDICES,
     extract_eye_crop_with_quality,
 )
 

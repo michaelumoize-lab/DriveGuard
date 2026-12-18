@@ -34,7 +34,6 @@ import numpy as np
 
 from backend.app.camera.session_recorder import VIDEO_TIMING_TIMESTAMP_PACED, video_frame_index
 from backend.app.ai.legacy.geometry import (
-    EyeCropQuality,
     LEFT_EYE_INDICES,
     RIGHT_EYE_INDICES,
     extract_eye_crop_with_quality,

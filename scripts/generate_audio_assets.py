@@ -19,9 +19,7 @@ Zero cloud or internet dependencies. Pre-rendered assets are stored in:
 from __future__ import annotations
 
 import logging
-import math
 from pathlib import Path
-import struct
 import subprocess
 import wave
 
@@ -236,7 +234,7 @@ def generate_voices() -> None:
             f"$s.Dispose()"
         )
         try:
-            res = subprocess.run(
+            subprocess.run(
                 ["powershell", "-NoProfile", "-Command", ps_cmd],
                 capture_output=True,
                 text=True,

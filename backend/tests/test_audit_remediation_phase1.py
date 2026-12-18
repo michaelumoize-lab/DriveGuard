@@ -42,11 +42,8 @@ from backend.app.features.feature_extractor import DriverFeatures
 from backend.app.features.head_pose import HeadPoseResult, PoseZone
 from backend.app.features.mar import MouthAspectRatioResult
 from backend.app.features.perclos import PerclosResult
-from backend.app.intelligence.confidence import ConfidenceAssessment, ConfidenceTier
-from backend.app.intelligence.decision_engine import DecisionEngine
 from backend.app.intelligence.drowsiness_engine import DrowsinessEngine
 from backend.app.intelligence.reason_codes import DrowsinessState, ReasonCode
-from backend.app.intelligence.temporal_analyzer import TemporalMetrics
 from backend.app.vision.face_landmarker import FaceLandmarkStatus
 
 
@@ -280,7 +277,7 @@ def test_critical2_noisy_intermediate_ear_does_not_reset_1400ms_prolonged_closur
     # Frames 100..1400 ms: eyes closed (EAR = 0.14)
     for t in range(100, 1500, 100):
         s = detector.update(0.14, 0.14, ear=0.14, timestamp_ms=float(t))
-        a = engine.evaluate(
+        engine.evaluate(
             _make_features(
                 float(t),
                 ear_val=0.14,
@@ -428,7 +425,7 @@ def test_high3_closed_eye_reacquisition_after_face_loss_does_not_mark_recovering
             closure_dur_ms=0.0,
         )
         a_reacq = engine.evaluate(f_reacq_closed)
-        tr_reacq = alert_mgr.update(a_reacq)
+        alert_mgr.update(a_reacq)
 
         assert a_reacq.state == DrowsinessState.CRITICAL_WARNING
         assert a_reacq.alert_active is True

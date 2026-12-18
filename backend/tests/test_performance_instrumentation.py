@@ -10,21 +10,17 @@ Verifies:
 5. Strict distinction between verifier invocation, gate trigger reason, and ONNX execution.
 """
 
-import asyncio
-import time
 import unittest
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
 import numpy as np
 
 from backend.app.ai.legacy.cascade_classifier import (
     ConfidenceGatedEyeCascade,
     ExperimentMode,
-    EyeCropPrediction,
     MobileNetV3EyeVerifier,
-    VerifierPrediction,
 )
-from backend.app.ai.legacy.geometry import EyeCropQuality, FrameGeometryFeatures, PoseZone
+from backend.app.ai.legacy.geometry import EyeCropQuality, FrameGeometryFeatures
 
 
 class TestPerformanceInstrumentation(unittest.IsolatedAsyncioTestCase):

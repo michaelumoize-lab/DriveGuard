@@ -26,11 +26,8 @@ import numpy as np
 import pytest
 
 from backend.app.ai.eye_shadow_observer import (
-    DEFAULT_MOBILENETV3_WEIGHTS,
-    BinocularShadowTelemetry,
     EyeCNNInvocationPolicy,
     EyeCNNShadowWorker,
-    SingleEyeShadowTelemetry,
     preprocess_crop_for_mobilenetv3,
     IMAGENET_MEAN,
     IMAGENET_STD,
@@ -40,7 +37,7 @@ from backend.app.ai.legacy.geometry import (
     LEFT_EYE_INDICES,
     RIGHT_EYE_INDICES,
 )
-from backend.app.alerts.alert_state_manager import AlertState, AlertStateManager
+from backend.app.alerts.alert_state_manager import AlertStateManager
 from backend.app.camera.frame_quality import (
     BlurCondition,
     FrameQualityResult,
@@ -49,7 +46,6 @@ from backend.app.camera.frame_quality import (
 )
 from backend.tests.test_drowsiness_engine import make_driver_features
 from backend.app.intelligence.drowsiness_engine import DrowsinessEngine
-from backend.app.vision.face_landmarker import FaceLandmarkResult, FaceLandmarkStatus
 
 
 def _create_synthetic_crop(val: int = 120) -> EyeCropQuality:

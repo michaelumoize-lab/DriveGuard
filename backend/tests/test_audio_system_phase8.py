@@ -18,7 +18,6 @@ from __future__ import annotations
 import time
 from pathlib import Path
 from typing import Callable
-import pytest
 
 from backend.app.alerts.alert_state import AlertState
 from backend.app.alerts.audio_warning_engine import (

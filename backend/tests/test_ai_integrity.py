@@ -9,9 +9,7 @@ Verifies:
    dwell timer freezing, and 3-frame recovery hysteresis.
 """
 
-import time
 import numpy as np
-import pytest
 
 from backend.app.ai.legacy.geometry import PoseZone
 from backend.app.ai.legacy.landmarker import DriveGuardFaceLandmarker

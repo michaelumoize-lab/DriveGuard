@@ -115,7 +115,9 @@ def test_fix17_recovery_voice_skipped_after_attention_and_rate_limited(tmp_path:
     disp = AlertDispatcher(audio_engine=AudioWarningEngine(backend=mock, assets_dir=tmp_path),
                            settings_store=store, continuous_critical_alarm=False)
     try:
-        rec = lambda: sum(1 for p in mock.played_files if p.name == "recovery_voice.wav")
+        def rec() -> int:
+            return sum(1 for p in mock.played_files if p.name == "recovery_voice.wav")
+
         disp.dispatch(_tr(AlertState.ATTENTION, AlertState.NORMAL, 1000.0, True), AlertState.NORMAL, 1000.0)
         time.sleep(0.1)
         assert rec() == 0  # minor event: no "back to normal" clip

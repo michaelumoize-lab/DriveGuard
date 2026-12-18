@@ -17,7 +17,6 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import numpy as np
-import pytest
 
 from backend.app.ai.pdbp_calibration import (
     DriverBehaviourProfile,
@@ -41,7 +40,6 @@ from backend.app.vision.face_landmarker import (
     DriveGuardFaceLandmarker,
     FaceLandmarkResult,
     FaceLandmarkStatus,
-    NormalizedLandmark,
 )
 from backend.app.services.local_monitoring_service import LocalMonitoringService
 from scripts.run_camera_test import (

@@ -32,7 +32,6 @@ from backend.app.ai.legacy.blink_kinematics import (
     TemporalKinematicsTracker,
 )
 from backend.app.ai.legacy.cascade_classifier import (
-    CascadeStageResult,
     ConfidenceGatedEyeCascade,
     ExperimentMode,
 )

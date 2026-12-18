@@ -18,7 +18,6 @@ import numpy as np
 from backend.app.camera.dashboard_view import (
     AMBER,
     BG,
-    DIM,
     GREEN,
     LINE,
     LIVE_HOTKEYS,

@@ -2,7 +2,7 @@
 
 import React from "react";
 import { CameraDevice } from "@/types/camera";
-import { Camera, RefreshCw, Smartphone, Usb } from "lucide-react";
+import { Camera, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface CameraSelectorProps {

@@ -22,7 +22,6 @@ from typing import List, Tuple
 
 from backend.app.ai.legacy.blink_kinematics import (
     BlinkClassification,
-    BlinkState,
     TemporalKinematicsTracker,
 )
 

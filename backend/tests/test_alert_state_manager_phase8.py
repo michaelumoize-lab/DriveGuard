@@ -16,11 +16,9 @@ Validates:
 
 from __future__ import annotations
 
-import math
 from typing import Optional
-import pytest
 
-from backend.app.alerts.alert_state import AlertState, AlertTransition
+from backend.app.alerts.alert_state import AlertState
 from backend.app.alerts.alert_state_manager import AlertStateManager
 from backend.app.intelligence.confidence import ConfidenceAssessment, ConfidenceTier
 from backend.app.intelligence.decision_engine import DecisionResult

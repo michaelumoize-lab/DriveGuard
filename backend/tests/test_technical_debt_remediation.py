@@ -18,14 +18,11 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
-import numpy as np
-import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.alerts.audio_warning_engine import (
     AudioWarningEngine,
     NullAudioBackend,
-    check_sounddevice_availability,
 )
 from backend.app.features.head_pose import (
     PoseZone as CanonicalPoseZone,

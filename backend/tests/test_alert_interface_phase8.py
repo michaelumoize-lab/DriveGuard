@@ -16,9 +16,7 @@ import numpy as np
 import pytest
 
 from backend.app.alerts.alert_state import AlertState
-from backend.app.camera.frame_quality import FrameQualityResult, QualityStatus
-from backend.app.vision.face_landmarker import FaceLandmarkResult, FaceLandmarkStatus
-from scripts.run_camera_test import draw_diagnostic_hud, run_benchmark
+from scripts.run_camera_test import draw_diagnostic_hud
 
 
 class TestAlertInterface:

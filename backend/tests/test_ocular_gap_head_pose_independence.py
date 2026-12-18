@@ -11,25 +11,22 @@ Verifies the architectural decoupling between:
 
 from __future__ import annotations
 
-import math
 import pytest
 
 from backend.app.features.blink_detector import (
-    BlinkClassification,
     BlinkKinematicsDetector,
     BlinkSnapshot,
     BlinkState,
 )
 from backend.app.features.ear import EyeAspectRatioResult
-from backend.app.features.feature_extractor import DriverFeatureExtractor, DriverFeatures
+from backend.app.features.feature_extractor import DriverFeatures
 from backend.app.features.head_pose import HeadPoseResult, PoseZone
 from backend.app.features.mar import MouthAspectRatioResult
 from backend.app.features.perclos import PerclosResult
-from backend.app.intelligence.decision_engine import DecisionEngine
 from backend.app.intelligence.drowsiness_engine import DrowsinessEngine
 from backend.app.intelligence.reason_codes import DrowsinessState, ReasonCode
 from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer
-from backend.app.vision.face_landmarker import FaceLandmarkResult, FaceLandmarkStatus, NormalizedLandmark
+from backend.app.vision.face_landmarker import FaceLandmarkStatus
 
 
 def make_features(
@@ -173,7 +170,7 @@ def test_2_valid_head_pose_with_invalid_ear_preserves_pitch_history() -> None:
         zone=PoseZone.DASHBOARD,
         ear_is_valid=True,
     )
-    m1 = analyzer.update(f1)
+    analyzer.update(f1)
     assert len(analyzer.pitch_history) == 1
 
     # Frames 2-6: Eyes become invalid/occluded, pitch continues down (-12°, -14°, -16°, -18°, -20°)

@@ -33,9 +33,7 @@ from backend.app.features.blink_detector import (
     BlinkState,
 )
 from backend.app.features.ear import (
-    DEFAULT_EAR_CLOSURE_THRESHOLD,
     LEFT_EYE_INDICES,
-    RIGHT_EYE_INDICES,
     EyeAspectRatioResult,
     calculate_pitch_compensated_ear,
     calculate_single_eye_ear,
@@ -51,8 +49,6 @@ from backend.app.features.feature_extractor import (
 )
 from backend.app.features.head_pose import (
     CANONICAL_3D_FACE_POINTS,
-    MANDIBLE_SOLVEPNP_INDICES,
-    RIGID_SOLVEPNP_INDICES,
     SOLVEPNP_LANDMARK_INDICES,
     HeadPoseResult,
     PoseZone,
@@ -64,11 +60,6 @@ from backend.app.features.head_pose import (
     validate_pnp_solution,
 )
 from backend.app.features.mar import (
-    DEFAULT_MAR_HOLD_THRESHOLD,
-    DEFAULT_MAR_OPEN_THRESHOLD,
-    DEFAULT_MIN_YAWN_DURATION_MS,
-    MOUTH_OUTER_CORNERS,
-    MOUTH_VERTICAL_PAIRS,
     MouthAspectRatioResult,
     YawnDetector,
     YawnEvent,
@@ -790,7 +781,7 @@ def test_face_loss_does_not_accumulate_off_road_distraction() -> None:
         )
         feats = extractor.extract(mock_present)
         metrics = temporal.update(feats)
-        dec = decision.evaluate(metrics, conf_eval.evaluate(feats))
+        decision.evaluate(metrics, conf_eval.evaluate(feats))
         assert metrics.active_off_road_dwell_ms == 0.0
 
     # 2. Face is lost for 2.0 seconds (e.g. driver obstructed or leaves frame)
@@ -1433,7 +1424,7 @@ def test_blink_kinematics_normal_blink() -> None:
     assert s3.state == BlinkState.CLOSED
 
     # t=1100ms: eye reopening (EAR = 0.16)
-    s4 = detector.update(timestamp_ms=1100.0, left_ear=0.16, right_ear=0.16, compensated_ear=0.16)
+    detector.update(timestamp_ms=1100.0, left_ear=0.16, right_ear=0.16, compensated_ear=0.16)
 
     # t=1133ms: eye reopened above reopen_threshold (EAR = 0.28)
     s5 = detector.update(timestamp_ms=1133.0, left_ear=0.28, right_ear=0.28, compensated_ear=0.28)
@@ -4242,7 +4233,7 @@ def test_stage2_3_atomic_activation_and_snapshot_rollback() -> None:
     assert extractor.profile.driver_id == "driver_atom1"
 
     # Capture initial state
-    snap_before = extractor._take_snapshot()
+    extractor._take_snapshot()
 
     # Simulate an error during profile activation by mocking update_thresholds on blink detector to fail
     profile2 = _make_stage2_2_profile(driver_id="driver_atom2")
@@ -4299,7 +4290,7 @@ def test_stage2_3_safe_latch_initial_calibration_promotion() -> None:
         inference_latency_ms=10.0,
         reasons=(),
     )
-    res = extractor.extract(frame, frame_width=w, frame_height=h)
+    extractor.extract(frame, frame_width=w, frame_height=h)
 
     # Profile must now be fully active!
     assert extractor.is_profile_feasible is True
@@ -4387,7 +4378,7 @@ def test_stage2_3_deferred_activation_atomicity_and_coordination() -> None:
         inference_latency_ms=10.0,
         reasons=(),
     )
-    res = extractor.extract(frame, frame_width=w, frame_height=h)
+    extractor.extract(frame, frame_width=w, frame_height=h)
 
     assert extractor.is_profile_active("driver_p2") is True
     assert extractor.has_pending_profile is False

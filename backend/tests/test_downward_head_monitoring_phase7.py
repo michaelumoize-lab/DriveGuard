@@ -9,9 +9,7 @@ Tests 29 required integration scenarios across Groups A, B, C, D:
 - Group D: Yawn recording during faults, recovery arbitration, and alert continuity (Tests 24–29)
 """
 
-import math
 from typing import Optional
-import pytest
 
 from backend.app.camera.frame_quality import (
     BlurCondition,
@@ -20,8 +18,6 @@ from backend.app.camera.frame_quality import (
     QualityStatus,
 )
 from backend.app.features.blink_detector import (
-    BlinkClassification,
-    BlinkEvent,
     BlinkSnapshot,
     BlinkState,
 )
@@ -35,10 +31,9 @@ from backend.app.intelligence.confidence import (
     ConfidenceTier,
     SignalConfidenceEvaluator,
 )
-from backend.app.intelligence.decision_engine import DecisionEngine, DecisionResult
+from backend.app.intelligence.decision_engine import DecisionEngine
 from backend.app.intelligence.reason_codes import (
     DrowsinessState,
-    ExplainableReason,
     ReasonCode,
 )
 from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer, TemporalMetrics

@@ -28,13 +28,8 @@ from backend.app.ai.legacy.geometry import (
     RIGHT_EYE_INDICES,
     extract_eye_crop_with_quality,
 )
-from backend.app.features.ear import (
-    calculate_single_eye_ear_with_validity,
-    extract_eye_aspect_ratio,
-)
 from scripts.research.prepare_eye_evaluation_dataset import (
     extract_context_crop,
-    identify_closure_events,
     sample_session_frames,
 )
 

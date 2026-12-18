@@ -4,7 +4,6 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import {
   CameraDevice,
   CameraError,
-  CameraFacingMode,
   CameraHardwareDiagnostics,
   CameraResolution,
   CameraState,

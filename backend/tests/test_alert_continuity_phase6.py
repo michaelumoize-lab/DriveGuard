@@ -38,9 +38,7 @@ Validates the Phase 6 Task 4 dual-timer architecture:
 
 from __future__ import annotations
 
-import math
 from typing import Optional
-import pytest
 
 from backend.app.features.blink_detector import BlinkSnapshot, BlinkState
 from backend.app.features.ear import EyeAspectRatioResult
@@ -52,9 +50,8 @@ from backend.app.intelligence.confidence import (
     ConfidenceAssessment,
     ConfidenceTier,
 )
-from backend.app.intelligence.decision_engine import DecisionEngine, DecisionResult
+from backend.app.intelligence.decision_engine import DecisionEngine
 from backend.app.intelligence.drowsiness_engine import (
-    DrowsinessAssessment,
     DrowsinessEngine,
 )
 from backend.app.intelligence.reason_codes import DrowsinessState, ReasonCode
@@ -492,7 +489,7 @@ def test_13_normal_blinks_under_500ms_continue_timer2():
 
     # t=800ms: Eyes open again
     m4 = make_metrics(timestamp_ms=800.0, active_closure_ms=0.0, is_eye_closed=False)
-    r4 = engine.evaluate(m4, conf)
+    engine.evaluate(m4, conf)
     assert engine._alert_recovery_start_ts_ms == 100.0
 
     # Stream open frames from 900 to 1600ms

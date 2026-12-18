@@ -104,8 +104,10 @@ export function usePythonOutboxSync(
     mountedRef.current = true;
     if (!isEnabled || !userId) return;
 
-    // 1. Run once on dashboard load
-    void syncNow();
+    // 1. Run once on dashboard load (deferred a tick so state is not set inside the effect body)
+    const initialSyncId = setTimeout(() => {
+      void syncNow();
+    }, 0);
 
     // 2. Run immediately after a python-local session stops
     const handlePythonStopped = () => {
@@ -122,6 +124,7 @@ export function usePythonOutboxSync(
 
     return () => {
       mountedRef.current = false;
+      clearTimeout(initialSyncId);
       window.removeEventListener(PYTHON_SESSION_STOPPED_EVENT, handlePythonStopped);
       clearInterval(intervalId);
     };

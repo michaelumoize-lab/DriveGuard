@@ -8,19 +8,15 @@ Unit tests for Advanced DMS Fatigue Metrics (Phase 6):
 from __future__ import annotations
 
 import unittest
-import numpy as np
 
 from backend.app.ai.legacy.blink_kinematics import (
-    BlinkClassification,
-    BlinkEvent,
-    BlinkState,
     TemporalKinematicsTracker,
 )
 from backend.app.ai.legacy.cascade_classifier import CascadeStageResult, ExperimentMode
-from backend.app.ai.legacy.gaze_attention import GazeAttentionSnapshot, GazeAttentionTracker
+from backend.app.ai.legacy.gaze_attention import GazeAttentionTracker
 from backend.app.ai.legacy.geometry import FrameGeometryFeatures, PoseZone
 from backend.app.ai.pdbp_calibration import DriverBehaviourProfile
-from backend.app.ai.legacy.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
+from backend.app.ai.legacy.risk_engine import PersonalisedAdaptiveRiskEngine
 
 
 class MockLandmarker:
@@ -169,7 +165,7 @@ class TestAdvancedMetricsPhase6(unittest.TestCase):
         self.tracker.update(ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.20, ear_close_threshold=0.20, eye_squint=0.05)
         ts += 100.0
         for _ in range(6):
-            snap = self.tracker.update(ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.58, ear_close_threshold=0.20, eye_squint=0.05)
+            self.tracker.update(ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.58, ear_close_threshold=0.20, eye_squint=0.05)
             ts += 100.0
         # Speech ends
         snap_after_speech = self.tracker.update(ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.20, ear_close_threshold=0.20, eye_squint=0.05)
@@ -181,7 +177,7 @@ class TestAdvancedMetricsPhase6(unittest.TestCase):
         # 2. Authentic physiological yawn: sustained for 3.2s with involuntary eye squint (AU6/AU43 coupling)
         ts = 5000.0
         for i in range(32):
-            snap_yawn = self.tracker.update(
+            self.tracker.update(
                 ts,
                 ear_value=0.22,  # Eye narrowing
                 fused_closure_score=0.1,

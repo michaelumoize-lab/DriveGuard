@@ -21,7 +21,7 @@ import {
   mapMediaErrorToCameraError,
 } from "../lib/camera/camera-utils";
 import { FrameProducer } from "../lib/camera/frame-producer";
-import { CameraDevice, CapturedFrame, FrameConsumer } from "../types/camera";
+import { CapturedFrame, FrameConsumer } from "../types/camera";
 
 let passed = 0;
 let total = 0;

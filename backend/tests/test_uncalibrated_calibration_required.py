@@ -13,7 +13,6 @@ Verifies Decision 2 invariants on the Python AI engine:
 
 from __future__ import annotations
 
-import numpy as np
 
 from backend.app.ai.legacy.geometry import PoseZone
 from backend.app.ai.pdbp_calibration import DriverBehaviourProfile, ZoneBaseline

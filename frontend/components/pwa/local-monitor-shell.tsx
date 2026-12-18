@@ -157,7 +157,6 @@ export function LocalMonitorShell() {
   });
 
   const {
-    isAudioUnlocked,
     isMuted: audioMuted,
     volume: audioVolume,
     audioStatus,
