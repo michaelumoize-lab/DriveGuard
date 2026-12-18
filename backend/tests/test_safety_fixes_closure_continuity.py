@@ -18,7 +18,6 @@ from __future__ import annotations
 import dataclasses
 from typing import Callable, Dict, List, Optional, Tuple
 
-import pytest
 
 from backend.app.features.blink_detector import BlinkKinematicsDetector
 from backend.app.features.ear import is_binocular_closed
@@ -44,11 +43,11 @@ def _run(frames: List[Frame]) -> Dict[str, object]:
     states: List[Tuple[float, DrowsinessState, Optional[ReasonCode]]] = []
     for ts, le, re_, pitch in frames:
         face = le is not None
-        l = le if face else 0.0
+        left_ear_v = le if face else 0.0
         r = re_ if face else 0.0
-        mean = (l + r) / 2.0
-        closed = face and is_binocular_closed(l, r, mean, C, R)
-        b = bd.update(left_ear=l, right_ear=r, compensated_ear=mean, timestamp_ms=ts,
+        mean = (left_ear_v + r) / 2.0
+        closed = face and is_binocular_closed(left_ear_v, r, mean, C, R)
+        b = bd.update(left_ear=left_ear_v, right_ear=r, compensated_ear=mean, timestamp_ms=ts,
                       has_face=face, left_valid=face, right_valid=face)
         p = pc.update(ts, is_closed=(closed or b.is_eye_closed) if face else None,
                       has_face=face, is_valid=face)
@@ -169,8 +168,8 @@ def test_fix3_blink_detector_reports_asymmetric_closure() -> None:
     snap = None
     for i in range(150):
         t = i * 33.3
-        l, r = (0.22, 0.22) if t < 1000 else (0.12, 0.18)
-        snap = bd.update(left_ear=l, right_ear=r, compensated_ear=(l + r) / 2.0, timestamp_ms=t)
+        left_ear_v, r = (0.22, 0.22) if t < 1000 else (0.12, 0.18)
+        snap = bd.update(left_ear=left_ear_v, right_ear=r, compensated_ear=(left_ear_v + r) / 2.0, timestamp_ms=t)
     assert snap is not None
     assert snap.is_eye_closed is True
     assert snap.current_closure_duration_ms > 3500.0

@@ -126,7 +126,7 @@ export interface OrganizationInvitationEmailProps {
  */
 export const OrganizationInvitationEmail = ({
   url,
-  email,
+  email: _email,
   inviterName,
   inviterEmail,
   organizationName,

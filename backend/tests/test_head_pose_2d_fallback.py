@@ -31,7 +31,6 @@ from backend.app.features.head_pose import (
     CANONICAL_3D_FACE_POINTS,
     PoseZone,
     SOLVEPNP_LANDMARK_INDICES,
-    _estimate_2d_profile_fallback_yaw,
     build_neutral_matrix,
     estimate_head_pose,
 )

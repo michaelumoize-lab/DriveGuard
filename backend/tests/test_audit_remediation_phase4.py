@@ -18,7 +18,6 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import numpy as np
-import pytest
 
 from backend.app.alerts.alert_dispatcher import AlertDispatcher
 from backend.app.alerts.alert_state import AlertState, AlertTransition

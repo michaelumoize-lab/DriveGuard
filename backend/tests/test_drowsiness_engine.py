@@ -29,7 +29,6 @@ Covers:
 
 from __future__ import annotations
 
-import pytest
 
 from backend.app.camera.frame_quality import (
     BlurCondition,
@@ -49,21 +48,16 @@ from backend.app.features.head_pose import HeadPoseResult, PoseZone
 from backend.app.features.mar import MouthAspectRatioResult, YawnEvent
 from backend.app.features.perclos import PerclosResult
 from backend.app.intelligence.confidence import (
-    ConfidenceAssessment,
     ConfidenceTier,
     SignalConfidenceEvaluator,
 )
-from backend.app.intelligence.decision_engine import DecisionEngine
 from backend.app.intelligence.drowsiness_engine import (
-    DrowsinessAssessment,
     DrowsinessEngine,
 )
 from backend.app.intelligence.reason_codes import (
     DrowsinessState,
-    ExplainableReason,
     ReasonCode,
 )
-from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer, TemporalMetrics
 from backend.app.vision.face_landmarker import FaceLandmarkStatus
 
 

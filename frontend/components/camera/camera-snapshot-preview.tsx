@@ -11,10 +11,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { FormattedTimestamp } from "@/components/ui/formatted-timestamp";
-import { Download, FileImage, Sparkles, Trash2 } from "lucide-react";
-import Image from "next/image";
+import { Download, FileImage } from "lucide-react";
 
 interface CameraSnapshotPreviewProps {
   frame: CapturedFrame | null;

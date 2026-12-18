@@ -3,7 +3,6 @@ Tests for Profile Persistence, Thread Safety, Path Sanitization, and Corrupt Fil
 """
 
 import concurrent.futures
-import json
 import shutil
 import tempfile
 from pathlib import Path
@@ -312,7 +311,6 @@ class TestProfileStoreDG15:
 
         # Force os.replace to fail during rollback
         import os
-        orig_replace = os.replace
 
         def failing_replace(src, dst):
             raise PermissionError("EACCES: Disk locked")
@@ -334,8 +332,6 @@ class TestProfileStoreDG15:
         from backend.app.ai.pdbp_calibration import compute_canonical_profile_fingerprint
         from backend.app.features.feature_extractor import DriverFeatureExtractor
         from backend.app.features.blink_detector import BlinkState
-        from backend.app.vision.face_landmarker import FaceLandmarkResult, FaceLandmarkStatus
-        from backend.tests.test_features import _generate_synthetic_face_landmarks
         from backend.app.vision.face_landmarker import FaceLandmarkResult, FaceLandmarkStatus
         from backend.tests.test_features import _generate_synthetic_face_landmarks
 
@@ -387,7 +383,7 @@ class TestProfileStoreDG15:
                 reasons=(),
             )
             # Frame extraction triggers safe latch promotion, which encounters simulated failure
-            res = extractor.extract(frame)
+            extractor.extract(frame)
         finally:
             extractor._blink_detector.update_thresholds = orig_update
 
@@ -413,8 +409,6 @@ class TestProfileStoreDG15:
         from backend.app.ai.profile_adapter import dto_to_profile
         from backend.app.features.feature_extractor import DriverFeatureExtractor
         from backend.app.features.blink_detector import BlinkState
-        from backend.app.vision.face_landmarker import FaceLandmarkResult, FaceLandmarkStatus
-        from backend.tests.test_features import _generate_synthetic_face_landmarks
 
         driver_id = "driver_reject_second"
         extractor = DriverFeatureExtractor()
@@ -510,8 +504,6 @@ class TestProfileStoreDG15:
         from backend.app.ai.pdbp_calibration import compute_canonical_profile_fingerprint
         from backend.app.features.feature_extractor import DriverFeatureExtractor
         from backend.app.features.blink_detector import BlinkState
-        from backend.app.vision.face_landmarker import FaceLandmarkResult, FaceLandmarkStatus
-        from backend.tests.test_features import _generate_synthetic_face_landmarks
 
         driver_id = "driver_reset_pending"
         extractor = DriverFeatureExtractor()

@@ -23,6 +23,7 @@ import type { VideoDetectionOutcome } from "../lib/ai/mediapipe-service";
 import { DecisionEngine, type ConfidenceAssessment } from "../lib/ai/decision-engine";
 import { DrowsinessState, OperationalState, ReasonCode, type TemporalMetrics } from "../lib/ai/types";
 import { resolveMonitorStatus } from "../lib/monitor/monitor-view-model";
+import { isBrowserMonitoringLost } from "../lib/monitor/monitor-safety";
 import { parseCalibrationSavePayload, UNMEASURED_TEMPORAL_DEFAULTS } from "../lib/calibration/save-payload";
 
 const tests: { name: string; fn: () => void | Promise<void> }[] = [];
@@ -150,10 +151,29 @@ test("C1: pause/stop clear a failure episode", () => {
   assert.equal(engine.processingHealth, "OK");
 });
 
-test("C1: monitor screens treat a persistent failure as lost monitoring", () => {
+test("C1/D2: the shared rule treats a persistent failure as lost monitoring", () => {
+  const base = {
+    sessionActive: true,
+    cameraState: "active" as const,
+    isFeedStalled: false,
+    engineRunning: true,
+    processingHealth: "OK" as const,
+  };
+  assert.equal(isBrowserMonitoringLost(base), false);
+  assert.equal(isBrowserMonitoringLost({ ...base, processingHealth: "TRANSIENT_FAILURE" }), false);
+  assert.equal(isBrowserMonitoringLost({ ...base, processingHealth: "PERSISTENT_FAILURE" }), true);
+  assert.equal(isBrowserMonitoringLost({ ...base, cameraState: "connection-error" }), true);
+  assert.equal(isBrowserMonitoringLost({ ...base, isFeedStalled: true }), true);
+  // Engine stopped: stale processing health no longer counts, but a camera error still does.
+  assert.equal(isBrowserMonitoringLost({ ...base, engineRunning: false, processingHealth: "PERSISTENT_FAILURE" }), false);
+  assert.equal(isBrowserMonitoringLost({ ...base, engineRunning: false, cameraState: "connection-error" }), true);
+  // No session: never "lost".
+  assert.equal(isBrowserMonitoringLost({ ...base, sessionActive: false, cameraState: "connection-error" }), false);
+
   for (const rel of ["../components/monitor/unified-live-monitor.tsx", "../components/pwa/local-monitor-shell.tsx"]) {
     const src = fs.readFileSync(path.resolve(__dirname, rel), "utf8");
-    assert.match(src, /browserProcessingHealth === "PERSISTENT_FAILURE"/, `${rel} wires processing health`);
+    assert.match(src, /isBrowserMonitoringLost\(\{[\s\S]{0,240}processingHealth: browserProcessingHealth/, `${rel} uses the shared rule`);
+    assert.match(src, /useMonitorSafetyState\(\{/, `${rel} uses the shared safety hook`);
   }
   const hook = fs.readFileSync(path.resolve(__dirname, "../hooks/use-browser-detection.ts"), "utf8");
   assert.doesNotMatch(
@@ -207,13 +227,23 @@ test("C2: the paused screen says monitoring stopped because the tab was hidden",
   assert.doesNotMatch(manual, /tab was hidden/);
 });
 
-test("C2: the dashboard monitor pauses Browser AI on visibilitychange like LocalMonitorShell", () => {
-  const src = fs.readFileSync(path.resolve(__dirname, "../components/monitor/unified-live-monitor.tsx"), "utf8");
-  assert.match(src, /addEventListener\("visibilitychange"/);
-  assert.match(src, /document\.hidden && cameraState === "active"[\s\S]{0,80}handlePauseCamera\(\)/);
-  assert.match(src, /removeEventListener\("visibilitychange"/);
+test("C2/D2: both monitors pause Browser AI on visibilitychange through the shared hook", () => {
+  const hook = fs.readFileSync(path.resolve(__dirname, "../hooks/use-monitor-safety-state.ts"), "utf8");
+  assert.match(hook, /addEventListener\("visibilitychange"/);
+  assert.match(hook, /if \(document\.hidden\) onBackgroundPauseRef\.current\(\)/);
+  assert.match(hook, /removeEventListener\("visibilitychange"/);
+  assert.match(hook, /setMonitoringLost\(isMonitoringLost && Boolean\(isMonitoringAudioAllowedRef\.current\)\)/);
   // Resume stays the driver's choice: nothing resumes automatically on visibility.
-  assert.doesNotMatch(src, /!document\.hidden[\s\S]{0,80}handleResumeCamera/);
+  assert.doesNotMatch(hook, /!document\.hidden/);
+
+  for (const rel of ["../components/monitor/unified-live-monitor.tsx", "../components/pwa/local-monitor-shell.tsx"]) {
+    const src = fs.readFileSync(path.resolve(__dirname, rel), "utf8");
+    assert.match(src, /isActive: cameraState === "active"/, `${rel} pauses only active monitoring`);
+    assert.match(src, /onBackgroundPause: \(\) => \{\s*handlePauseCamera\(\);\s*setBackgroundSuspended\(true\);/, `${rel} pauses like the Pause button`);
+    assert.doesNotMatch(src, /addEventListener\("visibilitychange"/, `${rel} has no second, drifting copy`);
+  }
+  const unified = fs.readFileSync(path.resolve(__dirname, "../components/monitor/unified-live-monitor.tsx"), "utf8");
+  assert.match(unified, /pauseWhenHidden: runtimeMode === "browser"/, "Local Python AI keeps running in the background");
 });
 
 // ---------------------------------------------------------------- C3

@@ -10,57 +10,21 @@ Verifies:
 5. Strict distinction between verifier invocation, gate trigger reason, and ONNX execution.
 """
 
-import asyncio
-import time
 import unittest
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
 import numpy as np
 
-from backend.app.ai.cascade_classifier import (
+from backend.app.ai.legacy.cascade_classifier import (
     ConfidenceGatedEyeCascade,
     ExperimentMode,
-    EyeCropPrediction,
     MobileNetV3EyeVerifier,
-    VerifierPrediction,
 )
-from backend.app.ai.geometry import EyeCropQuality, FrameGeometryFeatures, PoseZone
-from backend.app.ai.pipeline import SessionAIEngine
-from backend.app.schemas.telemetry import (
-    CascadeStatusDTO,
-    FrameTelemetryDTO,
-    TimingBreakdownDTO,
-)
+from backend.app.ai.legacy.geometry import EyeCropQuality, FrameGeometryFeatures
 
 
 class TestPerformanceInstrumentation(unittest.IsolatedAsyncioTestCase):
 
-    def test_timing_breakdown_dto_validation(self):
-        """Verify TimingBreakdownDTO accepts decomposed metrics and validates non-negative durations."""
-        timing = TimingBreakdownDTO(
-            queue_latency_ms=1.5,
-            infer_duration_ms=15.2,
-            server_total_ms=18.0,
-            server_ingest_mono_ms=1000.0,
-            server_publish_mono_ms=1018.0,
-            server_wall_epoch_ms=time.time() * 1000.0,
-            frame_received_mono_ms=1000.0,
-            frame_queue_wait_ms=1.5,
-            frame_convert_ms=0.3,
-            frame_preprocess_ms=0.4,
-            executor_wait_ms=0.6,
-            process_frame_ms=15.2,
-            publish_ms=0.5,
-            frame_age_ms=None,
-        )
-        self.assertEqual(timing.frame_received_mono_ms, 1000.0)
-        self.assertEqual(timing.frame_queue_wait_ms, 1.5)
-        self.assertEqual(timing.frame_convert_ms, 0.3)
-        self.assertEqual(timing.frame_preprocess_ms, 0.4)
-        self.assertEqual(timing.executor_wait_ms, 0.6)
-        self.assertEqual(timing.process_frame_ms, 15.2)
-        self.assertEqual(timing.publish_ms, 0.5)
-        self.assertIsNone(timing.frame_age_ms)
 
     def test_cnn_observability_geometric_only_mode(self):
         """In ExperimentMode.A_GEOMETRIC_ONLY, verifier is not invoked and execution mode is UNAVAILABLE."""
@@ -140,25 +104,6 @@ class TestPerformanceInstrumentation(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(pred.onnx_executed)
         self.assertGreater(pred.duration_ms, 0.0)
 
-    def test_pipeline_populates_full_cascade_observability(self):
-        """Verify SessionAIEngine.process_frame populates all CNN observability fields in CascadeStatusDTO."""
-        engine = SessionAIEngine(
-            session_id="test_obs",
-            experiment_mode=ExperimentMode.A_GEOMETRIC_ONLY,
-        )
-        dummy_img = np.zeros((480, 640, 3), dtype=np.uint8)
-        dto = engine.process_frame(dummy_img, timestamp_ms=100.0)
-
-        cascade_dto = dto.cascade
-        self.assertIsInstance(cascade_dto, CascadeStatusDTO)
-        self.assertIn(
-            cascade_dto.cnn_execution_mode,
-            ("SHADOW_DISABLED", "NOT_APPLICABLE", "MOBILENET_ONNX", "ANALYTICAL_FALLBACK", "UNAVAILABLE"),
-        )
-        self.assertIsInstance(cascade_dto.verifier_invoked, bool)
-        self.assertIsInstance(cascade_dto.gate_trigger_reason, str)
-        self.assertIsInstance(cascade_dto.onnx_inference_executed, bool)
-        engine.close()
 
 
 if __name__ == "__main__":

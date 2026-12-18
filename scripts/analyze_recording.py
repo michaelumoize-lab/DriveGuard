@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 
 @dataclass
@@ -368,15 +368,15 @@ class RecordingAnalyzer:
         low_count = sum(1 for a in self.anomalies if a.severity == "LOW")
 
         lines = [
-            f"# DriveGuard Telemetry Audit Report",
+            "# DriveGuard Telemetry Audit Report",
             f"**Session:** `{self.session_dir.name}`  ",
             f"**Driver ID:** `{self.metadata.get('driver_id', 'N/A')}`  ",
             f"**Total Frames:** {total_frames:,} ({duration_s:.1f}s @ {avg_fps:.1f} FPS)  ",
             "",
             "## 1. Executive Summary",
             "",
-            f"| Metric | Value |",
-            f"|---|---|",
+            "| Metric | Value |",
+            "|---|---|",
             f"| Total Anomaly Events | **{len(self.anomalies)}** |",
             f"| High Severity (Safety/False Alarm Risks) | **{high_count}** |",
             f"| Medium Severity (Jitter/Flicker) | **{med_count}** |",
@@ -455,7 +455,7 @@ def main() -> None:
 
     print(f"[*] Analyzing recording session: {session_path}")
     analyzer = RecordingAnalyzer(session_path)
-    anomalies = analyzer.analyze()
+    analyzer.analyze()
     report = analyzer.generate_report()
 
     print("\n" + report)

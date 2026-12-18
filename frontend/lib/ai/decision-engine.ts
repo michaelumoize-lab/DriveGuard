@@ -149,6 +149,7 @@ export class DecisionEngine {
   public faceLossGraceMs: number;
   public sensorUnreliableGraceMs: number;
   public maxSamplingGapMs: number;
+  public maxRecoveryInterruptionMs: number;
 
   // Active FSM State
   public currentState: DrowsinessState = DrowsinessState.NORMAL;
@@ -190,6 +191,7 @@ export class DecisionEngine {
     faceLossGraceMs?: number;
     sensorUnreliableGraceMs?: number;
     maxSamplingGapMs?: number;
+    maxRecoveryInterruptionMs?: number;
   }) {
     this.sensitivityLevel = normalizeSensitivityLevel(options?.sensitivityLevel);
     this.mirrorSuppressionEnabled = options?.mirrorSuppressionEnabled ?? true;
@@ -224,6 +226,12 @@ export class DecisionEngine {
     this.faceLossGraceMs = options?.faceLossGraceMs ?? 1000.0;
     this.sensorUnreliableGraceMs = options?.sensorUnreliableGraceMs ?? 1000.0;
     this.maxSamplingGapMs = options?.maxSamplingGapMs ?? 250.0;
+    // E6: a frame gap above this is a camera freeze and restarts recovery; a shorter gap above
+    // maxSamplingGapMs is a slow camera (e.g. < 4 FPS) and only credits maxSamplingGapMs.
+    this.maxRecoveryInterruptionMs = Math.max(
+      options?.maxRecoveryInterruptionMs ?? 1500.0,
+      this.maxSamplingGapMs
+    );
   }
 
   public applySensitivityPreset(level?: SensitivityLevel | string | null): SensitivityLevel {
@@ -356,10 +364,18 @@ export class DecisionEngine {
             : OperationalState.MONITORING_ACTIVE
         );
       }
-      if (dtMs > this.maxSamplingGapMs) {
+      if (dtMs > this.maxRecoveryInterruptionMs) {
+        // Camera freeze: cancel in-flight recovery (unobserved time is never credited)
         this._recoveryStartTsMs = null;
         this._recoveryCandidateSev = null;
         this._alertRecoveryStartTsMs = null;
+      } else if (dtMs > this.maxSamplingGapMs) {
+        // E6: slow camera. Resetting here made recovery restart on every frame below
+        // ~4 FPS, so alerts never cleared. Keep the timers but credit at most
+        // maxSamplingGapMs of this interval: recovery is never faster than at full rate.
+        const uncreditedMs = dtMs - this.maxSamplingGapMs;
+        if (this._recoveryStartTsMs !== null) this._recoveryStartTsMs += uncreditedMs;
+        if (this._alertRecoveryStartTsMs !== null) this._alertRecoveryStartTsMs += uncreditedMs;
       }
     }
 
@@ -765,8 +781,12 @@ export class DecisionEngine {
     }
     // Case B: De-escalation (Requires Continuous Recovery Cooldown)
     else if (candidateSev < currentSev) {
+      // E6: eyes the temporal analyzer verified open (from a valid EAR) are observed, even when
+      // blink *timing* has a sampling gap; otherwise below ~4 FPS an eye-closure alert could
+      // never de-escalate.
       const ocularUnobservable =
-        !conf.ocularViable || (conf.isOcularAvailable !== null && metrics.isEyeClosed === null);
+        metrics.isEyeClosed !== false &&
+        (!conf.ocularViable || (conf.isOcularAvailable !== null && metrics.isEyeClosed === null));
       if (this._ocularElevatedActive && ocularUnobservable) {
         this._recoveryStartTsMs = null;
         this._recoveryCandidateSev = null;

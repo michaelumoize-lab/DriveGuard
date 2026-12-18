@@ -5,7 +5,6 @@ Unit tests for DriveGuard Recording Analyzer and Anomaly Detection Rules.
 from __future__ import annotations
 
 import csv
-import json
 from pathlib import Path
 import tempfile
 import unittest

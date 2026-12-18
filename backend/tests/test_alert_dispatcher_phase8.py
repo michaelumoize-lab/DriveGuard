@@ -17,13 +17,11 @@ from __future__ import annotations
 import time
 from pathlib import Path
 from typing import Callable
-import pytest
 
 from backend.app.alerts.alert_dispatcher import AlertDispatcher
 from backend.app.alerts.alert_state import AlertState, AlertTransition
 from backend.app.alerts.audio_settings import AudioSettingsStore
 from backend.app.alerts.audio_warning_engine import AudioWarningEngine, MockAudioBackend
-from backend.app.alerts.event_logger import AlertEventLogger
 from backend.app.intelligence.reason_codes import ExplainableReason, ReasonCode
 
 

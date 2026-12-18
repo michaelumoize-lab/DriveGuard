@@ -6,7 +6,7 @@
 *A camera-based driver monitor that learns how **your** eyes and head look when you are alert, then warns you when you start to fall asleep or stop watching the road.*
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-drive--guard--mu.vercel.app-000000.svg?logo=vercel&logoColor=white)](https://drive-guard-mu.vercel.app)
-[![Next.js](https://img.shields.io/badge/Next.js-16.3-000000.svg?logo=next.js&logoColor=white)](https://nextjs.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16.5-000000.svg?logo=next.js&logoColor=white)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB.svg?logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Python](https://img.shields.io/badge/Python-3.11-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)

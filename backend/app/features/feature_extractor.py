@@ -100,7 +100,7 @@ class DriverFeatures:
         if not self.has_face:
             return f"FACE: {self.face_status.value}"
         return (
-            f"EAR: {self.ear.compensated_ear:.2f} | "
+            f"EAR: {self.ear.weighted_ear:.2f} | "
             f"PERCLOS: {self.perclos.perclos_pct:.1f}% | "
             f"Blinks: {self.blink.total_blink_count} | "
             f"Pose: {self.head_pose.zone.value} | "
@@ -1023,7 +1023,7 @@ class DriverFeatureExtractor:
                 blink_res = self._blink_detector.update(
                     left_ear=ear_res_raw.left_ear,
                     right_ear=ear_res_raw.right_ear,
-                    compensated_ear=ear_res_raw.weighted_ear,
+                    ear=ear_res_raw.weighted_ear,
                     timestamp_ms=ts_ms,
                     has_face=has_face,
                     left_valid=False,
@@ -1061,7 +1061,7 @@ class DriverFeatureExtractor:
                 blink_res = self._blink_detector.update(
                     left_ear=ear_res.left_ear,
                     right_ear=ear_res.right_ear,
-                    compensated_ear=ear_res.weighted_ear,
+                    ear=ear_res.weighted_ear,
                     timestamp_ms=ts_ms,
                     has_face=valid_eye_tracking,
                     left_valid=ear_res.is_left_valid,

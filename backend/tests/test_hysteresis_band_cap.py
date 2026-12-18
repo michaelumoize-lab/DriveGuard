@@ -8,7 +8,7 @@ SUSTAINED_EYE_CLOSURE CRITICAL. Real closures must still reach CRITICAL.
 from __future__ import annotations
 
 import dataclasses
-from typing import List, Optional, Tuple
+from typing import List, Tuple
 
 from backend.app.features.blink_detector import BlinkKinematicsDetector
 from backend.app.features.ear import is_binocular_closed
@@ -30,10 +30,10 @@ def _run(frames: List[Tuple[float, float, float]]) -> List[DrowsinessState]:
     pc = PerclosCalculator()
     eng = DrowsinessEngine()
     out: List[DrowsinessState] = []
-    for ts, l, r in frames:
-        mean = (l + r) / 2.0
-        closed = is_binocular_closed(l, r, mean, C, R)
-        b = bd.update(left_ear=l, right_ear=r, compensated_ear=mean, timestamp_ms=ts,
+    for ts, left_ear_v, r in frames:
+        mean = (left_ear_v + r) / 2.0
+        closed = is_binocular_closed(left_ear_v, r, mean, C, R)
+        b = bd.update(left_ear=left_ear_v, right_ear=r, compensated_ear=mean, timestamp_ms=ts,
                       has_face=True, left_valid=True, right_valid=True)
         p = pc.update(ts, is_closed=closed or b.is_eye_closed, has_face=True, is_valid=True)
         f = make_driver_features(ts, has_face=True, is_closed=closed, ear_val=mean, pitch_deg=-7.0,
@@ -44,7 +44,7 @@ def _run(frames: List[Tuple[float, float, float]]) -> List[DrowsinessState]:
 
 def _with_lead_in(seq: List[Tuple[int, float, float]]) -> List[Tuple[float, float, float]]:
     lead = [(float(t), 0.19, 0.19) for t in range(0, 20000, 60)]  # 20 s alert, open eyes
-    return lead + [(20000.0 + t, l, r) for t, l, r in seq]
+    return lead + [(20000.0 + t, left_ear_v, r) for t, left_ear_v, r in seq]
 
 
 def test_narrowed_eyes_do_not_trigger_sustained_closure() -> None:

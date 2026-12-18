@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "@/lib/get-session";
-import { resolveCloudFastApiUrl } from "@/lib/fastapi-url";
 import type { HealthCheckResponse } from "@/types/health";
 
 export const dynamic = "force-dynamic";
@@ -31,44 +30,10 @@ async function runHealthCheckProbe(): Promise<HealthCheckResponse> {
   const nextjsStatus = { status: "online" as const, latencyMs: 0 };
   nextjsStatus.latencyMs = Date.now() - nextjsStart;
 
-  // 2. Real FastAPI Health Check
-  const fastApiUrl = resolveCloudFastApiUrl();
-  let fastApiStatus: { status: "online" | "offline" | "error"; latencyMs?: number; message?: string } = {
-    status: "offline",
-  };
+  // The cloud FastAPI service was retired (the AI runs on-device), so only the
+  // web server and the PostgreSQL sync database are probed.
 
-  try {
-    const faStart = Date.now();
-    const faRes = await fetch(`${fastApiUrl}/health`, {
-      method: "GET",
-      signal: AbortSignal.timeout(10000), // 10s timeout
-    });
-    const faLatency = Date.now() - faStart;
-
-    if (faRes.ok) {
-      const data = await faRes.json();
-      if (
-        data.status === "ok" ||
-        data.status === "healthy" ||
-        data.status === "HEALTHY" ||
-        data.weights?.face_landmarker_task === true
-      ) {
-        fastApiStatus = { status: "online", latencyMs: faLatency };
-      } else {
-        fastApiStatus = { status: "error", latencyMs: faLatency, message: "AI service status degraded" };
-      }
-    } else {
-      fastApiStatus = { status: "offline", message: "AI microservice HTTP error response" };
-    }
-  } catch (err: unknown) {
-    const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
-    fastApiStatus = {
-      status: "offline",
-      message: isTimeout ? "AI service starting up (request timed out)" : "AI microservice unreachable",
-    };
-  }
-
-  // 3. PostgreSQL Health Check
+  // 2. PostgreSQL Health Check
   let postgresStatus: { status: "connected" | "disconnected"; latencyMs?: number } = { status: "disconnected" };
 
   try {
@@ -85,7 +50,6 @@ async function runHealthCheckProbe(): Promise<HealthCheckResponse> {
     success: true,
     services: {
       nextjs: nextjsStatus,
-      fastapi: fastApiStatus,
       postgresql: postgresStatus,
     },
   };

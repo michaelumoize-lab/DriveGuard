@@ -270,7 +270,9 @@ class BlinkKinematicsDetector:
             ear: Uncompensated, perspective-weighted EAR measurement.
             timestamp_ms: Monotonic frame timestamp in milliseconds.
             has_face: Whether face tracking and eye geometry are valid.
-            compensated_ear: Legacy keyword alias for `ear` (backward compatibility).
+            compensated_ear: Deprecated alias for `ear`, kept for older callers and tests. The
+                blink detector always receives the uncompensated weighted EAR, never the
+                pitch-compensated value.
             left_valid: Whether left eye landmarks are valid.
             right_valid: Whether right eye landmarks are valid.
         """

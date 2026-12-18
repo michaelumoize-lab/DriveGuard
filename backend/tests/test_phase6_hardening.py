@@ -10,15 +10,12 @@ from unittest.mock import MagicMock, patch
 
 import cv2
 import numpy as np
-import pytest
 
 from backend.app.ai.pdbp_calibration import DriverBehaviourProfile, ZoneBaseline
-from backend.app.core.config import DEFAULT_DEV_AUTH_SECRET, Settings
 from backend.app.features.feature_extractor import DriverFeatureExtractor
 from backend.app.features.head_pose import PoseZone
 from backend.app.intelligence.decision_engine import (
     SENSITIVITY_PRESETS,
-    DecisionEngine,
     normalize_sensitivity_level,
 )
 from backend.app.intelligence.drowsiness_engine import DrowsinessEngine
@@ -271,31 +268,6 @@ def test_sensitivity_feature_invariance_and_mirror_suppression_toggle() -> None:
     assert res_off is not None and res_off.state == DrowsinessState.DROWSINESS_WARNING
     assert res_off.primary_reason is not None and res_off.primary_reason.code == ReasonCode.PERSISTENT_DISTRACTION
     assert res_off.is_mirror_check_context is False
-
-
-def test_production_settings_rejects_default_auth_secret() -> None:
-    """
-    Production startup (ENV=production or RENDER=True) must refuse to boot with the
-    default dev AUTH_SECRET or a short (<32-byte) secret.
-    """
-    with pytest.raises(ValueError, match="Production startup blocked"):
-        Settings(ENV="production", AUTH_SECRET=DEFAULT_DEV_AUTH_SECRET, _env_file=None)
-
-    with pytest.raises(ValueError, match="Production startup blocked"):
-        Settings(RENDER=True, AUTH_SECRET="too-short", _env_file=None)
-
-    # Strong non-default >=32-byte secret succeeds in production
-    valid_prod = Settings(
-        ENV="production",
-        RENDER=True,
-        AUTH_SECRET="prod-super-strong-unique-secret-key-at-least-32-chars",
-        _env_file=None,
-    )
-    assert valid_prod.ENV == "production"
-
-    # Dev mode continues to accept default dev secret
-    valid_dev = Settings(ENV="development", RENDER=False, AUTH_SECRET=DEFAULT_DEV_AUTH_SECRET, _env_file=None)
-    assert valid_dev.ENV == "development"
 
 
 def test_run_camera_test_cli_shadow_worker_fix() -> None:

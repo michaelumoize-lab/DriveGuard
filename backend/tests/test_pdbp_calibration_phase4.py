@@ -23,24 +23,22 @@ import tempfile
 import unittest
 import numpy as np
 
-from backend.app.ai.blink_kinematics import TemporalKinematicsTracker
-from backend.app.ai.cascade_classifier import ConfidenceGatedEyeCascade, ExperimentMode
-from backend.app.ai.geometry import FrameGeometryFeatures, PoseZone
+from backend.app.ai.legacy.blink_kinematics import TemporalKinematicsTracker
+from backend.app.ai.legacy.cascade_classifier import ConfidenceGatedEyeCascade, ExperimentMode
+from backend.app.ai.legacy.geometry import FrameGeometryFeatures, PoseZone
 from backend.app.ai.pdbp_calibration import (
     DriverBehaviourProfile,
     GuidedCalibrationSession,
-    NeutralRotationResult,
     ZoneBaseline,
     aggregate_neutral_rotation_matrix,
     compute_canonical_profile_fingerprint,
     compute_median_and_scaled_mad,
-    compute_robust_z,
     create_immutable_profile_snapshot,
     ImmutableProfileSnapshot,
-    ImmutableZoneBaseline,
     project_onto_so3,
 )
-from backend.app.ai.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
+from backend.app.ai.legacy.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
+from typing import Optional
 
 
 class TestPDBPCalibrationPhase4(unittest.TestCase):

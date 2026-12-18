@@ -6,14 +6,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import {
-  createBackendAccessToken,
-  verifyBackendAccessToken,
-} from "../lib/backend-auth";
-import {
-  isPublicHealthSubPath,
-  resolveFastApiUpstreamPath,
-} from "../lib/api/proxy-target";
 import { computeEarDerivative } from "../components/engineering/kinematics-oscilloscope";
 import {
   BrowserDetectionEngine,
@@ -83,34 +75,6 @@ test("2. KinematicsOscilloscope removes idle 60 FPS rAF loop and computes genuin
   assert.equal(computeEarDerivative(0.28, 1000, 0.18, 2500), 0);
   // Duplicate / tiny dt returns 0
   assert.equal(computeEarDerivative(0.28, 1000, 0.18, 1000), 0);
-});
-
-test("3. verifyBackendAccessToken uses crypto.timingSafeEqual and rejects tampered tokens", () => {
-  const src = readFrontend("lib/backend-auth.ts");
-  assert.ok(src.includes("crypto.timingSafeEqual"), "verifyBackendAccessToken must use crypto.timingSafeEqual");
-
-  const token = createBackendAccessToken({ userId: "driver_sec_1", role: "USER" }, 120);
-  const verified = verifyBackendAccessToken(token);
-  assert.ok(verified !== null && verified.sub === "driver_sec_1");
-
-  // Tamper signature (same length and different length)
-  const parts = token.split(".");
-  const flipped = parts[2].slice(0, -1) + (parts[2].endsWith("a") ? "b" : "a");
-  assert.equal(verifyBackendAccessToken(`${parts[0]}.${parts[1]}.${flipped}`), null);
-  assert.equal(verifyBackendAccessToken(`${parts[0]}.${parts[1]}.short`), null);
-});
-
-test("4. BFF /api/v1/[...path] forwards /api/v1/health* to FastAPI root /health* routes", () => {
-  assert.equal(isPublicHealthSubPath("health"), true);
-  assert.equal(isPublicHealthSubPath("health/liveness"), true);
-  assert.equal(isPublicHealthSubPath("health/readiness"), true);
-  assert.equal(isPublicHealthSubPath("sessions"), false);
-
-  assert.equal(resolveFastApiUpstreamPath("health"), "/health");
-  assert.equal(resolveFastApiUpstreamPath("health/liveness"), "/health/liveness");
-  assert.equal(resolveFastApiUpstreamPath("health/readiness"), "/health/readiness");
-  assert.equal(resolveFastApiUpstreamPath("sessions/start"), "/api/v1/sessions/start");
-  assert.equal(resolveFastApiUpstreamPath("profiles/me"), "/api/v1/profiles/me");
 });
 
 test("5. SENSITIVITY_PRESETS monotonicity, bounds, and BrowserDetectionEngine feature invariance", () => {

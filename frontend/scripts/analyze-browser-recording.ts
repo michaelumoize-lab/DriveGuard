@@ -36,7 +36,6 @@ import { PerclosCalculator } from "../lib/ai/perclos";
 import { TemporalAnalyzer } from "../lib/ai/temporal-analyzer";
 import {
   DriverFeatures,
-  DrowsinessState,
   NormalizedLandmark,
   PoseZone,
   ReasonCode,

@@ -21,7 +21,6 @@ from unittest.mock import MagicMock
 
 import cv2
 import numpy as np
-import pytest
 
 from backend.app.ai.pdbp_calibration import (
     DriverBehaviourProfile,
@@ -165,7 +164,7 @@ def _make_synthetic_landmarks(
         lx, ly, rx, ry = 0.44, 0.66, 0.56, 0.66
         lms[61] = NormalizedLandmark(lx, ly, 0.0)
         lms[291] = NormalizedLandmark(rx, ry, 0.0)
-    mx, my = (lx + rx) / 2.0, (ly + ry) / 2.0
+    _mx, _my = (lx + rx) / 2.0, (ly + ry) / 2.0
     m_horiz = float(np.hypot((rx - lx) * ar, ry - ly))
     m_half_v = (mar_target * m_horiz) / 2.0
     for frac, top_idx, bot_idx in ((0.50, 13, 14), (0.35, 81, 178), (0.65, 311, 402)):

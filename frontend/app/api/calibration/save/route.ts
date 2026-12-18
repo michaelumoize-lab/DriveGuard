@@ -3,9 +3,6 @@ import crypto from "crypto";
 import { Prisma, type EngineType } from "@prisma/client";
 import { getServerSession } from "@/lib/get-session";
 import { prisma } from "@/lib/prisma";
-import { resolveCloudFastApiUrl } from "@/lib/fastapi-url";
-import { createBackendAccessToken } from "@/lib/backend-auth";
-import { buildDriverProfileDtoPayload } from "@/lib/api/profile-mapper";
 import {
   computeCanonicalProfileHash,
   isValidRotationMatrix,
@@ -340,38 +337,6 @@ export async function POST(req: NextRequest) {
         success: true,
         status: "UNCHANGED",
         profile: txOutcome.profile,
-      });
-    }
-
-    // Non-blocking best-effort FastAPI sync ONLY for PYTHON engine profiles.
-    // BROWSER profiles remain strictly isolated from FastAPI / Python Local.
-    if (engineType === "PYTHON") {
-      const fastApiProfileDto = buildDriverProfileDtoPayload(
-        {
-          ...txOutcome.profile,
-          neutralRotMat: normalizedRotMat,
-          calibrationIsMirrored: normalizedMirrored,
-          zoneBaselines: enrichedZoneBaselines,
-          isCalibrated: txOutcome.profile.isCalibrated,
-          calibratedAt: txOutcome.profile.calibratedAt,
-        },
-        userId
-      );
-
-      const apiBaseUrl = resolveCloudFastApiUrl();
-      const role = (session.user as { role?: string })?.role || "USER";
-      const backendToken = createBackendAccessToken({ userId, role });
-
-      fetch(`${apiBaseUrl}/api/v1/profiles`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${backendToken}`,
-        },
-        body: JSON.stringify(fastApiProfileDto),
-        signal: AbortSignal.timeout(3000),
-      }).catch(() => {
-        // Non-fatal if Python worker is offline during profile save
       });
     }
 

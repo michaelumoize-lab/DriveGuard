@@ -14,16 +14,13 @@ Comprehensive validation of the corrected recovery cooldown behaviour:
 
 from __future__ import annotations
 
-import math
-import pytest
 
 from backend.app.intelligence.confidence import (
     ConfidenceAssessment,
     ConfidenceTier,
 )
 from backend.app.intelligence.decision_engine import DecisionEngine
-from backend.app.intelligence.drowsiness_engine import DrowsinessEngine
-from backend.app.intelligence.reason_codes import DrowsinessState, ReasonCode
+from backend.app.intelligence.reason_codes import DrowsinessState
 from backend.app.intelligence.temporal_analyzer import TemporalMetrics
 
 

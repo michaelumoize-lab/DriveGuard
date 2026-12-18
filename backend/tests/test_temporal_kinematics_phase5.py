@@ -26,23 +26,22 @@ from __future__ import annotations
 import unittest
 import numpy as np
 
-from backend.app.ai.blink_kinematics import (
+from backend.app.ai.legacy.blink_kinematics import (
     BlinkClassification,
     BlinkState,
     TemporalKinematicsTracker,
 )
-from backend.app.ai.cascade_classifier import (
-    CascadeStageResult,
+from backend.app.ai.legacy.cascade_classifier import (
     ConfidenceGatedEyeCascade,
     ExperimentMode,
 )
-from backend.app.ai.geometry import (
+from backend.app.ai.legacy.geometry import (
     EyeCropQuality,
     FrameGeometryFeatures,
     PoseZone,
 )
 from backend.app.ai.pdbp_calibration import DriverBehaviourProfile
-from backend.app.ai.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
+from backend.app.ai.legacy.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
 
 
 class TestTemporalKinematicsPhase5(unittest.TestCase):

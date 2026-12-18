@@ -26,6 +26,7 @@ import numpy as np
 from backend.app.camera.dashboard_view import DashboardState, render_dashboard_frame
 from backend.app.camera.desktop_hud import draw_diagnostic_hud
 from backend.app.camera.driver_view import render_driver_frame
+from backend.app.camera.positioning_guide import draw_positioning_guide, evaluate_camera_position
 
 LAYOUT_OVERLAY = "overlay"
 LAYOUT_DASHBOARD = "dashboard"   # detailed view
@@ -40,7 +41,6 @@ def next_layout(layout: str) -> str:
     if layout not in LAYOUTS:
         return LAYOUTS[0]
     return LAYOUTS[(LAYOUTS.index(layout) + 1) % len(LAYOUTS)]
-from backend.app.camera.positioning_guide import draw_positioning_guide, evaluate_camera_position
 
 
 @dataclass

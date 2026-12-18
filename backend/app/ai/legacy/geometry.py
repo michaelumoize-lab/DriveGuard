@@ -1,5 +1,5 @@
 # LEGACY / RESEARCH-ONLY MODULE — NOT USED BY PRODUCTION RUNTIME
-# Production uses: SessionAIEngine -> LocalMonitoringService -> DrowsinessEngine -> AlertStateManager
+# Production uses: LocalMonitoringService -> DrowsinessEngine -> AlertStateManager
 """
 Geometric Feature Extraction, Pose Zone Classification, and Eye Crop Quality Assessment.
 

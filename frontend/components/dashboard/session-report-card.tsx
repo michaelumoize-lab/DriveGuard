@@ -138,13 +138,15 @@ export function SessionReportCard({
   }, [sessionCode, clientSessionId]);
 
   useEffect(() => {
-    refreshUnsyncedCounts();
     if (typeof window === "undefined") return;
+    // Deferred a tick so state is not set inside the effect body.
+    const initialRefreshId = window.setTimeout(refreshUnsyncedCounts, 0);
     const handleRefresh = () => refreshUnsyncedCounts();
     window.addEventListener("storage", handleRefresh);
     window.addEventListener("online", handleRefresh);
     window.addEventListener("focus", handleRefresh);
     return () => {
+      window.clearTimeout(initialRefreshId);
       window.removeEventListener("storage", handleRefresh);
       window.removeEventListener("online", handleRefresh);
       window.removeEventListener("focus", handleRefresh);

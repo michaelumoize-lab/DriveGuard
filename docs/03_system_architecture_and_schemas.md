@@ -3,6 +3,8 @@
 **Project:** DriveGuard  
 **Component:** Full-Stack Contracts (Next.js + FastAPI + PostgreSQL + Optional ESP32 MQTT)  
 
+> **Planning-stage blueprint.** This deliverable records the original design. The binary frame WebSocket in §1 was built as part of a cloud frame-ingest path and later **retired** (it remains in git history); the directory and database layout in §2–3 also differ from what was built (Prisma on Neon, `frontend/app`, browser-side AI). For the current system see [ARCHITECTURE.md](./ARCHITECTURE.md) and [FRONTEND_BACKEND_CONTRACT.md](./FRONTEND_BACKEND_CONTRACT.md).
+
 ---
 
 ## 1. Binary WebSocket Frame Wire Protocol (`/ws/v1/session/{session_id}`)

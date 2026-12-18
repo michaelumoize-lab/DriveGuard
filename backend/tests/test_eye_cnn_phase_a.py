@@ -17,16 +17,17 @@ import time
 from pathlib import Path
 import cv2
 import numpy as np
+from typing import Tuple
+
 import pytest
 
-from backend.app.ai.cascade_classifier import (
+from backend.app.ai.legacy.cascade_classifier import (
     DEFAULT_EYE_ONNX_PATH,
     EyeCropQuality,
     MobileNetV3EyeVerifier,
 )
-from backend.app.ai.geometry import (
+from backend.app.ai.legacy.geometry import (
     LEFT_EYE_INDICES,
-    RIGHT_EYE_INDICES,
     extract_eye_crop_with_quality,
 )
 

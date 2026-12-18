@@ -144,6 +144,7 @@ class DecisionEngine:
         face_loss_grace_ms: float = 1000.0,
         sensor_unreliable_grace_ms: float = 1000.0,
         max_sampling_gap_ms: float = 250.0,
+        max_recovery_interruption_ms: float = 1500.0,
         sensitivity_level: str = "STANDARD",
         mirror_suppression_enabled: bool = True,
         face_loss_attention_ms: Optional[float] = 3000.0,
@@ -223,6 +224,9 @@ class DecisionEngine:
         self.face_loss_grace_ms = face_loss_grace_ms
         self.sensor_unreliable_grace_ms = sensor_unreliable_grace_ms
         self.max_sampling_gap_ms = max_sampling_gap_ms
+        # E6: a frame gap above this is a camera freeze and restarts recovery; a shorter gap above
+        # max_sampling_gap_ms is a slow camera (e.g. < 4 FPS) and only credits max_sampling_gap_ms.
+        self.max_recovery_interruption_ms = max(float(max_recovery_interruption_ms), float(max_sampling_gap_ms))
 
         # Active FSM State
         self.current_state: DrowsinessState = DrowsinessState.NORMAL
@@ -380,11 +384,20 @@ class DecisionEngine:
                     is_alert_recovering=bool(self.alert_active and self._alert_recovery_start_ts_ms is not None),
                     operational_state=fallback_op_state,
                 )
-            if dt_ms > self.max_sampling_gap_ms:
-                # Interrupted by camera freeze / sampling gap: cancel in-flight recovery
+            if dt_ms > self.max_recovery_interruption_ms:
+                # Camera freeze: cancel in-flight recovery (unobserved time is never credited)
                 self._recovery_start_ts_ms = None
                 self._recovery_candidate_sev = None
                 self._alert_recovery_start_ts_ms = None
+            elif dt_ms > self.max_sampling_gap_ms:
+                # E6: slow camera. Resetting here made recovery restart on every frame below
+                # ~4 FPS, so alerts never cleared. Keep the timers but credit at most
+                # max_sampling_gap_ms of this interval: recovery is never faster than at full rate.
+                uncredited_ms = dt_ms - self.max_sampling_gap_ms
+                if self._recovery_start_ts_ms is not None:
+                    self._recovery_start_ts_ms += uncredited_ms
+                if self._alert_recovery_start_ts_ms is not None:
+                    self._alert_recovery_start_ts_ms += uncredited_ms
 
         self._prev_ts_ms = ts_ms
 
@@ -849,9 +862,15 @@ class DecisionEngine:
         elif candidate_sev < current_sev:
             # An ocular-triggered elevated state cannot de-escalate while eyes are
             # unobservable (e.g. ocular occlusion while head pose remains viable).
-            ocular_unobservable = (not confidence.ocular_viable) or (
-                confidence.is_ocular_available is not None
-                and metrics.is_eye_closed is None
+            # E6: eyes the temporal analyzer verified open (from a valid EAR) are observed, even when
+            # blink *timing* has a sampling gap; otherwise below ~4 FPS an eye-closure alert could
+            # never de-escalate.
+            ocular_unobservable = metrics.is_eye_closed is not False and (
+                (not confidence.ocular_viable)
+                or (
+                    confidence.is_ocular_available is not None
+                    and metrics.is_eye_closed is None
+                )
             )
             if self._ocular_elevated_active and ocular_unobservable:
                 self._recovery_start_ts_ms = None

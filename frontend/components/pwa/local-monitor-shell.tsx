@@ -21,6 +21,8 @@ import { useCamera } from "@/hooks/use-camera";
 import { useBrowserDetection } from "@/hooks/use-browser-detection";
 import { resolveAlertSoundInput } from "@/lib/audio/telemetry-alert";
 import { useDriveGuardAudio } from "@/hooks/use-driveguard-audio";
+import { useMonitorSafetyState } from "@/hooks/use-monitor-safety-state";
+import { isBrowserMonitoringLost } from "@/lib/monitor/monitor-safety";
 import {
   AlertTransition,
   convertBrowserTelemetryToFrameTelemetry,
@@ -155,7 +157,6 @@ export function LocalMonitorShell() {
   });
 
   const {
-    isAudioUnlocked,
     isMuted: audioMuted,
     volume: audioVolume,
     audioStatus,
@@ -278,32 +279,15 @@ export function LocalMonitorShell() {
     }
   }, [convertedTelemetry, cameraState, audioEngine]);
 
-  // The camera feed is gone while monitoring: nothing can be detected, so say so loudly
-  const isMonitoringLost =
-    browserEngineStatus === "running" &&
-    (cameraState === "connection-error" ||
-      isFeedStalled ||
-      browserProcessingHealth === "PERSISTENT_FAILURE");
-  useEffect(() => {
-    audioEngine?.setMonitoringLost(isMonitoringLost && isMonitoringAudioAllowedRef.current);
-  }, [isMonitoringLost, audioEngine]);
-
-  // Pause camera & silence repeating audio cleanly if app is backgrounded or screen locked
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.hidden && cameraState === "active") {
-        isMonitoringAudioAllowedRef.current = false;
-        audioEngineRef.current?.resetSilent();
-        pauseBrowserMonitoring();
-        pauseCamera();
-        setBackgroundSuspended(true);
-      }
-    };
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [cameraState, pauseBrowserMonitoring, pauseCamera]);
+  // The camera feed is gone while monitoring: nothing can be detected, so say so loudly.
+  // Shared rule with UnifiedLiveMonitor (D2); here a session is the running Browser AI engine.
+  const isMonitoringLost = isBrowserMonitoringLost({
+    sessionActive: browserEngineStatus === "running",
+    cameraState,
+    isFeedStalled,
+    engineRunning: browserEngineStatus === "running",
+    processingHealth: browserProcessingHealth,
+  });
 
   // Fullscreen listener
   useEffect(() => {
@@ -354,6 +338,20 @@ export function LocalMonitorShell() {
     pauseBrowserMonitoring();
     pauseCamera();
   }, [pauseBrowserMonitoring, pauseCamera]);
+
+  // Monitoring-lost tone, and pause (same path as the Pause button) if the app is backgrounded
+  // or the screen locks. Shared with UnifiedLiveMonitor (D2).
+  useMonitorSafetyState({
+    isMonitoringLost,
+    audioEngine,
+    isMonitoringAudioAllowedRef,
+    pauseWhenHidden: true,
+    isActive: cameraState === "active",
+    onBackgroundPause: () => {
+      handlePauseCamera();
+      setBackgroundSuspended(true);
+    },
+  });
 
   const handleResumeCamera = useCallback(() => {
     setBackgroundSuspended(false);

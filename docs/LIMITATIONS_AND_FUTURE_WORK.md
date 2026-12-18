@@ -61,7 +61,6 @@ other automotive safety standard, and it must not be relied on to keep a driver 
 | Limitation | Note |
 |---|---|
 | The Python launchers can save raw video (MP4) to the local disk when recording is switched on (`--record` or the `r` key; off by default). | Local only, but it is video at rest; delete recordings after analysis. |
-| The backend still contains a frame-upload route for research use. | Disabled by default (`REMOTE_FRAME_INGEST_ENABLED=false`). If enabled on a deployed server, frames would leave the device. |
 | The browser engine needs the MediaPipe model and runtime files once (from the app or a version-pinned CDN). | After that, detection works without internet; only session summaries and alert events are synced. |
 
 ### 1.6 Issues found and fixed during the project
@@ -72,6 +71,7 @@ Reported for transparency; these are **no longer** limitations.
 |---|---|---|
 | G1 | The browser engine lacked several Python safety rules (P80 PERCLOS, closure bridging, face-loss escalation, mirror-zone dwell limit). | Ported to TypeScript; golden parity re-generated (6,030 / 6,030 assertions). |
 | G6 | Skipped calibration zones were filled with invented baselines and treated as calibrated. | Such zones are marked *estimated* in the profile and the dashboard. |
+| — | The backend kept a cloud frame-upload path (REST and WebSocket, deployed on Render), disabled by default but able to send frames off the device if switched on. | Removed with the Render deployment, the Next.js `/api/v1` proxy and the cloud health check. Frames can no longer leave the device by any route; the code remains in git history. |
 | G8 | `riskScore` looked like a computed risk probability. | Now a documented normalised severity level (0 / 0.33 / 0.67 / 1.0). |
 | G9 | The frame-upload route was always on. | Gated behind a flag, off by default. |
 | L9 | The runtime fallback downloaded the *latest* MediaPipe version. | Pinned to 1.2.3. |

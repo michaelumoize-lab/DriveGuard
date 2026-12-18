@@ -2,9 +2,8 @@
 Technical Debt Remediation Verification Suite (Phases 9.1, 9.2, 9.3).
 
 Verifies:
-- Phase 9.1: Single canonical PoseZone across head_pose, geometry, telemetry schema, and pipeline;
-  no redundant `_map_pose_zone_to_dto` translator; invalid poses strictly resolve to UNKNOWN (never CENTER).
-- Phase 9.2: Production runtime (`backend.app.main`, `SessionAIEngine`, `LocalMonitoringService`,
+- Phase 9.1: Invalid poses strictly resolve to UNKNOWN (never CENTER).
+- Phase 9.2: Production runtime (`backend.app.main`, `LocalMonitoringService`,
   `DrowsinessEngine`, `AlertStateManager`) does NOT import legacy research modules from
   `backend.app.ai.legacy` or the 6 legacy compatibility shims.
 - Phase 9.3: Desktop audio (`sounddevice`) is explicitly optional with graceful `NullAudioBackend`
@@ -19,16 +18,11 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
-import numpy as np
-import pytest
 from fastapi.testclient import TestClient
 
-from backend.app.ai import pipeline as pipeline_module
-from backend.app.ai.geometry import PoseZone as LegacyGeometryPoseZone
 from backend.app.alerts.audio_warning_engine import (
     AudioWarningEngine,
     NullAudioBackend,
-    check_sounddevice_availability,
 )
 from backend.app.features.head_pose import (
     PoseZone as CanonicalPoseZone,
@@ -36,7 +30,6 @@ from backend.app.features.head_pose import (
     estimate_head_pose,
 )
 from backend.app.main import app
-from backend.app.schemas.telemetry import PoseZoneEnum
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -46,12 +39,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Phase 9.1 — Unified PoseZone
 # ---------------------------------------------------------------------------
 
-def test_phase_9_1_single_canonical_pose_zone_enum():
-    assert PoseZoneEnum is CanonicalPoseZone
-    assert LegacyGeometryPoseZone is CanonicalPoseZone
-    assert not hasattr(pipeline_module, "_map_pose_zone_to_dto"), (
-        "Redundant _map_pose_zone_to_dto translator should be removed after PoseZone unification"
-    )
 
 
 def test_phase_9_1_invalid_pose_never_becomes_center():
@@ -79,17 +66,11 @@ LEGACY_MODULE_NAMES = {
 
 PRODUCTION_FILES = [
     REPO_ROOT / "backend" / "app" / "main.py",
-    REPO_ROOT / "backend" / "app" / "ai" / "pipeline.py",
     REPO_ROOT / "backend" / "app" / "ai" / "pdbp_calibration.py",
     REPO_ROOT / "backend" / "app" / "ai" / "profile_adapter.py",
     REPO_ROOT / "backend" / "app" / "services" / "local_monitoring_service.py",
     REPO_ROOT / "backend" / "app" / "services" / "local_camera_controller.py",
-    REPO_ROOT / "backend" / "app" / "services" / "session_manager.py",
-    REPO_ROOT / "backend" / "app" / "api" / "ws_telemetry.py",
-    REPO_ROOT / "backend" / "app" / "api" / "routes" / "sessions.py",
     REPO_ROOT / "backend" / "app" / "api" / "routes" / "local_monitor.py",
-    REPO_ROOT / "backend" / "app" / "api" / "routes" / "calibration.py",
-    REPO_ROOT / "backend" / "app" / "api" / "routes" / "profiles.py",
 ]
 
 
@@ -111,9 +92,8 @@ def test_phase_9_2_production_modules_have_zero_ast_imports_of_legacy_research()
 def test_phase_9_2_fresh_process_startup_loads_zero_legacy_modules():
     code = (
         "import sys; import backend.app.main; "
-        "from backend.app.ai.pipeline import SessionAIEngine; "
-        "eng = SessionAIEngine(session_id='boundary_test', driver_id='d1'); "
-        "eng.close(); "
+        "import backend.app.services.local_monitoring_service; "
+        "import backend.app.services.local_camera_controller; "
         "bad = [m for m in sys.modules if m.startswith('backend.app.ai.legacy') or m in {"
         "'backend.app.ai.geometry','backend.app.ai.landmarker','backend.app.ai.cascade_classifier',"
         "'backend.app.ai.blink_kinematics','backend.app.ai.gaze_attention','backend.app.ai.risk_engine'}]; "

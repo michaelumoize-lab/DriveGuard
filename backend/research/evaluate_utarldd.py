@@ -28,14 +28,14 @@ from typing import Dict, List, Optional, Tuple
 import cv2
 import numpy as np
 
-from backend.app.ai.blink_kinematics import TemporalKinematicsTracker
-from backend.app.ai.cascade_classifier import ConfidenceGatedEyeCascade, ExperimentMode
-from backend.app.ai.landmarker import DriveGuardFaceLandmarker
+from backend.app.ai.legacy.blink_kinematics import TemporalKinematicsTracker
+from backend.app.ai.legacy.cascade_classifier import ConfidenceGatedEyeCascade, ExperimentMode
+from backend.app.ai.legacy.landmarker import DriveGuardFaceLandmarker
 from backend.app.ai.pdbp_calibration import (
     DriverBehaviourProfile,
     GuidedCalibrationSession,
 )
-from backend.app.ai.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
+from backend.app.ai.legacy.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
 
 
 @dataclass

@@ -613,6 +613,25 @@ def build_sequences(profile: DriverBehaviourProfile) -> Dict[str, Any]:
         "runs": [_run_python_sequence(dash_frames, profile, "STANDARD", True)],
     }
 
+    # Sequence 12 (E6): recovery at a low frame rate. Sustained closure at 10 FPS escalates to
+    # CRITICAL, then open eyes arrive at 3 FPS (333 ms apart, above the 250 ms sampling gap but
+    # below the 1500 ms freeze limit). Both engines must keep the recovery timer and clear the alert.
+    low_fps_frames: List[Dict[str, Any]] = []
+    ts = 0
+    for _ in range(3):
+        low_fps_frames.append(_make_seq_frame(ts, ear_target=0.285))
+        ts += 100
+    for _ in range(25):
+        low_fps_frames.append(_make_seq_frame(ts, ear_target=0.110))
+        ts += 100
+    for _ in range(24):
+        low_fps_frames.append(_make_seq_frame(ts, ear_target=0.285))
+        ts += 333
+    sequences["low_fps_recovery"] = {
+        "frames": low_fps_frames,
+        "runs": [_run_python_sequence(low_fps_frames, profile, "STANDARD", True)],
+    }
+
     return sequences
 
 

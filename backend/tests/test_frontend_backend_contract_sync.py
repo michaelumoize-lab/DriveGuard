@@ -15,41 +15,10 @@ from pathlib import Path
 import pytest
 
 from backend.app.intelligence.reason_codes import ReasonCode
-from backend.app.main import app
 from backend.app.schemas.profile import DriverProfileDTO
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-
-
-def test_openapi_exposes_all_documented_contract_endpoints():
-    schema = app.openapi()
-    paths = schema["paths"]
-
-    required_routes = [
-        ("/", "get"),
-        ("/health", "get"),
-        ("/health/liveness", "get"),
-        ("/health/readiness", "get"),
-        ("/api/v1/sessions", "get"),
-        ("/api/v1/sessions", "post"),
-        ("/api/v1/sessions/{session_id}", "get"),
-        ("/api/v1/sessions/{session_id}", "delete"),
-        ("/api/v1/sessions/{session_id}/experiment", "post"),
-        ("/api/v1/sessions/{session_id}/frame", "post"),
-        ("/api/v1/sessions/{session_id}/telemetry", "get"),
-        ("/api/v1/profiles", "get"),
-        ("/api/v1/profiles", "post"),
-        ("/api/v1/profiles/{driver_id}", "get"),
-        ("/api/v1/profiles/{driver_id}", "delete"),
-        ("/api/v1/calibration/start", "post"),
-        ("/api/v1/calibration/cancel/{session_id}", "post"),
-        ("/api/v1/calibration/{session_id}/status", "get"),
-    ]
-
-    for route, method in required_routes:
-        assert route in paths, f"Missing route in OpenAPI schema: {route}"
-        assert method in paths[route], f"Missing method {method.upper()} on {route}"
 
 
 def test_all_backend_reason_codes_present_in_frontend_catalog():

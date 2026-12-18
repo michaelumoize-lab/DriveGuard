@@ -14,16 +14,10 @@ import {
   Cpu,
   Radio,
   Zap,
-  Volume2,
-  Sliders,
   CheckCircle2,
   Clock,
   ShieldAlert,
-  Flame,
   Activity,
-  Play,
-  RotateCcw,
-  Sparkles,
   AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";

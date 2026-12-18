@@ -20,9 +20,8 @@ Evaluates:
 import unittest
 from typing import List, Tuple
 
-from backend.app.ai.blink_kinematics import (
+from backend.app.ai.legacy.blink_kinematics import (
     BlinkClassification,
-    BlinkState,
     TemporalKinematicsTracker,
 )
 
