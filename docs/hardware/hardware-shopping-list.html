@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DriveGuard: Hardware Shopping List</title>
+<style>
+  @page { size: A4; margin: 14mm 13mm 14mm 13mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #1b1f24; font-size: 10.2pt; line-height: 1.38; margin: 0; }
+  h1 { font-size: 21pt; margin: 0 0 2px; letter-spacing: -0.3px; }
+  .sub { color: #57606a; margin: 0 0 12px; font-size: 10pt; }
+  h2 { font-size: 13pt; margin: 16px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #1b1f24; break-after: avoid; }
+  h2 .tag { font-size: 8.5pt; font-weight: 600; color: #fff; background: #1b1f24; border-radius: 3px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
+  h2.opt { border-color: #8c959f; color: #57606a; }
+  h2.opt .tag { background: #8c959f; }
+
+  table.check { width: 100%; border-collapse: collapse; font-size: 9.4pt; }
+  table.check th, table.check td { border-bottom: 1px solid #d0d7de; padding: 4px 6px; text-align: left; vertical-align: top; }
+  table.check th { background: #f3f4f6; font-weight: 600; }
+  table.check td.box { width: 20px; } .box span { display: inline-block; width: 11px; height: 11px; border: 1.4px solid #1b1f24; border-radius: 2px; }
+  table.check td.n { width: 22px; font-weight: 700; }
+  table.check tr.optrow td { color: #57606a; }
+  code, .kw { font-family: Consolas, "Courier New", monospace; font-size: 9pt; background: #f3f4f6; border: 1px solid #d0d7de; border-radius: 3px; padding: 0 4px; white-space: nowrap; }
+
+  .card { display: grid; grid-template-columns: 54mm 1fr; gap: 12px; border: 1px solid #d0d7de; border-radius: 6px; padding: 9px; margin-bottom: 9px; break-inside: avoid; }
+  .card.optional { border-style: dashed; }
+  .pic { background: #fff; border: 1px solid #eaeef2; border-radius: 4px; height: 44mm; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+  .pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .pic svg { width: 96%; height: 96%; }
+  .pic .note { position: absolute; bottom: 2px; right: 4px; font-size: 6.5pt; color: #8c959f; }
+  .card h3 { margin: 0 0 3px; font-size: 11.5pt; }
+  .card h3 .num { display: inline-block; min-width: 20px; height: 20px; line-height: 20px; text-align: center; background: #1b1f24; color: #fff; border-radius: 50%; font-size: 9pt; margin-right: 6px; vertical-align: 1px; }
+  .card.optional h3 .num { background: #8c959f; }
+  .qty { font-size: 9pt; color: #57606a; margin-bottom: 4px; }
+  .row { margin: 3px 0; }
+  .row > b:first-child { display: inline-block; min-width: 78px; }
+  .warn { background: #fff8c5; border: 1px solid #d4a72c; border-radius: 4px; padding: 3px 6px; margin-top: 5px; font-size: 9.2pt; }
+  .intro { background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 6px; padding: 8px 10px; font-size: 9.4pt; }
+  .page-break { break-before: page; }
+  .credits { font-size: 8.2pt; color: #57606a; }
+  .credits li { margin-bottom: 2px; }
+</style>
+</head>
+<body>
+
+<h1>DriveGuard: Hardware Shopping List</h1>
+<p class="sub">Parts for the ESP32 alert unit (OLED screen, buzzer, RGB light, stop button), based on <code>docs/05_embedded_hardware_subsystem.md</code>. Order the parts in the order shown.</p>
+
+<div class="intro">
+  <b>How to use this list:</b> copy the text in the grey <span class="kw">search box</span> into AliExpress, Jumia, Amazon or a local electronics shop. Then check the photo and the <b>"Make sure"</b> line before you pay. You do <b>not</b> need a camera: DriveGuard uses your laptop webcam or phone.
+</div>
+
+<h2>Checklist</h2>
+<table class="check">
+  <tr><th></th><th>#</th><th>Part</th><th>Qty to buy</th><th>Required?</th></tr>
+  <tr><td class="box"><span></span></td><td class="n">1</td><td>ESP32-WROOM-32 DevKit board</td><td>1 (2 if cheap: spare)</td><td>Yes</td></tr>
+  <tr><td class="box"><span></span></td><td class="n">2</td><td>USB data cable (to fit the ESP32)</td><td>1</td><td>Yes</td></tr>
+  <tr><td class="box"><span></span></td><td class="n">3</td><td>0.96" SSD1306 OLED display, I²C, 4-pin</td><td>1</td><td>Yes</td></tr>
+  <tr><td class="box"><span></span></td><td class="n">4</td><td>Passive buzzer module, 3-pin</td><td>1 (2 recommended)</td><td>Yes</td></tr>
+  <tr><td class="box"><span></span></td><td class="n">5</td><td>5 mm RGB LED, common cathode, 4 legs</td><td>pack of 5–10</td><td>Yes</td></tr>
+  <tr><td class="box"><span></span></td><td class="n">6</td><td>220 Ω resistors</td><td>3 needed (pack of 10+)</td><td>Yes</td></tr>
+  <tr><td class="box"><span></span></td><td class="n">7</td><td>6×6 mm tactile push button</td><td>1 needed (pack of 5+)</td><td>Yes</td></tr>
+  <tr><td class="box"><span></span></td><td class="n">8</td><td>Breadboard, 830-point</td><td>2 (see note)</td><td>Yes</td></tr>
+  <tr><td class="box"><span></span></td><td class="n">9</td><td>Dupont jumper wires (M–M and M–F)</td><td>1 pack each</td><td>Yes</td></tr>
+  <tr class="optrow"><td class="box"><span></span></td><td class="n">10</td><td>BC547 NPN transistor + 1 kΩ resistor</td><td>1 + 1</td><td>Only if you buy a bare buzzer instead of item 4</td></tr>
+  <tr class="optrow"><td class="box"><span></span></td><td class="n">11</td><td>DRV2605L haptic driver + coin vibration motor</td><td>1 + 1</td><td>Optional</td></tr>
+  <tr class="optrow"><td class="box"><span></span></td><td class="n">12</td><td>INA219 current sensor module</td><td>1</td><td>Optional</td></tr>
+</table>
+
+<h2>Core parts <span class="tag">REQUIRED</span></h2>
+
+<div class="card">
+  <div class="pic"><img src="assets/esp32-devkit.jpg" alt="ESP32 DevKit board"></div>
+  <div>
+    <h3><span class="num">1</span>ESP32-WROOM-32 DevKit board</h3>
+    <div class="qty">Qty: 1 (a second one is a cheap spare if one gets damaged)</div>
+    <div class="row"><b>Search:</b> <span class="kw">ESP32 DevKit V1 ESP-WROOM-32 development board</span></div>
+    <div class="row"><b>Make sure:</b> the big silver metal can on the board says <b>ESP-WROOM-32</b> (or ESP32-WROOM-32). 30-pin and 38-pin versions both work. A CP2102 or CH340 USB chip is fine.</div>
+    <div class="row"><b>Job:</b> the "brain" of the alert unit. It gets alerts from the laptop over USB and drives the screen, buzzer, light and button.</div>
+    <div class="warn">Avoid the ESP32-S2, ESP32-C3, ESP32-CAM and "Super Mini" boards. They are different boards with different pins.</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="pic"><img src="assets/usb-cable.jpg" alt="USB-A to Micro-USB cable"></div>
+  <div>
+    <h3><span class="num">2</span>USB data cable</h3>
+    <div class="qty">Qty: 1</div>
+    <div class="row"><b>Search:</b> <span class="kw">Micro USB data cable</span> (or <span class="kw">USB-C data cable</span> if your ESP32 has a USB-C port)</div>
+    <div class="row"><b>Make sure:</b> it says <b>"data"</b> or "data sync". Many cheap phone cables only charge, so the laptop will not see the ESP32.</div>
+    <div class="row"><b>Job:</b> powers the ESP32 and carries the alert messages from the laptop.</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="pic">
+    <svg viewBox="0 0 240 200" xmlns="http://www.w3.org/2000/svg" font-family="Arial">
+      <rect x="40" y="18" width="160" height="164" rx="8" fill="#1f4fa3"/>
+      <circle cx="54" cy="32" r="6" fill="#fff" stroke="#c9a227" stroke-width="2.5"/><circle cx="186" cy="32" r="6" fill="#fff" stroke="#c9a227" stroke-width="2.5"/>
+      <circle cx="54" cy="168" r="6" fill="#fff" stroke="#c9a227" stroke-width="2.5"/><circle cx="186" cy="168" r="6" fill="#fff" stroke="#c9a227" stroke-width="2.5"/>
+      <g font-size="10" fill="#fff" text-anchor="middle"><text x="84" y="57">GND</text><text x="108" y="57">VCC</text><text x="132" y="57">SCL</text><text x="156" y="57">SDA</text></g>
+      <g fill="#c9a227"><rect x="80" y="20" width="8" height="24"/><rect x="104" y="20" width="8" height="24"/><rect x="128" y="20" width="8" height="24"/><rect x="152" y="20" width="8" height="24"/></g>
+      <rect x="50" y="68" width="140" height="92" rx="3" fill="#0b0b0b"/>
+      <rect x="60" y="78" width="120" height="66" fill="#101418"/>
+      <g fill="#9fd8ff" font-size="11" font-family="Consolas,monospace"><text x="66" y="96">DRIVEGUARD</text><text x="66" y="114">STATE: NORMAL</text><text x="66" y="132">PERCLOS ▮▮▯▯▯</text></g>
+      <rect x="96" y="160" width="48" height="8" fill="#e6e6e6"/>
+    </svg>
+    <span class="note">illustration</span>
+  </div>
+  <div>
+    <h3><span class="num">3</span>0.96" OLED display (SSD1306, I²C)</h3>
+    <div class="qty">Qty: 1</div>
+    <div class="row"><b>Search:</b> <span class="kw">0.96 inch OLED I2C SSD1306 128x64 4 pin</span></div>
+    <div class="row"><b>Make sure:</b> it has exactly <b>4 pins</b> labelled <b>GND, VCC, SCL, SDA</b>. White, blue or yellow-blue screens all work.</div>
+    <div class="row"><b>Job:</b> the small screen that shows alert state, PERCLOS bar and link status.</div>
+    <div class="warn">Do <b>not</b> buy the 7-pin SPI version (pins marked D0/D1/RES/DC/CS). It needs different wiring.</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="pic">
+    <svg viewBox="0 0 240 200" xmlns="http://www.w3.org/2000/svg" font-family="Arial">
+      <rect x="62" y="30" width="116" height="120" rx="6" fill="#1c6b3a"/>
+      <circle cx="120" cy="82" r="38" fill="#141414"/><circle cx="120" cy="82" r="36" fill="none" stroke="#2c2c2c" stroke-width="2"/>
+      <circle cx="120" cy="82" r="5" fill="#000"/>
+      <g fill="#c9a227"><rect x="92" y="148" width="6" height="34"/><rect x="117" y="148" width="6" height="34"/><rect x="142" y="148" width="6" height="34"/></g>
+      <g font-size="11" fill="#fff" text-anchor="middle" font-weight="bold"><text x="95" y="142">S</text><text x="120" y="142">+</text><text x="145" y="142">−</text></g>
+      <text x="120" y="22" font-size="11" text-anchor="middle" fill="#57606a">passive buzzer module (e.g. KY-006)</text>
+    </svg>
+    <span class="note">illustration</span>
+  </div>
+  <div>
+    <h3><span class="num">4</span>Passive buzzer module (3-pin)</h3>
+    <div class="qty">Qty: 1 (2 recommended: they are very cheap)</div>
+    <div class="row"><b>Search:</b> <span class="kw">passive buzzer module 3 pin</span> or <span class="kw">KY-006 passive buzzer</span></div>
+    <div class="row"><b>Make sure:</b> the listing says <b>PASSIVE</b>. A passive buzzer usually shows a little green circuit board when you look underneath. An <i>active</i> buzzer is sealed with black resin underneath.</div>
+    <div class="row"><b>Job:</b> plays a different tone for each alert level (attention, warning, critical).</div>
+    <div class="warn">An <b>active</b> buzzer only makes one fixed beep, and the design needs changing pitches. If you buy a bare buzzer (no board), also buy item 10.</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="pic"><img src="assets/rgb-led.jpg" alt="5 mm RGB LED with four legs"></div>
+  <div>
+    <h3><span class="num">5</span>5 mm RGB LED, common cathode</h3>
+    <div class="qty">Qty: 1 needed, buy a pack of 5–10</div>
+    <div class="row"><b>Search:</b> <span class="kw">5mm RGB LED common cathode 4 pin</span></div>
+    <div class="row"><b>Make sure:</b> it says <b>common CATHODE</b> (also written "CC" or "common negative"). It has <b>4 legs</b>; the longest leg is the cathode (–).</div>
+    <div class="row"><b>Job:</b> coloured status light the driver can see without reading: green = OK, amber = warning, red = critical.</div>
+    <div class="warn">Common <b>anode</b> LEDs look the same but are wired the opposite way. Check the listing carefully.</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="pic"><img src="assets/resistors.jpg" alt="Through-hole resistors with colour bands"></div>
+  <div>
+    <h3><span class="num">6</span>220 Ω resistors</h3>
+    <div class="qty">Qty: 3 needed (one per LED colour), buy a pack of 10 or more</div>
+    <div class="row"><b>Search:</b> <span class="kw">220 ohm resistor 1/4W</span> (or a <span class="kw">resistor kit assortment</span>, which also gives you the 1 kΩ for item 10)</div>
+    <div class="row"><b>Make sure:</b> colour bands read <b>red – red – brown</b> (then gold). The photo shows the resistor <i>type</i>; your values will have these colours.</div>
+    <div class="row"><b>Job:</b> limits current so the LED and the ESP32 pins are not damaged.</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="pic"><img src="assets/tactile-button.jpg" alt="6x6 mm tactile push button"></div>
+  <div>
+    <h3><span class="num">7</span>Tactile push button (6×6 mm)</h3>
+    <div class="qty">Qty: 1 needed, buy a pack of 5 or more</div>
+    <div class="row"><b>Search:</b> <span class="kw">6x6mm tactile push button switch 4 pin</span></div>
+    <div class="row"><b>Make sure:</b> it is a <b>momentary</b> button (springs back when released), with 4 legs that fit a breadboard.</div>
+    <div class="row"><b>Job:</b> the driver's "I'm awake" button. It stops the current alarm and measures reaction time.</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="pic"><img src="assets/breadboard.jpg" alt="Solderless breadboard"></div>
+  <div>
+    <h3><span class="num">8</span>Solderless breadboard</h3>
+    <div class="qty">Qty: 2 × 830-point (full size)</div>
+    <div class="row"><b>Search:</b> <span class="kw">830 point solderless breadboard</span></div>
+    <div class="row"><b>Make sure:</b> it is <b>solderless</b> with the red/blue power rails along the sides (as in the photo, which shows the smaller 400-point size).</div>
+    <div class="row"><b>Job:</b> lets you plug every part together without soldering.</div>
+    <div class="warn">The ESP32 DevKit is wide: on one breadboard it covers almost every hole. Put two breadboards side by side and place the ESP32 across the middle.</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="pic"><img src="assets/jumper-wires.jpg" alt="Male-to-male jumper wires"></div>
+  <div>
+    <h3><span class="num">9</span>Dupont jumper wires</h3>
+    <div class="qty">Qty: 1 pack male-to-male + 1 pack male-to-female (40 wires each, about 20 cm)</div>
+    <div class="row"><b>Search:</b> <span class="kw">Dupont jumper wire 40pcs 20cm male to male</span> and <span class="kw">... male to female</span></div>
+    <div class="row"><b>Make sure:</b> you get both types. Male ends are pins (as in the photo); female ends are sockets that slide onto the OLED and buzzer pins.</div>
+    <div class="row"><b>Job:</b> connect the ESP32 to all the other parts.</div>
+  </div>
+</div>
+
+<h2 class="opt page-break">Only if needed <span class="tag">CONDITIONAL / OPTIONAL</span></h2>
+
+<div class="card optional">
+  <div class="pic"><img src="assets/bc547.jpg" alt="BC547 NPN transistor"></div>
+  <div>
+    <h3><span class="num">10</span>BC547 NPN transistor + 1 kΩ resistor</h3>
+    <div class="qty">Qty: 1 transistor + 1 resistor. <b>Only</b> if you bought a bare 5 V buzzer instead of the module in item 4.</div>
+    <div class="row"><b>Search:</b> <span class="kw">BC547 NPN transistor</span> (2N2222 also works) and <span class="kw">1k ohm resistor 1/4W</span></div>
+    <div class="row"><b>Make sure:</b> the transistor is printed <b>BC547</b> or <b>2N2222</b>. The 1 kΩ resistor is <b>brown – black – red</b>.</div>
+    <div class="row"><b>Job:</b> lets the bare buzzer run louder from 5 V without overloading the ESP32 pin.</div>
+  </div>
+</div>
+
+<div class="card optional">
+  <div class="pic" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px">
+    <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" font-family="Arial">
+      <rect x="10" y="22" width="100" height="80" rx="8" fill="#1a1a1a"/>
+      <rect x="44" y="48" width="26" height="26" fill="#333" stroke="#777"/>
+      <text x="57" y="64" font-size="6" fill="#ccc" text-anchor="middle">DRV2605L</text>
+      <g fill="#c9a227"><rect x="20" y="88" width="5" height="16"/><rect x="34" y="88" width="5" height="16"/><rect x="48" y="88" width="5" height="16"/><rect x="62" y="88" width="5" height="16"/><rect x="76" y="88" width="5" height="16"/></g>
+      <g font-size="6" fill="#fff" text-anchor="middle"><text x="22" y="84">VIN</text><text x="36" y="84">GND</text><text x="50" y="84">SCL</text><text x="64" y="84">SDA</text><text x="78" y="84">IN</text></g>
+      <g fill="#2a6fd6"><rect x="88" y="34" width="16" height="22" rx="2"/></g>
+      <text x="96" y="66" font-size="6" fill="#fff" text-anchor="middle">motor</text>
+      <text x="60" y="15" font-size="8" fill="#57606a" text-anchor="middle">driver board</text>
+    </svg>
+    <img src="assets/coin-vibration-motor.jpg" alt="Coin vibration motor">
+    <span class="note">left: illustration</span>
+  </div>
+  <div>
+    <h3><span class="num">11</span>DRV2605L haptic driver + coin vibration motor</h3>
+    <div class="qty">Qty: 1 driver board + 1 motor. <b>Optional</b>: adds steering-wheel or seat vibration.</div>
+    <div class="row"><b>Search:</b> <span class="kw">DRV2605L haptic motor driver module I2C</span> and <span class="kw">LRA coin vibration motor</span> (or <span class="kw">10mm coin vibration motor</span>)</div>
+    <div class="row"><b>Make sure:</b> the board names the <b>DRV2605L</b> chip and has SCL/SDA pins. The motor is a flat metal coin (photo on the right) with two thin wires.</div>
+    <div class="row"><b>Job:</b> vibration alerts for noisy cabins. It shares the OLED's two I²C wires.</div>
+  </div>
+</div>
+
+<div class="card optional">
+  <div class="pic"><img src="assets/ina219.jpg" alt="INA219 current sensor module"></div>
+  <div>
+    <h3><span class="num">12</span>INA219 current sensor module</h3>
+    <div class="qty">Qty: 1. <b>Optional</b>: only to measure power use for your report.</div>
+    <div class="row"><b>Search:</b> <span class="kw">INA219 I2C current sensor module</span></div>
+    <div class="row"><b>Make sure:</b> the chip is <b>INA219</b> and the board has a blue screw terminal (VIN+ / VIN–) and SDA/SCL pins, as in the photo.</div>
+    <div class="row"><b>Job:</b> measures how much power the alert unit draws in each alert state. It shares the I²C wires.</div>
+  </div>
+</div>
+
+<h2 class="opt">Nice to have</h2>
+<p style="font-size:9.4pt;margin:0 0 6px">Spare parts are cheap: get a few extra LEDs, resistors, buttons and wires. If the OLED or buzzer arrives with loose header pins, you need a <b>soldering iron and solder</b> (or ask the lab) to attach them.</p>
+
+<h2 class="opt">Photo credits</h2>
+<p class="credits" style="margin:0 0 4px">Photos are from Wikimedia Commons and are used under their licences. They show the part <i>type</i>; your exact board may look slightly different. Items 3, 4 and 11 (driver board) are drawn illustrations, because no free-licence photo was found.</p>
+<ul class="credits">
+  <li>ESP32 DevKit: "ESP32.jpg" by Edwiyanto, CC BY-SA 4.0. commons.wikimedia.org/wiki/File:ESP32.jpg</li>
+  <li>USB cable: "USB 2.0 A MACHO - MICRO USB B MACHO.jpg" by Electronicgrup, CC BY-SA 3.0.</li>
+  <li>RGB LED: "LED RGB 5mm.jpg" by Mister rf, CC BY-SA 4.0.</li>
+  <li>Resistors: "Electronic-Axial-Lead-Resistors-Array.jpg" by Evan-Amos, public domain.</li>
+  <li>Push button: "BUTA-06-X-STAN-01.jpg" by oomlout, CC BY-SA 2.0.</li>
+  <li>Breadboard: "400 points breadboard.jpg" by oomlout, CC BY-SA 2.0.</li>
+  <li>Jumper wires: "A few Jumper Wires.jpg" by oomlout, CC BY-SA 2.0.</li>
+  <li>BC547: "BC547 Transistor - 01.jpg" by Suyash Dwivedi, CC BY-SA 4.0.</li>
+  <li>Coin vibration motor: "LG P710 Optimus L7 II - Vibramotor SJMY0007108-7058.jpg" by Raimond Spekking, CC BY-SA 4.0.</li>
+  <li>INA219: "Adafruit INA219 high side DC current sensor module.jpg" by oomlout, CC BY-SA 2.0.</li>
+</ul>
+
+</body>
+</html>
