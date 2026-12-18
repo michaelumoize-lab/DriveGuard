@@ -578,7 +578,11 @@ def test_16_attention_candidate_cancels_timer2():
 
 
 def test_17_sampling_gap_cancels_timer2():
-    """Sampling gap (> 250ms) cancels running Timer 2."""
+    """
+    E6: a slow frame (250-1500 ms) keeps Timer 2 but credits only 250 ms of the gap;
+    a camera freeze (> 1500 ms) still cancels it. (Before E6 any gap > 250 ms cancelled
+    Timer 2, so below ~4 FPS an alert could never clear.)
+    """
     engine = DecisionEngine()
     conf = make_conf(True)
 
@@ -587,11 +591,15 @@ def test_17_sampling_gap_cancels_timer2():
     engine.evaluate(make_metrics(timestamp_ms=100.0, is_eye_closed=False), conf)
     assert engine._alert_recovery_start_ts_ms == 100.0
 
-    # Sampling gap: delta_t = 300ms > max_sampling_gap_ms (250ms)
-    m2 = make_metrics(timestamp_ms=400.0, is_eye_closed=False)
-    r2 = engine.evaluate(m2, conf)
+    # Slow frame: delta_t = 300ms > max_sampling_gap_ms (250ms) -> kept, 50 ms not credited
+    r2 = engine.evaluate(make_metrics(timestamp_ms=400.0, is_eye_closed=False), conf)
     assert r2.alert_active is True
-    assert engine._alert_recovery_start_ts_ms == 400.0  # re-initiated at 400.0 after cancellation
+    assert engine._alert_recovery_start_ts_ms == 150.0
+
+    # Camera freeze: delta_t = 2000ms > max_recovery_interruption_ms (1500ms) -> cancelled
+    r3 = engine.evaluate(make_metrics(timestamp_ms=2400.0, is_eye_closed=False), conf)
+    assert r3.alert_active is True
+    assert engine._alert_recovery_start_ts_ms == 2400.0  # re-initiated at 2400.0 after cancellation
 
 
 # ==============================================================================
