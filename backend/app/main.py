@@ -2,11 +2,13 @@
 DriveGuard — FastAPI Production Application Entrypoint.
 
 Provides:
-  - Async Lifespan model preloading for 0-latency first frame response.
-  - High-throughput Binary WebSocket (`/ws/v1/session/{session_id}`) for 30 FPS client video streams.
-  - RESTful APIs (`/api/v1`) for driver profiles, session analytics, and calibration wizard.
-  - OpenAPI Swagger documentation at `/docs`.
-  - Cryptographically authenticated endpoints and hardened CORS policy.
+  - Async lifespan preloading of the MediaPipe Face Landmarker model.
+  - The loopback-only local monitoring API (`/api/v1/local/*`, `/ws/local/telemetry`),
+    gated behind LOCAL_CAMERA_API_ENABLED.
+  - Liveness / readiness / health probes and OpenAPI documentation at `/docs`.
+
+The earlier cloud frame-ingest architecture (remote sessions, profile REST API and the
+`/ws/v1/session` frame WebSocket) was retired; it remains in git history.
 """
 
 from __future__ import annotations
@@ -23,17 +25,13 @@ from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.app.api.routes.calibration import router as calibration_router
 from backend.app.api.routes.local_monitor import (
     local_ws_router,
     router as local_monitor_router,
 )
-from backend.app.api.routes.profiles import router as profiles_router
-from backend.app.api.routes.sessions import router as sessions_router
-from backend.app.api.ws_telemetry import ws_router
 from backend.app.core.config import settings
 from backend.app.services.local_camera_controller import local_camera_controller
-from backend.app.services.session_manager import session_manager
+from backend.app.vision.face_landmarker import ensure_face_landmarker_model
 
 logger = logging.getLogger("driveguard.app")
 START_TIME = time.time()
@@ -44,7 +42,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Preload authoritative MediaPipe Face Landmarker assets on server startup asynchronously."""
     print("[Lifespan] Verifying authoritative MediaPipe Face Landmarker model bundle...")
     try:
-        await asyncio.to_thread(session_manager.preload_shared_models)
+        await asyncio.to_thread(ensure_face_landmarker_model)
         print("[Lifespan] Authoritative monitoring assets ready for inference.")
     except Exception as exc:
         print(f"[Lifespan WARNING] Lazy model initialization will be used: {exc}")
@@ -110,7 +108,6 @@ def root_info() -> Dict[str, str]:
         "authoritative_engine": "DrowsinessEngine",
         "orchestrator": "LocalMonitoringService",
         "docs_url": "/docs",
-        "websocket_url": "/ws/v1/session/{session_id}",
     }
 
 
@@ -195,14 +192,12 @@ def readiness_check_head() -> JSONResponse:
 def health_check() -> Dict[str, object]:
     """Diagnostic health check endpoint providing combined status."""
     uptime_sec = round(time.time() - START_TIME, 1)
-    active_sessions = len(session_manager.list_active_sessions())
     weights_onnx_present = (settings.WEIGHTS_DIR / "mobilenetv3_eye.onnx").is_file()
     weights_task_present = (settings.WEIGHTS_DIR / "face_landmarker.task").is_file()
 
     return {
         "status": "HEALTHY",
         "uptime_sec": uptime_sec,
-        "active_sessions": active_sessions,
         "liveness": "/health/liveness",
         "readiness": "/health/readiness",
         "weights": {
@@ -219,13 +214,9 @@ def health_check_head() -> Dict[str, object]:
 
 # Mount REST API Routes under /api/v1
 api_v1_router = APIRouter(prefix=settings.API_V1_STR)
-api_v1_router.include_router(sessions_router)
-api_v1_router.include_router(profiles_router)
-api_v1_router.include_router(calibration_router)
 api_v1_router.include_router(local_monitor_router)
 
 app.include_router(api_v1_router)
 
-# Mount Binary WebSocket Endpoint & Loopback Local Telemetry WebSocket
-app.include_router(ws_router)
+# Loopback-only local telemetry WebSocket
 app.include_router(local_ws_router)

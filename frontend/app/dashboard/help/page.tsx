@@ -456,12 +456,12 @@ export default function HelpPage() {
             <div className="min-w-0">
               <div className="font-semibold text-foreground">Backend API reference</div>
               <div className="text-muted-foreground text-pretty">
-                REST endpoints and WebSocket messages of the Python service.
+                Endpoints of the Local Python AI service. Opens only while it is running on this computer.
               </div>
             </div>
           </div>
           <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-8 gap-1.5 shrink-0 self-start sm:self-auto">
-            <a href="https://driveguard-x048.onrender.com/docs" target="_blank" rel="noopener noreferrer">
+            <a href="http://127.0.0.1:8000/docs" target="_blank" rel="noopener noreferrer">
               Open API docs <ExternalLink className="size-3.5" aria-hidden="true" />
             </a>
           </Button>

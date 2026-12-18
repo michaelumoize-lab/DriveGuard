@@ -6,7 +6,7 @@
  *   3D FaceLandmarker mesh are hard blockers. Backend / Neon DB connectivity is
  *   advisory: if offline or unreachable, the monitor starts cleanly in
  *   OFFLINE_QUEUED persistence mode with zero Python backend dependency.
- * - In Remote AI mode ("remote"), backend telemetry connectivity is required.
+ * - In Local Python AI mode ("python-local"), backend connectivity is required.
  */
 
 import { OpticalFrameQuality } from "@/types/camera";
@@ -182,7 +182,7 @@ export async function runPreFlightHandshake(
 
       if (res.ok) {
         const data = await res.json();
-        const isDbOk = data.database?.status === "online";
+        const isDbOk = data.services?.postgresql?.status === "connected";
         persistenceMode = "ONLINE";
         items.push({
           id: "backend",

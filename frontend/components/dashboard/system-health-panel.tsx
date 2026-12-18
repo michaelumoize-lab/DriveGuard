@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Activity, Server, Database, Cpu, Cloud, RefreshCw, AlertTriangle, Sparkles } from "lucide-react";
+import { Activity, Server, Database, RefreshCw, AlertTriangle, Sparkles } from "lucide-react";
 import { useSystemHealth } from "@/hooks/use-system-health";
 
 export function SystemHealthPanel() {
@@ -40,16 +40,15 @@ export function SystemHealthPanel() {
   const isBrowserWasmSupported =
     typeof WebAssembly === "object" && typeof WebAssembly.instantiate === "function";
 
-  // Calculate healthy service count out of 4 active platform subsystems
+  // Healthy count across the 3 subsystems (the cloud FastAPI service was retired; AI runs on-device)
   const healthyCount = health?.services
     ? [
         health.services.nextjs?.status === "online",
-        health.services.fastapi?.status === "online",
         health.services.postgresql?.status === "connected",
         isBrowserWasmSupported,
       ].filter(Boolean).length
     : 0;
-  const totalServices = 4;
+  const totalServices = 3;
 
   return (
     <div className="bg-card text-card-foreground border border-border rounded-2xl p-4 sm:p-6 shadow-sm space-y-4 sm:space-y-5">
@@ -75,7 +74,7 @@ export function SystemHealthPanel() {
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              Real-time monitoring of backend microservices, database, and cloud assets.
+              Web server, sync database, and on-device AI runtime.
             </p>
           </div>
         </div>
@@ -115,7 +114,7 @@ export function SystemHealthPanel() {
           <span>Polling service health statuses...</span>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5">
           {/* Next.js API */}
           <div className="p-3.5 sm:p-4 bg-muted/30 hover:bg-muted/50 rounded-xl border border-border/80 transition-all flex flex-col justify-between space-y-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -129,25 +128,6 @@ export function SystemHealthPanel() {
               {getStatusBadge(health.services.nextjs.status)}
               <span className="text-[11px] font-mono text-muted-foreground pt-0.5 truncate">
                 Latency: {health.services.nextjs.latencyMs}ms
-              </span>
-            </div>
-          </div>
-
-          {/* FastAPI AI Engine */}
-          <div className="p-3.5 sm:p-4 bg-muted/30 hover:bg-muted/50 rounded-xl border border-border/80 transition-all flex flex-col justify-between space-y-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="p-1.5 bg-primary/10 rounded-lg border border-primary/20 text-primary shrink-0">
-                <Cpu className="w-4 h-4" />
-              </div>
-              <span className="text-xs font-semibold text-foreground truncate">FastAPI AI</span>
-            </div>
-
-            <div className="flex flex-col gap-1 min-w-0">
-              {getStatusBadge(health.services.fastapi.status)}
-              <span className="text-[11px] font-mono text-muted-foreground pt-0.5 truncate">
-                {health.services.fastapi.latencyMs
-                  ? `Latency: ${health.services.fastapi.latencyMs}ms`
-                  : health.services.fastapi.message || "Offline"}
               </span>
             </div>
           </div>

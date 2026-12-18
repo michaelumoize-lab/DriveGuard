@@ -2,9 +2,7 @@
 DriveGuard Phase 2 Tests — Uncalibrated Driver Operational State Gating.
 
 Verifies Decision 2 invariants on the Python AI engine:
-1. Uncalibrated SessionAIEngine emits operational_state=CALIBRATION_REQUIRED and
-   drowsiness_state=INSUFFICIENT_DATA across all frames (0 NORMAL frames), even with
-   clean face detection and valid head pose.
+1. (Removed with the retired SessionAIEngine cloud adapter.)
 2. Uncalibrated LocalMonitoringService emits operational_state=CALIBRATION_REQUIRED
    and drowsiness_state=INSUFFICIENT_DATA (0 NORMAL frames), and tags passive shadow
    observations with shadow_is_authoritative=False.
@@ -19,9 +17,7 @@ import numpy as np
 
 from backend.app.ai.geometry import PoseZone
 from backend.app.ai.pdbp_calibration import DriverBehaviourProfile, ZoneBaseline
-from backend.app.ai.pipeline import SessionAIEngine
 from backend.app.intelligence.reason_codes import DrowsinessState, OperationalState
-from backend.app.schemas.telemetry import AlertStateEnum, EngineTypeEnum, OperationalStateEnum
 from backend.app.services.local_monitoring_service import (
     LocalMonitoringConfig,
     LocalMonitoringService,
@@ -89,32 +85,6 @@ def _make_calibrated_profile(driver_id: str) -> DriverBehaviourProfile:
         calibration_reliability=0.95,
         zone_baselines={PoseZone.CENTER: zb},
     )
-
-
-def test_uncalibrated_session_ai_engine_never_emits_normal():
-    stub = _StubLandmarker(ear=0.30)
-    engine = SessionAIEngine(
-        session_id="sess_uncal_p2",
-        driver_id="drv_uncal_p2",
-        profile=None,
-        landmarker=stub,
-        is_mirrored=False,
-    )
-    frame = _make_sharp_frame()
-    try:
-        for i in range(1, 25):
-            dto = engine.process_frame(frame, timestamp_ms=float(i * 50), is_rgb=False)
-            assert dto.operational_state == OperationalStateEnum.CALIBRATION_REQUIRED
-            assert dto.engine_type == EngineTypeEnum.PYTHON
-            assert dto.drowsiness_state == DrowsinessState.INSUFFICIENT_DATA.value
-            assert dto.state == AlertStateEnum.MONITORING_UNAVAILABLE
-            assert dto.alert_state is None
-            assert "CALIBRATION_REQUIRED" in dto.reason_codes
-            assert dto.cascade.arbitration_winner == "GEOMETRIC_AUTHORITATIVE"
-            assert dto.cascade.cnn_execution_mode == "SHADOW_DISABLED"
-            assert dto.cascade.onnx_inference_executed is False
-    finally:
-        engine.close()
 
 
 def test_uncalibrated_local_monitoring_service_gates_until_calibrated():

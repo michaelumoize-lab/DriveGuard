@@ -1,19 +1,14 @@
 """
-G9 / G6 / G8 quick-fix regression tests.
+G6 / G8 quick-fix regression tests.
 
-- G9: remote camera-frame ingestion (REST + WebSocket) is refused unless
-  REMOTE_FRAME_INGEST_ENABLED is set. conftest enables it for the other suites; here it is
-  switched back off to check the shipped default.
+(The G9 frame-ingest gate tests were removed with the retired cloud frame-ingest routes:
+no route accepts camera frames over the network any more.)
+
 - G6: zones back-filled from CENTER are flagged as estimated and reported.
 - G8: risk_score is the normalised severity level on one shared scale.
 """
 
 from __future__ import annotations
-
-import uuid
-
-import pytest
-from fastapi.testclient import TestClient
 
 from backend.app.ai.severity import (
     SEVERITY_SCORE_ATTENTION,
@@ -23,49 +18,6 @@ from backend.app.ai.severity import (
     severity_score_for_state,
 )
 from backend.app.alerts.alert_state import AlertState
-from backend.app.core.auth import create_backend_access_token
-from backend.app.core.config import Settings, settings
-from backend.app.main import app
-
-
-def _token(user_id: str) -> str:
-    return create_backend_access_token(user_id=user_id, role="user", session_id=f"auth_{user_id}")
-
-
-def test_frame_ingest_flag_defaults_off() -> None:
-    assert Settings.model_fields["REMOTE_FRAME_INGEST_ENABLED"].default is False
-
-
-def test_rest_frame_route_refused_when_flag_off(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "REMOTE_FRAME_INGEST_ENABLED", False)
-    driver_id = f"g9_{uuid.uuid4().hex[:8]}"
-    sess_id = f"sess_{uuid.uuid4().hex[:8]}"
-    headers = {"Authorization": f"Bearer {_token(driver_id)}"}
-    client = TestClient(app)
-    assert (
-        client.post("/api/v1/sessions", json={"session_id": sess_id, "driver_id": driver_id}, headers=headers).status_code
-        == 200
-    )
-    try:
-        r = client.post(f"/api/v1/sessions/{sess_id}/frame", content=b"\xff\xd8\xff", headers=headers)
-        assert r.status_code == 403
-        assert "REMOTE_FRAME_INGEST_ENABLED" in r.json()["detail"]
-        # Unauthenticated callers are still rejected first.
-        assert client.post(f"/api/v1/sessions/{sess_id}/frame", content=b"123").status_code == 401
-    finally:
-        client.delete(f"/api/v1/sessions/{sess_id}", headers=headers)
-
-
-def test_websocket_frame_stream_refused_when_flag_off(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "REMOTE_FRAME_INGEST_ENABLED", False)
-    driver_id = f"g9_{uuid.uuid4().hex[:8]}"
-    client = TestClient(app)
-    with client.websocket_connect(
-        f"/ws/v1/session/g9_ws_{uuid.uuid4().hex[:6]}?driver_id={driver_id}&token={_token(driver_id)}"
-    ) as ws:
-        msg = ws.receive_json()
-        assert msg["type"] == "FATAL_ERROR"
-        assert "REMOTE_FRAME_INGEST_ENABLED" in msg["detail"]
 
 
 def test_severity_scale_is_shared() -> None:

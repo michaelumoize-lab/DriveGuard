@@ -433,8 +433,8 @@ class LocalMonitoringService:
 
     Coordinates frame quality analysis, facial landmark localization, feature extraction,
     personalized calibration, drowsiness intelligence, alerting, and processed telemetry
-    for both local desktop/webcam operation (`scripts/run_camera_test.py`) and FastAPI
-    API/WebSocket session adapters (`SessionAIEngine`).
+    for local desktop/webcam operation (`scripts/run_camera_test.py`), the loopback-only
+    local API (`LocalCameraController`), and offline video evaluation (`scripts/run_video_eval.py`).
     """
 
     def __init__(

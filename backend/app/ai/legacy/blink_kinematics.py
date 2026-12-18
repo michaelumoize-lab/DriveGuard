@@ -1,5 +1,5 @@
 # LEGACY / RESEARCH-ONLY MODULE — NOT USED BY PRODUCTION RUNTIME
-# Production uses: SessionAIEngine -> LocalMonitoringService -> DrowsinessEngine -> AlertStateManager
+# Production uses: LocalMonitoringService -> DrowsinessEngine -> AlertStateManager
 """
 Temporal Blink Kinematics, Sub-Frame Timestamp Interpolation, and Rolling PERCLOS Engine.
 

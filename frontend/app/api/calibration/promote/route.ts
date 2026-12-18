@@ -3,9 +3,6 @@ import crypto from "crypto";
 import { Prisma } from "@prisma/client";
 import { getServerSession } from "@/lib/get-session";
 import { prisma } from "@/lib/prisma";
-import { resolveCloudFastApiUrl } from "@/lib/fastapi-url";
-import { createBackendAccessToken } from "@/lib/backend-auth";
-import { buildDriverProfileDtoPayload } from "@/lib/api/profile-mapper";
 import {
   computeCanonicalProfileHash,
   isValidRotationMatrix,
@@ -248,41 +245,6 @@ export async function POST(req: NextRequest) {
         { success: false, status: outcome.status, error: outcome.error },
         { status: 409 }
       );
-    }
-
-    // Best-effort non-blocking FastAPI sync ONLY when promoting a PYTHON profile
-    if (outcome.profile.engineType === "PYTHON") {
-      const fastApiProfileDto = buildDriverProfileDtoPayload(
-        {
-          ...outcome.profile,
-          neutralRotMat: isValidRotationMatrix(outcome.profile.neutralRotMat)
-            ? outcome.profile.neutralRotMat
-            : null,
-          zoneBaselines:
-            outcome.profile.zoneBaselines &&
-            typeof outcome.profile.zoneBaselines === "object" &&
-            !Array.isArray(outcome.profile.zoneBaselines)
-              ? (outcome.profile.zoneBaselines as Record<string, unknown>)
-              : null,
-        },
-        userId
-      );
-
-      const apiBaseUrl = resolveCloudFastApiUrl();
-      const role = (session.user as { role?: string })?.role || "USER";
-      const backendToken = createBackendAccessToken({ userId, role });
-
-      fetch(`${apiBaseUrl}/api/v1/profiles`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${backendToken}`,
-        },
-        body: JSON.stringify(fastApiProfileDto),
-        signal: AbortSignal.timeout(3000),
-      }).catch(() => {
-        // Non-fatal if Python worker is offline during profile promotion
-      });
     }
 
     return NextResponse.json({

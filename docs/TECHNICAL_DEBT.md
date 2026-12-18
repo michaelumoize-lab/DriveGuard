@@ -1,5 +1,7 @@
 # DriveGuard — Technical Debt Remediation Record
 
+> **Historical record.** Several files named below (`backend/app/ai/pipeline.py` / `SessionAIEngine`, `session_manager.py`, `backend/app/schemas/telemetry.py`, `scripts/benchmarks/profile_authoritative_pipeline.py`) belonged to the cloud frame-ingest path, which was later retired and removed (see [ARCHITECTURE.md](./ARCHITECTURE.md)). The findings and measurements are kept as they were recorded.
+
 > **Execution Order:** All phases below were executed strictly **after** Stage 8 (Frontend ↔ FastAPI synchronisation & LiveKit integration tests) passed.
 
 ---

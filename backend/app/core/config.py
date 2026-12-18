@@ -4,10 +4,7 @@ Application Configuration and Environment Settings using Pydantic Settings.
 
 from pathlib import Path
 from typing import List
-from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-DEFAULT_DEV_AUTH_SECRET = "driveguard-dev-secret-key-32-bytes-minimum-length-strictly-enforced"
 
 
 class Settings(BaseSettings):
@@ -28,30 +25,10 @@ class Settings(BaseSettings):
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api/v1"
 
-    # Deployment Environment
-    ENV: str = Field(
-        default="development",
-        validation_alias=AliasChoices("ENV", "APP_ENV", "NODE_ENV", "env"),
-    )
-    RENDER: bool = Field(
-        default=False,
-        validation_alias=AliasChoices("RENDER", "render"),
-    )
-
     # Server Binding
     HOST: str = "0.0.0.0"
     PORT: int = 8000
     DEBUG: bool = False
-
-    # Security & Authentication
-    AUTH_SECRET: str = Field(
-        default=DEFAULT_DEV_AUTH_SECRET,
-        validation_alias=AliasChoices("AUTH_SECRET", "BETTER_AUTH_SECRET", "auth_secret"),
-    )
-    AUTH_TOKEN_ISSUER: str = "driveguard-frontend"
-    AUTH_TOKEN_AUDIENCE: str = "driveguard-backend"
-    MAX_WS_FRAME_SIZE_BYTES: int = 2 * 1024 * 1024  # 2 MB max per video frame
-    WS_IDLE_TIMEOUT_SEC: float = 60.0
 
     # CORS Allowed Origins (Wildcards removed; regex handles Vercel & localhost securely)
     CORS_ORIGINS: List[str] = [
@@ -72,28 +49,9 @@ class Settings(BaseSettings):
     # Standalone Local Python Camera API (Loopback-only, hard opt-in; defaults False for cloud safety)
     LOCAL_CAMERA_API_ENABLED: bool = False
 
-    # G9: Remote camera-frame ingestion (REST `POST /api/v1/sessions/{id}/frame` and the
-    # `/ws/v1/session/{id}` binary-frame WebSocket). Off by default so raw camera frames are
-    # never accepted over the network unless explicitly enabled. The web app never uses these
-    # routes (Browser AI runs on-device; Local Python AI reads the camera directly).
-    REMOTE_FRAME_INGEST_ENABLED: bool = False
-
-    # AI Defaults
-    DEFAULT_EXPERIMENT_MODE: str = "EXPERIMENT_C_CONFIDENCE_GATED_CASCADE"
-    FIXED_EAR_CUTOFF: float = 0.22
-    DEFAULT_ZONE_CALIBRATION_DURATION_SEC: float = 5.0
-
-    @model_validator(mode="after")
-    def _validate_production_security(self) -> "Settings":
-        is_prod = str(self.ENV).strip().lower() == "production" or bool(self.RENDER)
-        if is_prod:
-            secret = (self.AUTH_SECRET or "").strip()
-            if not secret or secret == DEFAULT_DEV_AUTH_SECRET or len(secret) < 32:
-                raise ValueError(
-                    "Production startup blocked: AUTH_SECRET (or BETTER_AUTH_SECRET) must be "
-                    "explicitly set to a non-default secret of at least 32 bytes."
-                )
-        return self
+    # The remote frame-ingest routes (and their REMOTE_FRAME_INGEST_ENABLED gate and bearer-token
+    # settings) were retired with the cloud session architecture: no route accepts camera
+    # frames over the network, so raw video can only be read on this machine.
 
 
 settings = Settings()

@@ -29,7 +29,6 @@ from backend.app.ai.pdbp_calibration import (
     GuidedCalibrationSession,
     ZoneBaseline,
 )
-from backend.app.ai.pipeline import SessionAIEngine
 from backend.app.ai.profile_adapter import (
     DYNAMIC_CLOSURE_THRESHOLD_TOLERANCE,
     dto_to_profile,
@@ -600,77 +599,6 @@ def test_camera_test_entrypoint_import_safety():
     """Verify that importing scripts.run_camera_test succeeds with zero import errors."""
     import scripts.run_camera_test
     assert hasattr(scripts.run_camera_test, "DriverFeatureExtractor")
-
-
-def test_pipeline_export_and_load_dto_delegation():
-    """Verify SessionAIEngine.export_profile_dto() and load_profile_dto() correctly delegate to adapter."""
-    engine = SessionAIEngine(driver_id="pipeline_driver")
-    dto = engine.export_profile_dto()
-    assert isinstance(dto, DriverProfileDTO)
-    assert dto.driver_id == "pipeline_driver"
-
-    # Load new profile DTO
-    new_dto = DriverProfileDTO(
-        driver_id="imported_pipeline_driver",
-        is_calibrated=True,
-        calibration_mode="4ZONE",
-        center_ear_median=0.295,
-        zone_baselines={
-            "CENTER": ZoneBaselineDTO(
-                zone="CENTER", ear_median=0.295, ear_mad_scaled=0.018,
-                dynamic_closure_threshold=0.2200, sample_count=100
-            )
-        }
-    )
-    engine.load_profile_dto(new_dto)
-    assert engine.profile.driver_id == "imported_pipeline_driver"
-    assert engine.profile.calibration_mode == "4ZONE"
-    assert engine.profile.center_ear_median == 0.295
-
-
-def test_pipeline_concurrent_profile_access():
-    """Verify multi-threaded concurrent reading and exporting under lock with bounded timeouts."""
-    engine = SessionAIEngine(driver_id="concurrent_driver")
-    errors = []
-
-    def reader():
-        try:
-            for _ in range(25):
-                dto = engine.export_profile_dto()
-                assert dto.driver_id in ("concurrent_driver", "updated_driver")
-        except Exception as e:
-            errors.append(e)
-
-    def writer():
-        try:
-            for _ in range(10):
-                new_dto = DriverProfileDTO(
-                    driver_id="updated_driver",
-                    is_calibrated=True,
-                    calibration_mode="4ZONE",
-                    center_ear_median=0.285,
-                    zone_baselines={
-                        "CENTER": ZoneBaselineDTO(
-                            zone="CENTER", ear_median=0.285, ear_mad_scaled=0.02,
-                            dynamic_closure_threshold=0.2166, sample_count=50
-                        )
-                    }
-                )
-                engine.load_profile_dto(new_dto)
-        except Exception as e:
-            errors.append(e)
-
-    threads = [threading.Thread(target=reader) for _ in range(4)]
-    threads.append(threading.Thread(target=writer))
-
-    for t in threads:
-        t.start()
-
-    for t in threads:
-        t.join(timeout=2.0)
-        assert not t.is_alive(), "Thread deadlock detected"
-
-    assert len(errors) == 0, f"Concurrent access errors: {errors}"
 
 
 def test_bounded_concurrency_safe_thread_cleanup():

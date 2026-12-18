@@ -22,7 +22,7 @@
 | :--- | :--- |
 | **Frontend Web App** | Next.js `16.3.0` (App Router, Turbopack), React `19`, TypeScript `5`, Tailwind CSS v4, shadcn/ui (`radix-nova`, `lucide-react`, `@base-ui/react`), Recharts |
 | **Browser AI Engine** | `@mediapipe/tasks-vision` (WASM Face Landmarker, 478 3D landmarks + facial transformation matrix), pure TypeScript math/FSM in `frontend/lib/ai/`, Web Audio API (`frontend/lib/audio/`) |
-| **Authentication** | Better Auth (`1.6.x`) + `@better-auth-ui/react`, signed backend tokens (`timingSafeEqual` verification) |
+| **Authentication** | Better Auth (`1.6.x`) + `@better-auth-ui/react` (server-side session checks on every Next.js API route) |
 | **Cloud Persistence** | Neon Serverless PostgreSQL (PG 18) + Prisma ORM `7.9.x` (`@prisma/adapter-neon`) |
 | **Offline Persistence** | Browser IndexedDB (`BrowserProfileStore`, `OfflineEventQueue`) + Python local SQLite & JSON `ProfileStore` |
 | **Python AI Backend** | Python `3.11` (`.venv311`), FastAPI, Uvicorn (`websockets`), MediaPipe Tasks Vision, OpenCV, NumPy/SciPy |
@@ -62,10 +62,10 @@
 ## 6. Privacy & Security Requirements
 
 - **Client-Edge Privacy:** Raw camera video must never be uploaded to third-party servers or stored in PostgreSQL; browser telemetry recordings (`Export .jsonl`) remain strictly in bounded client RAM until explicitly downloaded by the user.
-- **Remote Frame Ingest Gate:** `POST /api/v1/sessions/{id}/frame` and the `/ws/v1/session/{id}` frame WebSocket are refused unless `REMOTE_FRAME_INGEST_ENABLED=true` (default `false`).
+- **No Remote Frame Ingest:** No backend route accepts camera frames over the network. The earlier cloud frame-ingest path (`POST /api/v1/sessions/{id}/frame`, `/ws/v1/session/{id}`, the Render deployment and the Next.js `/api/v1` proxy) was retired and lives only in git history; do not reintroduce it.
 - **Loopback Guard:** Local Python camera routes (`/api/v1/local/*`, `/ws/local/telemetry`) must remain restricted to loopback origins (`127.0.0.1` / `localhost`) and gated behind `LOCAL_CAMERA_API_ENABLED=true`.
 - **Server-Side Authorization:** Every Next.js API route (`/api/calibration/*`, `/api/sessions/*`, `/api/alerts/*`, `/api/onboarding`) must validate the Better Auth session server-side and scope queries to `session.user.id`.
-- **Constant-Time Token Checks:** Backend access token verification must use `crypto.timingSafeEqual`.
+- **Constant-Time Comparisons:** Compare secrets, signatures and hashes with `crypto.timingSafeEqual` (e.g. `frontend/lib/reports/hash-chain.ts`).
 - **Secrets Hygiene:** Never commit `.env`, API keys, database URLs, or credentials.
 
 ---
@@ -187,7 +187,7 @@ When a substantial task requires specialist expertise not covered by installed s
 
 Always ask for explicit user approval before:
 - Pushing, merging, force-pushing, or deleting Git branches
-- Deploying to production (Vercel / Render)
+- Deploying to production (Vercel)
 - Running destructive database SQL (`DROP`, `TRUNCATE`, bulk `DELETE`) or schema migrations against Neon production
 - Deleting files, removing existing skills, or running `shadcn --overwrite` / preset switches
 - Installing new npm/Python packages or downloading/installing external agent skills
