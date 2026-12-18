@@ -20,7 +20,7 @@
 
 | Layer | Verified Stack |
 | :--- | :--- |
-| **Frontend Web App** | Next.js `16.3.0` (App Router, Turbopack), React `19`, TypeScript `5`, Tailwind CSS v4, shadcn/ui (`radix-nova`, `lucide-react`, `@base-ui/react`), Recharts |
+| **Frontend Web App** | Next.js `16.5.1` (App Router, Turbopack), React `19`, TypeScript `5`, Tailwind CSS v4, shadcn/ui (`radix-nova`, `lucide-react`, `@base-ui/react`), Recharts |
 | **Browser AI Engine** | `@mediapipe/tasks-vision` (WASM Face Landmarker, 478 3D landmarks + facial transformation matrix), pure TypeScript math/FSM in `frontend/lib/ai/`, Web Audio API (`frontend/lib/audio/`) |
 | **Authentication** | Better Auth (`1.6.x`) + `@better-auth-ui/react` (server-side session checks on every Next.js API route) |
 | **Cloud Persistence** | Neon Serverless PostgreSQL (PG 18) + Prisma ORM `7.9.x` (`@prisma/adapter-neon`) |
