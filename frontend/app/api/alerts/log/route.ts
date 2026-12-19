@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "@/lib/get-session";
 import { isExpectedUserMismatch } from "@/lib/sessions/expected-user";
-import { logDrowsinessAlertForUser } from "@/lib/sessions/alert-log-service";
+import { logDrowsinessAlertForUser, type AlertLogInput } from "@/lib/sessions/alert-log-service";
 
 export async function POST(req: NextRequest) {
   try {
@@ -15,8 +15,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "ACCOUNT_MISMATCH" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const result = await logDrowsinessAlertForUser(userId, body);
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 });
+    }
+    const result = await logDrowsinessAlertForUser(userId, body as AlertLogInput);
 
     if (result.status !== 200) {
       return NextResponse.json({ error: result.error }, { status: result.status });

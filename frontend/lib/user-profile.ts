@@ -14,13 +14,10 @@ export async function getUserProfile(userId: string): Promise<UserProfile | null
 }
 
 export async function getOrCreateUserProfile(userId: string): Promise<UserProfile> {
-  const existing = await getUserProfile(userId);
-  if (existing) {
-    return existing;
-  }
-
-  return await prisma.userProfile.create({
-    data: {
+  return await prisma.userProfile.upsert({
+    where: { userId },
+    update: {},
+    create: {
       userId,
       onboardingCompleted: false,
       onboardingStep: 1,

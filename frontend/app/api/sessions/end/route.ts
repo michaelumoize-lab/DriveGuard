@@ -15,7 +15,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "ACCOUNT_MISMATCH" }, { status: 401 });
     }
 
-    const body = await req.json();
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+    }
     const outcome = await endDrivingSessionForUser(
       userId,
       body && typeof body === "object" ? (body as Record<string, unknown>) : {}
