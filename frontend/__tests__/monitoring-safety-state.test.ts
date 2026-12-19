@@ -22,6 +22,7 @@ import {
 import type { VideoDetectionOutcome } from "../lib/ai/mediapipe-service";
 import { DecisionEngine, type ConfidenceAssessment } from "../lib/ai/decision-engine";
 import { DrowsinessState, OperationalState, ReasonCode, type TemporalMetrics } from "../lib/ai/types";
+import { resolveMonitoringState } from "../lib/ai/monitoring-state";
 import { resolveMonitorStatus } from "../lib/monitor/monitor-view-model";
 import { isBrowserMonitoringLost } from "../lib/monitor/monitor-safety";
 import { buildSavedProfileRecord } from "../lib/calibration/profile-record";
@@ -363,6 +364,42 @@ test("C3: the monitor status never says Normal when the eyes are unmeasurable", 
     operational_state: "MONITORING_ACTIVE",
   } as never);
   assert.equal(normal.title, "Normal");
+});
+
+test("A slow camera is named, and never shown as Normal", () => {
+  const slow = {
+    face_detected: true,
+    state: "NORMAL",
+    drowsiness_state: "NORMAL",
+    reason_codes: ["LOW_FRAME_RATE"],
+    operational_state: "DEGRADED",
+  };
+  const status = resolveMonitorStatus("live", slow as never);
+  assert.match(`${status.title} ${status.cause}`, /slow|frame rate/i);
+  assert.notEqual(status.tone, "safe");
+
+  const alerting = resolveMonitorStatus("live", {
+    ...slow,
+    state: "WARNING",
+    drowsiness_state: "DROWSINESS_WARNING",
+  } as never);
+  assert.equal(alerting.isAlerting, true, "a slow camera never hides an alert");
+  assert.match(alerting.detail ?? "", /frame rate too low/);
+});
+
+test("One status per frame: alerts outrank sensor trouble, Normal needs a full signal", () => {
+  const cases = [
+    ["MONITORING_ACTIVE", "NORMAL", "NORMAL"],
+    ["MONITORING_ACTIVE", "INSUFFICIENT_DATA", "MONITORING_UNAVAILABLE"],
+    ["DEGRADED", "NORMAL", "MONITORING_UNAVAILABLE"],
+    ["DEGRADED", "CRITICAL_WARNING", "CRITICAL"],
+    ["CALIBRATING", "CRITICAL_WARNING", "MONITORING_UNAVAILABLE"],
+    ["ERROR", "NORMAL", "MONITORING_UNAVAILABLE"],
+    [undefined, undefined, "MONITORING_UNAVAILABLE"],
+  ] as const;
+  for (const [operational, drowsiness, expected] of cases) {
+    assert.equal(resolveMonitoringState(operational, drowsiness), expected, `${operational}/${drowsiness}`);
+  }
 });
 
 // ---------------------------------------------------------------- C6

@@ -16,8 +16,6 @@
  *      across RELAXED, STANDARD, and HIGH.
  */
 
-import * as fs from "fs";
-import * as path from "path";
 import {
   calculateSingleEyeEar,
   calculateYawWeightedEar,
@@ -33,6 +31,7 @@ import {
   RIGHT_EYE_INDICES,
   NormalizedLandmark,
 } from "../lib/ai";
+import { loadParityFixtures } from "../__tests__/helpers/parity-fixtures";
 
 interface StaticRef {
   left_ear: number;
@@ -115,13 +114,7 @@ const MATRIX_TOLERANCE_DEG = 0.01;
 const FALLBACK_TOLERANCE_DEG = 1.0;
 
 async function runParityVerification() {
-  const fixturePath = path.resolve(__dirname, "../../scripts/validation/parity_fixtures.json");
-  if (!fs.existsSync(fixturePath)) {
-    console.error(`Fixture file not found at: ${fixturePath}`);
-    process.exit(1);
-  }
-
-  const data: FixturePayload = JSON.parse(fs.readFileSync(fixturePath, "utf-8"));
+  const data: FixturePayload = loadParityFixtures();
   const frameW = data.frame_width || 640;
   const frameH = data.frame_height || 480;
   const aspectRatio = frameW / frameH;
