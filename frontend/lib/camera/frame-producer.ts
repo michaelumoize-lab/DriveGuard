@@ -1,4 +1,4 @@
-import { CapturedFrame, FrameCaptureOptions, FrameConsumer } from "@/types/camera";
+import { type CapturedFrame, type FrameCaptureOptions, type FrameConsumer } from "@/types/camera";
 import { captureVideoFrame } from "./capture-frame";
 
 /**

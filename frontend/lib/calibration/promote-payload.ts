@@ -15,7 +15,10 @@ const CONFLICT_ID_ERROR = "conflictHistoryId is required";
 
 export const promoteRequestSchema = z.object(
   {
-    conflictHistoryId: z.string({ error: CONFLICT_ID_ERROR }).trim().min(1, { error: CONFLICT_ID_ERROR }),
+    conflictHistoryId: z
+      .string({ error: CONFLICT_ID_ERROR })
+      .trim()
+      .min(1, { error: CONFLICT_ID_ERROR }),
     expectedServerVersion: z
       .number({ error: VERSION_ERROR })
       .int({ error: VERSION_ERROR })

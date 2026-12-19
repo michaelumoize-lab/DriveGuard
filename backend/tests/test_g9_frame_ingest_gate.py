@@ -32,10 +32,17 @@ def test_severity_scale_is_shared() -> None:
 def test_zone_baseline_is_estimated_flag() -> None:
     from backend.app.ai.pdbp_models import ZoneBaseline
 
-    measured = ZoneBaseline(zone="CENTER", ear_median=0.3, ear_mad_scaled=0.02, pitch_median_deg=0.0,
-                            yaw_median_deg=0.0, sample_count=40)
-    backfilled = ZoneBaseline(zone="DASHBOARD", ear_median=0.26, ear_mad_scaled=0.02, pitch_median_deg=-10.0,
-                              yaw_median_deg=0.0, sample_count=0)
+    measured = ZoneBaseline(
+        zone="CENTER", ear_median=0.3, ear_mad_scaled=0.02, pitch_median_deg=0.0, yaw_median_deg=0.0, sample_count=40
+    )
+    backfilled = ZoneBaseline(
+        zone="DASHBOARD",
+        ear_median=0.26,
+        ear_mad_scaled=0.02,
+        pitch_median_deg=-10.0,
+        yaw_median_deg=0.0,
+        sample_count=0,
+    )
     assert measured.is_estimated is False
     assert backfilled.is_estimated is True
 
@@ -53,9 +60,14 @@ def test_skipped_zones_are_reported_as_estimated() -> None:
     while session._step_idx == 0 and t < 3000.0:
         t += 33.0
         session.ingest_frame(
-            timestamp_ms=t, face_detected=True, geometric_reliability=0.95,
-            ear_value=0.30 + rng.normal(0.0, 0.004), pitch_deg=0.0, yaw_deg=0.0,
-            left_ear=0.30, right_ear=0.30,
+            timestamp_ms=t,
+            face_detected=True,
+            geometric_reliability=0.95,
+            ear_value=0.30 + rng.normal(0.0, 0.004),
+            pitch_deg=0.0,
+            yaw_deg=0.0,
+            left_ear=0.30,
+            right_ear=0.30,
         )
     profile = None
     for i in range(5):

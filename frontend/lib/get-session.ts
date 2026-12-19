@@ -32,10 +32,7 @@ export async function getServerSession(
     ) {
       throw error;
     }
-    if (
-      error instanceof Error &&
-      error.message.includes("outside a request scope")
-    ) {
+    if (error instanceof Error && error.message.includes("outside a request scope")) {
       try {
         return await auth.api.getSession({ headers: new Headers() });
       } catch {

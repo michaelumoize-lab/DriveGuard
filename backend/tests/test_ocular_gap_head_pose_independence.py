@@ -85,10 +85,10 @@ def make_features(
         observed_yawn_duration_ms=0.0,
     )
 
-    b_state = BlinkState.UNCERTAIN_GAP if (sampling_gap_detected or not ear_is_valid) else (
-        blink_state if blink_state != BlinkState.OPEN else (
-            BlinkState.CLOSED if is_closed else BlinkState.OPEN
-        )
+    b_state = (
+        BlinkState.UNCERTAIN_GAP
+        if (sampling_gap_detected or not ear_is_valid)
+        else (blink_state if blink_state != BlinkState.OPEN else (BlinkState.CLOSED if is_closed else BlinkState.OPEN))
     )
 
     blink = BlinkSnapshot(
@@ -675,4 +675,3 @@ def test_e_dashboard_off_road_dwell_continuation_under_degraded_confidence() -> 
     # Dwell continues accumulating to 2200 ms, context expired
     assert m.active_off_road_dwell_ms == 2200.0
     assert m.is_dashboard_check_context is False
-

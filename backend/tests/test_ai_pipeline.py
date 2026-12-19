@@ -8,6 +8,7 @@ Run with:
 from __future__ import annotations
 
 import unittest
+
 import numpy as np
 
 from backend.app.ai.legacy.blink_kinematics import TemporalKinematicsTracker
@@ -18,11 +19,11 @@ from backend.app.ai.legacy.geometry import (
     PoseZone,
     classify_pose_zone,
 )
+from backend.app.ai.legacy.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
 from backend.app.ai.pdbp_calibration import (
     DriverBehaviourProfile,
     GuidedCalibrationSession,
 )
-from backend.app.ai.legacy.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
 
 
 class TestDriveGuardPhase1Pipeline(unittest.TestCase):
@@ -123,7 +124,9 @@ class TestDriveGuardPhase1Pipeline(unittest.TestCase):
             )
             zb = profile.get_zone_baseline(geom.pose_zone)
             c_res = cascade.evaluate(geom, zb.ear_median, zb.dynamic_closure_threshold)
-            k_res = kin.update(ts, geom.yaw_weighted_ear, c_res.fused_closure_score, geom.mar, zb.dynamic_closure_threshold)
+            k_res = kin.update(
+                ts, geom.yaw_weighted_ear, c_res.fused_closure_score, geom.mar, zb.dynamic_closure_threshold
+            )
             r_res = engine.evaluate(geom, c_res, k_res)
             self.assertEqual(r_res.state, AlertState.NORMAL)
             self.assertTrue(r_res.deviations.is_mirror_check_context)

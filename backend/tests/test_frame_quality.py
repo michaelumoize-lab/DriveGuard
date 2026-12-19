@@ -114,7 +114,7 @@ def test_mild_blur_retains_viability() -> None:
 def test_sharp_optimal_frame() -> None:
     """Verifies that high-contrast textured images with balanced lighting classify as EXCELLENT."""
     analyzer = FrameQualityAnalyzer(underexposed_threshold=35.0, overexposed_threshold=225.0, blur_threshold=80.0)
-    
+
     # Create sharp checkerboard pattern with balanced average luminance (~127)
     checkerboard = np.indices((100, 100)).sum(axis=0) % 2 * 255
     sharp_frame = cv2.cvtColor(checkerboard.astype(np.uint8), cv2.COLOR_GRAY2BGR)

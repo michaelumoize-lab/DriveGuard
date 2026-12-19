@@ -107,9 +107,7 @@ class LocalDB:
             )
 
             # Safe additive migration for pre-existing local SQLite databases
-            existing_session_cols = {
-                row[1] for row in cur.execute("PRAGMA table_info(local_sessions);").fetchall()
-            }
+            existing_session_cols = {row[1] for row in cur.execute("PRAGMA table_info(local_sessions);").fetchall()}
             additive_columns = (
                 ("attention_seconds", "REAL"),
                 ("warning_seconds", "REAL"),
@@ -121,9 +119,7 @@ class LocalDB:
             )
             for col_name, col_type in additive_columns:
                 if col_name not in existing_session_cols:
-                    cur.execute(
-                        f"ALTER TABLE local_sessions ADD COLUMN {col_name} {col_type};"
-                    )
+                    cur.execute(f"ALTER TABLE local_sessions ADD COLUMN {col_name} {col_type};")
 
             cur.execute(
                 """
@@ -330,9 +326,7 @@ class LocalDB:
                 )
 
             self._conn.commit()
-            row = cur.execute(
-                "SELECT * FROM local_alerts WHERE event_id = ?", (event_id,)
-            ).fetchone()
+            row = cur.execute("SELECT * FROM local_alerts WHERE event_id = ?", (event_id,)).fetchone()
             return inserted, self._row_to_alert(row) if row else {}
 
     def end_session(
@@ -399,9 +393,7 @@ class LocalDB:
 
         with self._lock:
             cur = self._conn.cursor()
-            existing = cur.execute(
-                "SELECT * FROM local_sessions WHERE session_id = ?", (session_id,)
-            ).fetchone()
+            existing = cur.execute("SELECT * FROM local_sessions WHERE session_id = ?", (session_id,)).fetchone()
             if existing is None:
                 return None
 
@@ -456,9 +448,7 @@ class LocalDB:
                 ),
             )
 
-            updated = cur.execute(
-                "SELECT * FROM local_sessions WHERE session_id = ?", (session_id,)
-            ).fetchone()
+            updated = cur.execute("SELECT * FROM local_sessions WHERE session_id = ?", (session_id,)).fetchone()
             updated_dict = dict(updated) if updated else {}
 
             outbox_payload = json.dumps(
@@ -657,9 +647,7 @@ class LocalDB:
         normalized_err = str(error_code or "").strip().upper()
         msg_str = str(error_message or "").strip()
 
-        if code == 409 and (
-            normalized_err == "SESSION_SEALED" or "SESSION_SEALED" in msg_str.upper()
-        ):
+        if code == 409 and (normalized_err == "SESSION_SEALED" or "SESSION_SEALED" in msg_str.upper()):
             logger.warning(
                 "Dropping outbox item (%s/%s) permanently: server returned 409 SESSION_SEALED.",
                 entity_type,

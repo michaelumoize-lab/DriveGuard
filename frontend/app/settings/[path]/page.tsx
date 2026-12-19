@@ -28,16 +28,12 @@ export default async function SettingsPage({
   const session = await getServerSession();
 
   if (!session) {
-    redirect(
-      `/auth/sign-in?redirectTo=${encodeURIComponent(`/settings/${path}`)}`
-    );
+    redirect(`/auth/sign-in?redirectTo=${encodeURIComponent(`/settings/${path}`)}`);
   }
 
   const [userProfile, driverProfiles] = await Promise.all([
     getOrCreateUserProfile(session.user.id),
-    prisma.driverProfile
-      .findMany({ where: { userId: session.user.id } })
-      .catch(() => []),
+    prisma.driverProfile.findMany({ where: { userId: session.user.id } }).catch(() => []),
   ]);
 
   const driverProfile =
@@ -54,7 +50,8 @@ export default async function SettingsPage({
             Account &amp; Driver Preferences
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Manage your personal safety monitoring profile, cabin calibration settings, and account security.
+            Manage your personal safety monitoring profile, cabin calibration settings, and account
+            security.
           </p>
         </div>
 

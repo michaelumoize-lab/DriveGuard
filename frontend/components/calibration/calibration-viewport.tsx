@@ -208,7 +208,6 @@ export function CalibrationViewport({
               "STANDBY"
             )}
           </Badge>
-
         </div>
       </CardHeader>
 

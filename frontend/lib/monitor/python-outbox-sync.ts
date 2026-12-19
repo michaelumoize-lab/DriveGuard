@@ -48,11 +48,7 @@ export interface UnclaimedPythonSession {
 }
 
 export type PythonOutboxSyncState =
-  | "idle"
-  | "python_offline"
-  | "synced"
-  | "pending"
-  | "auth_expired";
+  "idle" | "python_offline" | "synced" | "pending" | "auth_expired";
 
 export interface PythonOutboxSyncResult {
   state: PythonOutboxSyncState;
@@ -279,21 +275,13 @@ function buildRemoteUploadRequest(
         warningAlertsCount: p.warningAlertsCount ?? 0,
         criticalAlertsCount: p.criticalAlertsCount ?? 0,
         mirrorSuppressions: p.mirrorSuppressions ?? 0,
-        ...(p.attentionSeconds !== undefined
-          ? { attentionSeconds: p.attentionSeconds }
-          : {}),
+        ...(p.attentionSeconds !== undefined ? { attentionSeconds: p.attentionSeconds } : {}),
         ...(p.warningSeconds !== undefined ? { warningSeconds: p.warningSeconds } : {}),
-        ...(p.criticalSeconds !== undefined
-          ? { criticalSeconds: p.criticalSeconds }
-          : {}),
-        ...(p.degradedSeconds !== undefined
-          ? { degradedSeconds: p.degradedSeconds }
-          : {}),
+        ...(p.criticalSeconds !== undefined ? { criticalSeconds: p.criticalSeconds } : {}),
+        ...(p.degradedSeconds !== undefined ? { degradedSeconds: p.degradedSeconds } : {}),
         ...(p.yawnCount !== undefined ? { yawnCount: p.yawnCount } : {}),
         ...(p.offRoadSeconds !== undefined ? { offRoadSeconds: p.offRoadSeconds } : {}),
-        ...(p.avgQualityScore !== undefined
-          ? { avgQualityScore: p.avgQualityScore }
-          : {}),
+        ...(p.avgQualityScore !== undefined ? { avgQualityScore: p.avgQualityScore } : {}),
         ...(p.endedAt ? { endedAt: p.endedAt } : {}),
       },
     };
@@ -379,9 +367,7 @@ export async function syncPythonOutboxOnce(
       }
 
       const outboxData = await outboxRes.json().catch(() => ({}));
-      items = Array.isArray(outboxData?.items)
-        ? (outboxData.items as PythonOutboxItem[])
-        : [];
+      items = Array.isArray(outboxData?.items) ? (outboxData.items as PythonOutboxItem[]) : [];
 
       if (unclaimedRes && unclaimedRes.ok) {
         const unclaimedData = await unclaimedRes.json().catch(() => ({}));

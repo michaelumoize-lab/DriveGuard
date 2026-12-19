@@ -19,9 +19,9 @@ from typing import Dict
 
 import numpy as np
 
+from backend.app.ai.pdbp_calibration import DriverBehaviourProfile, ZoneBaseline
 from backend.app.features.head_pose import PoseZone
 from backend.app.features.profile_validation import compute_closure_threshold
-from backend.app.ai.pdbp_calibration import DriverBehaviourProfile, ZoneBaseline
 from backend.app.schemas.profile import DriverProfileDTO, ZoneBaselineDTO
 
 # Maximum allowable floating-point and 4-decimal serialization rounding discrepancy
@@ -48,11 +48,13 @@ def profile_to_dto(profile: DriverBehaviourProfile) -> DriverProfileDTO:
             sample_count=zb.sample_count,
             ear_left_median=round(zb.ear_left_median, 4) if zb.ear_left_median is not None else None,
             ear_right_median=round(zb.ear_right_median, 4) if zb.ear_right_median is not None else None,
-            blendshape_open_median=round(zb.blendshape_open_median, 3) if zb.blendshape_open_median is not None else None,
+            blendshape_open_median=round(zb.blendshape_open_median, 3)
+            if zb.blendshape_open_median is not None
+            else None,
             confidence_median=round(zb.confidence_median, 3) if zb.confidence_median is not None else None,
         )
 
-    is_calibrated = (profile.calibration_mode != "UNCALIBRATED_DEFAULT")
+    is_calibrated = profile.calibration_mode != "UNCALIBRATED_DEFAULT"
 
     return DriverProfileDTO(
         version=profile.version,

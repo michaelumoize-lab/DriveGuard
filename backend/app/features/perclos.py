@@ -58,10 +58,10 @@ DriveGuard — PERCLOS (Percentage of Eye Closure) Accumulator (Phase 5).
 
 from __future__ import annotations
 
-from collections import deque
-from dataclasses import dataclass
 import logging
 import math
+from collections import deque
+from dataclasses import dataclass
 from typing import Deque, Optional, Tuple
 
 logger = logging.getLogger(__name__)
@@ -84,12 +84,13 @@ class PerclosResult:
     """
     Structured rolling PERCLOS evaluation over a sliding time window.
     """
-    perclos_pct: float             # Raw cumulative eye closure percentage [0.0, 100.0]
-    coverage_pct: float            # Percentage of window actively observed [0.0, 100.0]
-    is_reliable: bool              # True if coverage >= min_coverage_pct (default: 50%)
-    closed_duration_sec: float     # Total seconds eyes were closed in window
-    observed_duration_sec: float   # Total seconds valid face/eye was observed in window
-    window_sec: float              # Window duration (default: 60.0s)
+
+    perclos_pct: float  # Raw cumulative eye closure percentage [0.0, 100.0]
+    coverage_pct: float  # Percentage of window actively observed [0.0, 100.0]
+    is_reliable: bool  # True if coverage >= min_coverage_pct (default: 50%)
+    closed_duration_sec: float  # Total seconds eyes were closed in window
+    observed_duration_sec: float  # Total seconds valid face/eye was observed in window
+    window_sec: float  # Window duration (default: 60.0s)
     unobserved_duration_sec: float = 0.0  # Total unobserved seconds in window
 
     @property

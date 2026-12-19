@@ -13,12 +13,12 @@
 
 import {
   BlinkClassification,
-  DecisionResult,
+  type DecisionResult,
   DrowsinessState,
-  ExplainableReason,
+  type ExplainableReason,
   OperationalState,
   ReasonCode,
-  TemporalMetrics,
+  type TemporalMetrics,
 } from "./types";
 
 export type SensitivityLevel = "RELAXED" | "STANDARD" | "HIGH";
@@ -316,15 +316,12 @@ export class DecisionEngine {
     return null;
   }
 
-  public evaluate(
-    metrics: TemporalMetrics,
-    confidence?: ConfidenceAssessment
-  ): DecisionResult {
+  public evaluate(metrics: TemporalMetrics, confidence?: ConfidenceAssessment): DecisionResult {
     const tsMs = metrics.timestampMs;
     const reasons: ExplainableReason[] = [];
 
     const conf: ConfidenceAssessment = confidence ?? {
-      overallConfidence: 0.90,
+      overallConfidence: 0.9,
       ocularViable: true,
       headPoseViable: true,
       yawnViable: true,
@@ -430,7 +427,8 @@ export class DecisionEngine {
       this._historicalReason = null;
       const primary: ExplainableReason = {
         code: ReasonCode.CALIBRATION_REQUIRED,
-        message: "Personalised 4-Zone calibration is required before drowsiness monitoring activates",
+        message:
+          "Personalised 4-Zone calibration is required before drowsiness monitoring activates",
       };
       this.currentState = DrowsinessState.INSUFFICIENT_DATA;
       return this._buildResult(
@@ -478,7 +476,7 @@ export class DecisionEngine {
           ? `Driver face not detected for ${metrics.faceLostDurationMs.toFixed(0)}ms`
           : `Sensor reliability degraded for ${sensorUnreliableDurationMs.toFixed(0)}ms`,
         metricValue: isProlongedFaceLoss ? metrics.faceLostDurationMs : conf.overallConfidence,
-        threshold: isProlongedFaceLoss ? this.faceLossGraceMs : 0.50,
+        threshold: isProlongedFaceLoss ? this.faceLossGraceMs : 0.5,
       };
       reasons.push(primary);
       this.currentState = candidateState;
@@ -581,12 +579,18 @@ export class DecisionEngine {
       // Mean-duration path over non-microsleep blinks (microsleeps have their own rules).
       let shortN = metrics.blinkCountExclMicrosleep60s;
       let shortMean = metrics.meanBlinkDurationExclMicrosleepMs60s;
-      if (shortN === undefined || shortN === null || shortMean === undefined || shortMean === null) {
+      if (
+        shortN === undefined ||
+        shortN === null ||
+        shortMean === undefined ||
+        shortMean === null
+      ) {
         shortN = metrics.blinkCount60s;
         shortMean = metrics.meanBlinkDurationMs60s;
       }
       if (
-        (prolongedN >= this.prolongedBlinkMinCount && prolongedFrac >= this.prolongedBlinkMinFraction) ||
+        (prolongedN >= this.prolongedBlinkMinCount &&
+          prolongedFrac >= this.prolongedBlinkMinFraction) ||
         (shortMean >= this.prolongedBlinkThresholdMs && shortN >= 3)
       ) {
         candidateState = DrowsinessState.DROWSINESS_WARNING;
@@ -629,7 +633,10 @@ export class DecisionEngine {
     }
 
     // Tier 1: ATTENTION
-    if (candidateState !== DrowsinessState.CRITICAL_WARNING && candidateState !== DrowsinessState.DROWSINESS_WARNING) {
+    if (
+      candidateState !== DrowsinessState.CRITICAL_WARNING &&
+      candidateState !== DrowsinessState.DROWSINESS_WARNING
+    ) {
       if (
         conf.headPoseViable &&
         !conf.ocularViable &&
@@ -759,7 +766,9 @@ export class DecisionEngine {
       candidateSev = currentSev;
     }
     const candidatePrimaryReason = reasons[0] || null;
-    const candidateHasOcularReason = reasons.some((r) => DecisionEngine.OCULAR_REASON_CODES.has(r.code));
+    const candidateHasOcularReason = reasons.some((r) =>
+      DecisionEngine.OCULAR_REASON_CODES.has(r.code)
+    );
 
     if (candidateSev > 0 && candidatePrimaryReason !== null) {
       this._lastElevatedReason = candidatePrimaryReason;

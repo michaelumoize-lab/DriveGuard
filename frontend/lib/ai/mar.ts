@@ -10,8 +10,8 @@
  * - Monotonic timestamp enforcement and resting baseline tracking
  */
 
-import { MouthAspectRatioResult, NormalizedLandmark, YawnEvent } from "./types";
-import { Point2D } from "./ear";
+import { type MouthAspectRatioResult, type NormalizedLandmark, type YawnEvent } from "./types";
+import { type Point2D } from "./ear";
 
 export const MOUTH_OUTER_CORNERS = [61, 291] as const;
 export const MOUTH_VERTICAL_PAIRS = [
@@ -146,13 +146,16 @@ export class YawnDetector {
     closedBaselineThreshold?: number;
     baselineAlpha?: number;
   }) {
-    this.marOpenThreshold = options?.marOpenThreshold ?? options?.onsetThreshold ?? DEFAULT_MAR_OPEN_THRESHOLD;
+    this.marOpenThreshold =
+      options?.marOpenThreshold ?? options?.onsetThreshold ?? DEFAULT_MAR_OPEN_THRESHOLD;
     this.minYawnDurationMs = options?.minYawnDurationMs ?? DEFAULT_MIN_YAWN_DURATION_MS;
     this.maxYawnDurationMs = options?.maxYawnDurationMs ?? DEFAULT_MAX_YAWN_DURATION_MS;
-    this.marHoldThreshold = options?.marHoldThreshold ?? options?.releaseThreshold ?? DEFAULT_MAR_HOLD_THRESHOLD;
+    this.marHoldThreshold =
+      options?.marHoldThreshold ?? options?.releaseThreshold ?? DEFAULT_MAR_HOLD_THRESHOLD;
     this.dropoutGraceMs = options?.dropoutGraceMs ?? DEFAULT_DROPOUT_GRACE_MS;
     this.maxSamplingGapMs = options?.maxSamplingGapMs ?? DEFAULT_MAX_SAMPLING_GAP_MS;
-    this.closedBaselineThreshold = options?.closedBaselineThreshold ?? DEFAULT_CLOSED_BASELINE_THRESHOLD;
+    this.closedBaselineThreshold =
+      options?.closedBaselineThreshold ?? DEFAULT_CLOSED_BASELINE_THRESHOLD;
     this.baselineAlpha = options?.baselineAlpha ?? DEFAULT_BASELINE_ALPHA;
   }
 
@@ -233,7 +236,8 @@ export class YawnDetector {
       } else {
         isMouthOpen = false;
         if (mar <= this.closedBaselineThreshold && isLookingAway !== true) {
-          this._baselineMar = (1.0 - this.baselineAlpha) * this._baselineMar + this.baselineAlpha * mar;
+          this._baselineMar =
+            (1.0 - this.baselineAlpha) * this._baselineMar + this.baselineAlpha * mar;
           this._baselineMar = Math.max(0.05, Math.min(0.35, this._baselineMar));
         }
       }
@@ -256,9 +260,13 @@ export class YawnDetector {
           const wallClockDuration = ts - this._openingStartTs;
           const observedDuration = this._observedOpenMs;
 
-          if (this.minYawnDurationMs <= observedDuration && observedDuration <= this.maxYawnDurationMs) {
+          if (
+            this.minYawnDurationMs <= observedDuration &&
+            observedDuration <= this.maxYawnDurationMs
+          ) {
             const sum = this._openMarSamples.reduce((a, b) => a + b, 0);
-            const meanMar = this._openMarSamples.length > 0 ? sum / this._openMarSamples.length : this._peakMar;
+            const meanMar =
+              this._openMarSamples.length > 0 ? sum / this._openMarSamples.length : this._peakMar;
             completedYawn = {
               startTsMs: this._openingStartTs,
               endTsMs: ts,
@@ -301,12 +309,7 @@ export class YawnDetector {
     let wallClockDuration = 0.0;
     let observedDuration = 0.0;
 
-    if (
-      isValid &&
-      this._isOpening &&
-      !this._openingExceededMax &&
-      this._openingStartTs !== null
-    ) {
+    if (isValid && this._isOpening && !this._openingExceededMax && this._openingStartTs !== null) {
       wallClockDuration = Math.max(0.0, currentTs - this._openingStartTs);
       observedDuration = this._observedOpenMs;
     }
@@ -318,10 +321,8 @@ export class YawnDetector {
       observedDuration <= this.maxYawnDurationMs;
 
     // 750 ms onset gate (0.5 * minYawnDurationMs) matching Python mar.py
-    const isYawnInProgress =
-      activeWithinBounds && observedDuration >= this.minYawnDurationMs * 0.5;
-    const isAuthentic =
-      activeWithinBounds && observedDuration >= this.minYawnDurationMs;
+    const isYawnInProgress = activeWithinBounds && observedDuration >= this.minYawnDurationMs * 0.5;
+    const isAuthentic = activeWithinBounds && observedDuration >= this.minYawnDurationMs;
 
     const openingRatio = mar / Math.max(this._baselineMar, 1e-6);
 
@@ -351,4 +352,3 @@ export class YawnDetector {
 }
 
 export { YawnDetector as MarDetector };
-

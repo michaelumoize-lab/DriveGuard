@@ -32,9 +32,7 @@ const SYNC_POLL_INTERVAL_MS = 60_000;
  * into Next.js API routes on dashboard load, after a python-local session stops,
  * and every 60s while open. Remains silent when local Python is not running.
  */
-export function usePythonOutboxSync(
-  userId: string | null | undefined
-): UsePythonOutboxSyncReturn {
+export function usePythonOutboxSync(userId: string | null | undefined): UsePythonOutboxSyncReturn {
   const router = useRouter();
   const [state, setState] = useState<PythonOutboxSyncState>("python_offline");
   const [isSyncing, setIsSyncing] = useState(false);

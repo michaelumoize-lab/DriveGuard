@@ -9,12 +9,12 @@
  * - Raw uncompensated arithmetic mean and independent eye validity states
  */
 
-import { EyeAspectRatioResult, NormalizedLandmark } from "./types";
+import { type EyeAspectRatioResult, type NormalizedLandmark } from "./types";
 
 export const LEFT_EYE_INDICES = [33, 160, 158, 133, 153, 144] as const;
 export const RIGHT_EYE_INDICES = [362, 385, 387, 263, 373, 380] as const;
 
-export const DEFAULT_EAR_CLOSURE_THRESHOLD = 0.20;
+export const DEFAULT_EAR_CLOSURE_THRESHOLD = 0.2;
 
 export interface Point2D {
   x: number;
@@ -38,7 +38,11 @@ export function isBinocularClosed(
   reopenThreshold?: number | null
 ): boolean {
   if (leftEar < closureThreshold && rightEar < closureThreshold) return true;
-  if (reopenThreshold === undefined || reopenThreshold === null || reopenThreshold <= closureThreshold) {
+  if (
+    reopenThreshold === undefined ||
+    reopenThreshold === null ||
+    reopenThreshold <= closureThreshold
+  ) {
     return false;
   }
   return weightedEar < closureThreshold && leftEar < reopenThreshold && rightEar < reopenThreshold;
@@ -115,7 +119,13 @@ export function calculateSingleEyeEar(
   isNormalized?: boolean | null,
   eps: number = 1e-6
 ): number {
-  const [ear] = calculateSingleEyeEarWithValidity(landmarks, indices, aspectRatio, isNormalized, eps);
+  const [ear] = calculateSingleEyeEarWithValidity(
+    landmarks,
+    indices,
+    aspectRatio,
+    isNormalized,
+    eps
+  );
   return ear;
 }
 
@@ -148,7 +158,7 @@ export function calculateYawWeightedEar(
   const u = (yawClamped + 30.0) / 60.0;
 
   const sU = u * u * (3.0 - 2.0 * u);
-  const wLeft = 0.20 + 0.60 * sU;
+  const wLeft = 0.2 + 0.6 * sU;
   const wRight = 1.0 - wLeft;
 
   return wLeft * leftEar + wRight * rightEar;
@@ -219,7 +229,14 @@ export function extractEyeAspectRatio(
     rawEar = rightEar;
   }
 
-  const weighted = calculateYawWeightedEar(leftEar, rightEar, yawDeg, leftValid, rightValid, isMirrored);
+  const weighted = calculateYawWeightedEar(
+    leftEar,
+    rightEar,
+    yawDeg,
+    leftValid,
+    rightValid,
+    isMirrored
+  );
 
   const compensated = calculatePitchCompensatedEar(weighted, pitchDeg, 0.0, closureThreshold);
 

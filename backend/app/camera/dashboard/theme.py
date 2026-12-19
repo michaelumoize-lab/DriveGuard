@@ -12,7 +12,7 @@ from backend.app.alerts import AlertState
 
 DESIGN_W = 1600
 DESIGN_H = 900
-DASHBOARD_WIDTH = DESIGN_W   # default canvas when no window size is given (tests, snapshots)
+DASHBOARD_WIDTH = DESIGN_W  # default canvas when no window size is given (tests, snapshots)
 DASHBOARD_HEIGHT = DESIGN_H
 # Initial window size at 100 % display scaling (launchers scale it for high-DPI screens).
 DASHBOARD_WINDOW_SIZE = (1440, 810)
@@ -22,7 +22,7 @@ MIN_SCALE = 0.55
 R_STATUS = (16, 76, 346, 276)
 R_PERCLOS = (16, 288, 346, 571)
 R_FRAMEINFO = (16, 583, 346, 683)
-R_VIDEO = (360, 76, 1240, 571)      # 880 x 495 = 16:9
+R_VIDEO = (360, 76, 1240, 571)  # 880 x 495 = 16:9
 R_EAR = (360, 583, 1240, 683)
 R_TIMERS = (1254, 76, 1584, 406)
 R_POSE = (1254, 418, 1584, 571)
@@ -32,11 +32,11 @@ R_SUMMARY = (16, 777, 1584, 865)
 SUMMARY_TILE_W = 170
 RECENT_X1 = R_SUMMARY[0] + 5 * (SUMMARY_TILE_W + 10)
 
-EAR_TRACE_S = 30.0          # live EAR trace window
+EAR_TRACE_S = 30.0  # live EAR trace window
 EAR_PLOT_MIN = 0.05
 EAR_PLOT_MAX = 0.45
 RECENT_ALERTS_MAX = 2
-SEVERITY_RUNS_MAX = 4000    # run-length encoded alert history for the session timeline
+SEVERITY_RUNS_MAX = 4000  # run-length encoded alert history for the session timeline
 ALERT_MARKS_MAX = 500
 HEAD_ANGLE_DISPLAY_RANGE_DEG = 45.0  # bar scale only (not a zone threshold)
 # Data panels are redrawn every 200 ms (5 Hz), and immediately when the alert / readiness state

@@ -29,7 +29,7 @@ import {
   DecisionEngine,
   LEFT_EYE_INDICES,
   RIGHT_EYE_INDICES,
-  NormalizedLandmark,
+  type NormalizedLandmark,
 } from "../lib/ai";
 import { loadParityFixtures } from "../__tests__/helpers/parity-fixtures";
 
@@ -138,9 +138,13 @@ async function runParityVerification() {
     }
   };
 
-  console.log("==========================================================================================================");
+  console.log(
+    "=========================================================================================================="
+  );
   console.log("             DRIVEGUARD PHASE 6 CROSS-LANGUAGE GOLDEN PARITY VERIFICATION");
-  console.log("==========================================================================================================");
+  console.log(
+    "=========================================================================================================="
+  );
 
   // ---------------------------------------------------------------------------
   // PART 1: Static & Rotated 6-DoF Fixtures (Kabsch Landmarks + Float32Array(16))
@@ -188,22 +192,74 @@ async function runParityVerification() {
     maxMatrixDiff = Math.max(maxMatrixDiff, matYawDiff, matPitchDiff, matRollDiff);
     maxFallbackDiff = Math.max(maxFallbackDiff, kabschYawDiff, kabschPitchDiff, kabschRollDiff);
 
-    check(kabschYawDiff <= FALLBACK_TOLERANCE_DEG, `${name} Kabsch yaw <= 1.0°`, `TS=${poseKabsch.yawDeg.toFixed(2)} PY=${py.yaw_deg.toFixed(2)}`);
-    check(kabschPitchDiff <= FALLBACK_TOLERANCE_DEG, `${name} Kabsch pitch <= 1.0°`, `TS=${poseKabsch.pitchDeg.toFixed(2)} PY=${py.pitch_deg.toFixed(2)}`);
-    check(kabschRollDiff <= FALLBACK_TOLERANCE_DEG, `${name} Kabsch roll <= 1.0°`, `TS=${poseKabsch.rollDeg.toFixed(2)} PY=${py.roll_deg.toFixed(2)}`);
-    check(poseKabsch.zone === py.zone, `${name} Kabsch zone`, `TS=${poseKabsch.zone} PY=${py.zone}`);
+    check(
+      kabschYawDiff <= FALLBACK_TOLERANCE_DEG,
+      `${name} Kabsch yaw <= 1.0°`,
+      `TS=${poseKabsch.yawDeg.toFixed(2)} PY=${py.yaw_deg.toFixed(2)}`
+    );
+    check(
+      kabschPitchDiff <= FALLBACK_TOLERANCE_DEG,
+      `${name} Kabsch pitch <= 1.0°`,
+      `TS=${poseKabsch.pitchDeg.toFixed(2)} PY=${py.pitch_deg.toFixed(2)}`
+    );
+    check(
+      kabschRollDiff <= FALLBACK_TOLERANCE_DEG,
+      `${name} Kabsch roll <= 1.0°`,
+      `TS=${poseKabsch.rollDeg.toFixed(2)} PY=${py.roll_deg.toFixed(2)}`
+    );
+    check(
+      poseKabsch.zone === py.zone,
+      `${name} Kabsch zone`,
+      `TS=${poseKabsch.zone} PY=${py.zone}`
+    );
 
-    check(matYawDiff <= MATRIX_TOLERANCE_DEG, `${name} matrix yaw`, `TS=${poseMatrix.yawDeg.toFixed(2)} PY=${py.yaw_deg.toFixed(2)}`);
-    check(matPitchDiff <= MATRIX_TOLERANCE_DEG, `${name} matrix pitch`, `TS=${poseMatrix.pitchDeg.toFixed(2)} PY=${py.pitch_deg.toFixed(2)}`);
-    check(matRollDiff <= MATRIX_TOLERANCE_DEG, `${name} matrix roll`, `TS=${poseMatrix.rollDeg.toFixed(2)} PY=${py.roll_deg.toFixed(2)}`);
-    check(poseMatrix.zone === py.zone, `${name} Float32Array zone`, `TS=${poseMatrix.zone} PY=${py.zone}`);
+    check(
+      matYawDiff <= MATRIX_TOLERANCE_DEG,
+      `${name} matrix yaw`,
+      `TS=${poseMatrix.yawDeg.toFixed(2)} PY=${py.yaw_deg.toFixed(2)}`
+    );
+    check(
+      matPitchDiff <= MATRIX_TOLERANCE_DEG,
+      `${name} matrix pitch`,
+      `TS=${poseMatrix.pitchDeg.toFixed(2)} PY=${py.pitch_deg.toFixed(2)}`
+    );
+    check(
+      matRollDiff <= MATRIX_TOLERANCE_DEG,
+      `${name} matrix roll`,
+      `TS=${poseMatrix.rollDeg.toFixed(2)} PY=${py.roll_deg.toFixed(2)}`
+    );
+    check(
+      poseMatrix.zone === py.zone,
+      `${name} Float32Array zone`,
+      `TS=${poseMatrix.zone} PY=${py.zone}`
+    );
 
     // C. Matrix path vs Python's matrix path: identical input, so the conversion must agree exactly.
-    if (py.matrix_yaw_deg !== undefined && py.matrix_pitch_deg !== undefined && py.matrix_roll_deg !== undefined) {
-      check(Math.abs(poseMatrix.yawDeg - py.matrix_yaw_deg) <= MATRIX_TOLERANCE_DEG, `${name} matrix yaw TS==PY`, `TS=${poseMatrix.yawDeg.toFixed(4)} PY=${py.matrix_yaw_deg.toFixed(4)}`);
-      check(Math.abs(poseMatrix.pitchDeg - py.matrix_pitch_deg) <= MATRIX_TOLERANCE_DEG, `${name} matrix pitch TS==PY`, `TS=${poseMatrix.pitchDeg.toFixed(4)} PY=${py.matrix_pitch_deg.toFixed(4)}`);
-      check(Math.abs(poseMatrix.rollDeg - py.matrix_roll_deg) <= MATRIX_TOLERANCE_DEG, `${name} matrix roll TS==PY`, `TS=${poseMatrix.rollDeg.toFixed(4)} PY=${py.matrix_roll_deg.toFixed(4)}`);
-      check(poseMatrix.zone === py.matrix_zone, `${name} matrix zone TS==PY`, `TS=${poseMatrix.zone} PY=${py.matrix_zone}`);
+    if (
+      py.matrix_yaw_deg !== undefined &&
+      py.matrix_pitch_deg !== undefined &&
+      py.matrix_roll_deg !== undefined
+    ) {
+      check(
+        Math.abs(poseMatrix.yawDeg - py.matrix_yaw_deg) <= MATRIX_TOLERANCE_DEG,
+        `${name} matrix yaw TS==PY`,
+        `TS=${poseMatrix.yawDeg.toFixed(4)} PY=${py.matrix_yaw_deg.toFixed(4)}`
+      );
+      check(
+        Math.abs(poseMatrix.pitchDeg - py.matrix_pitch_deg) <= MATRIX_TOLERANCE_DEG,
+        `${name} matrix pitch TS==PY`,
+        `TS=${poseMatrix.pitchDeg.toFixed(4)} PY=${py.matrix_pitch_deg.toFixed(4)}`
+      );
+      check(
+        Math.abs(poseMatrix.rollDeg - py.matrix_roll_deg) <= MATRIX_TOLERANCE_DEG,
+        `${name} matrix roll TS==PY`,
+        `TS=${poseMatrix.rollDeg.toFixed(4)} PY=${py.matrix_roll_deg.toFixed(4)}`
+      );
+      check(
+        poseMatrix.zone === py.matrix_zone,
+        `${name} matrix zone TS==PY`,
+        `TS=${poseMatrix.zone} PY=${py.matrix_zone}`
+      );
     } else {
       check(false, `${name} python matrix reference present`, "regenerate parity_fixtures.json");
     }
@@ -211,8 +267,15 @@ async function runParityVerification() {
     // EAR & MAR evaluated at the exact reference pose
     const leftEar = calculateSingleEyeEar(fixture.landmarks, LEFT_EYE_INDICES, aspectRatio, true);
     const rightEar = calculateSingleEyeEar(fixture.landmarks, RIGHT_EYE_INDICES, aspectRatio, true);
-    const weightedEar = calculateYawWeightedEar(leftEar, rightEar, poseMatrix.yawDeg, true, true, false);
-    const compensatedEar = calculatePitchCompensatedEar(weightedEar, poseMatrix.pitchDeg, 0.0, 0.20);
+    const weightedEar = calculateYawWeightedEar(
+      leftEar,
+      rightEar,
+      poseMatrix.yawDeg,
+      true,
+      true,
+      false
+    );
+    const compensatedEar = calculatePitchCompensatedEar(weightedEar, poseMatrix.pitchDeg, 0.0, 0.2);
     const mar = calculateMar(fixture.landmarks, aspectRatio, true);
 
     const earDiff = Math.abs(weightedEar - py.weighted_ear);
@@ -263,7 +326,10 @@ async function runParityVerification() {
         const pyFrame = runRef.frames[i];
 
         const hasFace = frameIn.has_face !== false && frameIn.landmarks !== null;
-        const f32 = hasFace && frameIn.facial_matrix_flat ? new Float32Array(frameIn.facial_matrix_flat) : null;
+        const f32 =
+          hasFace && frameIn.facial_matrix_flat
+            ? new Float32Array(frameIn.facial_matrix_flat)
+            : null;
         const features = extractor.extract(
           hasFace ? frameIn.landmarks : null,
           frameIn.timestamp_ms,
@@ -276,7 +342,12 @@ async function runParityVerification() {
           isCalibrating: false,
         });
         // Mirrors Python DrowsinessEngine / BrowserDetectionEngine ocular gating (Fix 1).
-        const ocularViable = computeOcularTrackingViable(features, conf.ocularViable, true, hasFace);
+        const ocularViable = computeOcularTrackingViable(
+          features,
+          conf.ocularViable,
+          true,
+          hasFace
+        );
         const metrics = temporal.update(features, conf.isReliable, ocularViable);
         const decision = decisionEngine.evaluate(metrics, conf);
 
@@ -300,7 +371,11 @@ async function runParityVerification() {
           `${tag} mar`,
           `TS=${features.mar.mar.toFixed(5)} PY=${pyFrame.mar.toFixed(5)}`
         );
-        check(features.headPose.zone === pyFrame.zone, `${tag} zone`, `TS=${features.headPose.zone} PY=${pyFrame.zone}`);
+        check(
+          features.headPose.zone === pyFrame.zone,
+          `${tag} zone`,
+          `TS=${features.headPose.zone} PY=${pyFrame.zone}`
+        );
         check(
           Math.abs(features.perclos.perclosPct - pyFrame.perclos_pct) <= 1e-3,
           `${tag} perclosPct (P80)`,
@@ -381,8 +456,13 @@ async function runParityVerification() {
   // ---------------------------------------------------------------------------
   // PART 3: TypeScript Sensitivity Feature Invariance (diff === 0 across presets)
   // ---------------------------------------------------------------------------
-  console.log("\n[3/3] Sensitivity Feature Invariance Verification (HIGH vs STANDARD vs RELAXED)...");
-  check(tsClosureRuns.length === 3, "Expected 3 sensitivity preset runs for sustained_closure_presets");
+  console.log(
+    "\n[3/3] Sensitivity Feature Invariance Verification (HIGH vs STANDARD vs RELAXED)..."
+  );
+  check(
+    tsClosureRuns.length === 3,
+    "Expected 3 sensitivity preset runs for sustained_closure_presets"
+  );
   if (tsClosureRuns.length === 3) {
     const base = tsClosureRuns[0].frames;
     for (let r = 1; r < tsClosureRuns.length; r++) {
@@ -397,20 +477,30 @@ async function runParityVerification() {
         }
       }
     }
-    console.log("  [OK] Raw ear, mar, perclosPct, pitchDeg, yawDeg, rollDeg are bit-for-bit identical (diff === 0) across all 3 presets.");
+    console.log(
+      "  [OK] Raw ear, mar, perclosPct, pitchDeg, yawDeg, rollDeg are bit-for-bit identical (diff === 0) across all 3 presets."
+    );
   }
 
-  console.log("==========================================================================================================");
+  console.log(
+    "=========================================================================================================="
+  );
   console.log(`Max Observed EAR Diff   : ${maxEarDiff.toExponential(3)} (limit <= 1e-4)`);
   console.log(`Max Observed MAR Diff   : ${maxMarDiff.toExponential(3)} (limit <= 1e-4)`);
-  console.log(`Max Head Angle Diff     : ${maxMatrixDiff.toFixed(4)}° live matrix path (limit <= ${MATRIX_TOLERANCE_DEG}°)`);
-  console.log(`                          ${maxFallbackDiff.toFixed(4)}° landmark fallback (limit <= ${FALLBACK_TOLERANCE_DEG}°)`);
+  console.log(
+    `Max Head Angle Diff     : ${maxMatrixDiff.toFixed(4)}° live matrix path (limit <= ${MATRIX_TOLERANCE_DEG}°)`
+  );
+  console.log(
+    `                          ${maxFallbackDiff.toFixed(4)}° landmark fallback (limit <= ${FALLBACK_TOLERANCE_DEG}°)`
+  );
   console.log(
     `Total Golden Parity Assertions Passed: ${passedAssertions}/${totalAssertions} (${((passedAssertions / Math.max(1, totalAssertions)) * 100).toFixed(2)}%)`
   );
 
   if (failures.length > 0) {
-    console.error(`\n[DriveGuard] Cross-language parity verification FAILED (${failures.length} mismatches).`);
+    console.error(
+      `\n[DriveGuard] Cross-language parity verification FAILED (${failures.length} mismatches).`
+    );
     process.exit(1);
   }
 

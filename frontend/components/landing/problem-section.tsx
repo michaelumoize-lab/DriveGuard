@@ -63,7 +63,9 @@ export function ProblemSection() {
                 Fatigue doesn&apos;t always announce itself.
               </h2>
               <p className="text-sm sm:text-base text-[#9EA39B] leading-relaxed max-w-xl">
-                By the time a tired driver realizes their focus is slipping, reaction windows have already narrowed. DriveGuard continuously monitors subtle ocular and kinematic precursors before a lapse becomes critical.
+                By the time a tired driver realizes their focus is slipping, reaction windows have
+                already narrowed. DriveGuard continuously monitors subtle ocular and kinematic
+                precursors before a lapse becomes critical.
               </p>
             </motion.div>
 
@@ -96,9 +98,7 @@ export function ProblemSection() {
                       <h3 className="font-display text-base font-semibold text-[#F5F3EC]">
                         {signal.title}
                       </h3>
-                      <p className="text-xs text-[#9EA39B] leading-relaxed">
-                        {signal.description}
-                      </p>
+                      <p className="text-xs text-[#9EA39B] leading-relaxed">{signal.description}</p>
                     </div>
                   </motion.div>
                 );

@@ -123,16 +123,32 @@ export function extractSpatialZoneBaselines(
       sample_count: Math.max(0, Math.round(finiteOrDefault(zv.sample_count, 0))),
     };
 
-    if (zv.ear_left_median !== undefined && zv.ear_left_median !== null && Number.isFinite(Number(zv.ear_left_median))) {
+    if (
+      zv.ear_left_median !== undefined &&
+      zv.ear_left_median !== null &&
+      Number.isFinite(Number(zv.ear_left_median))
+    ) {
       entry.ear_left_median = Number(zv.ear_left_median);
     }
-    if (zv.ear_right_median !== undefined && zv.ear_right_median !== null && Number.isFinite(Number(zv.ear_right_median))) {
+    if (
+      zv.ear_right_median !== undefined &&
+      zv.ear_right_median !== null &&
+      Number.isFinite(Number(zv.ear_right_median))
+    ) {
       entry.ear_right_median = Number(zv.ear_right_median);
     }
-    if (zv.blendshape_open_median !== undefined && zv.blendshape_open_median !== null && Number.isFinite(Number(zv.blendshape_open_median))) {
+    if (
+      zv.blendshape_open_median !== undefined &&
+      zv.blendshape_open_median !== null &&
+      Number.isFinite(Number(zv.blendshape_open_median))
+    ) {
       entry.blendshape_open_median = Number(zv.blendshape_open_median);
     }
-    if (zv.confidence_median !== undefined && zv.confidence_median !== null && Number.isFinite(Number(zv.confidence_median))) {
+    if (
+      zv.confidence_median !== undefined &&
+      zv.confidence_median !== null &&
+      Number.isFinite(Number(zv.confidence_median))
+    ) {
       entry.confidence_median = Number(zv.confidence_median);
     }
 
@@ -150,7 +166,8 @@ export function buildDriverProfileDtoPayload(
   driverIdOverride?: string
 ): CalibratedProfilePayload {
   const driverId = driverIdOverride || source.driver_id || source.driverId || "driver_default";
-  const rawZones = (source.zone_baselines ?? source.zoneBaselines) as Record<string, unknown> | null | undefined;
+  const rawZones = (source.zone_baselines ?? source.zoneBaselines) as
+    Record<string, unknown> | null | undefined;
   const poseMeta =
     rawZones && typeof rawZones === "object" && !Array.isArray(rawZones)
       ? (rawZones._poseMetadata as Record<string, unknown> | undefined)
@@ -165,7 +182,10 @@ export function buildDriverProfileDtoPayload(
     : "UNCALIBRATED_DEFAULT";
 
   const centerEarMedian = finiteOrDefault(source.center_ear_median ?? source.centerEarMedian, 0.28);
-  const centerEarMad = finiteOrDefault(source.center_ear_mad_scaled ?? source.centerEarMadScaled, 0.018);
+  const centerEarMad = finiteOrDefault(
+    source.center_ear_mad_scaled ?? source.centerEarMadScaled,
+    0.018
+  );
 
   const rawCalAt = source.calibrated_at ?? source.calibratedAt;
   const calibratedAt =
@@ -177,13 +197,15 @@ export function buildDriverProfileDtoPayload(
           ? new Date().toISOString()
           : null;
 
-  const candidateRotMat = source.neutral_rot_mat ?? source.neutralRotMat ?? poseMeta?.neutral_rot_mat;
+  const candidateRotMat =
+    source.neutral_rot_mat ?? source.neutralRotMat ?? poseMeta?.neutral_rot_mat;
   const neutralRotMat = isValidRotMat(candidateRotMat) ? candidateRotMat : null;
 
   const candidateMirrored =
-    source.calibration_is_mirrored ?? source.calibrationIsMirrored ?? poseMeta?.calibration_is_mirrored;
-  const calibrationIsMirrored =
-    typeof candidateMirrored === "boolean" ? candidateMirrored : null;
+    source.calibration_is_mirrored ??
+    source.calibrationIsMirrored ??
+    poseMeta?.calibration_is_mirrored;
+  const calibrationIsMirrored = typeof candidateMirrored === "boolean" ? candidateMirrored : null;
 
   const rawEngineType = String(source.engine_type ?? source.engineType ?? "PYTHON").toUpperCase();
   const engineType = rawEngineType === "BROWSER" ? "BROWSER" : "PYTHON";

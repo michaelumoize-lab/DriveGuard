@@ -25,12 +25,12 @@ import numpy as np
 
 from backend.app.camera.dashboard.render import render_dashboard_frame
 from backend.app.camera.dashboard.state import DashboardState
-from backend.app.camera.hud.render import draw_diagnostic_hud
 from backend.app.camera.driver_view import render_driver_frame
+from backend.app.camera.hud.render import draw_diagnostic_hud
 from backend.app.camera.positioning_guide import draw_positioning_guide, evaluate_camera_position
 
 LAYOUT_OVERLAY = "overlay"
-LAYOUT_DASHBOARD = "dashboard"   # detailed view
+LAYOUT_DASHBOARD = "dashboard"  # detailed view
 LAYOUT_DRIVER = "driver"
 LAYOUTS = (LAYOUT_OVERLAY, LAYOUT_DASHBOARD, LAYOUT_DRIVER)
 # Layouts drawn on a full-window canvas (sized to the window, not to the camera frame).

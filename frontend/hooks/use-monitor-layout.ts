@@ -33,10 +33,10 @@ export function useMonitorLayout({
   // Layout & UI States (Default to On-Device Browser AI + calm Driver Cockpit)
   const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>(initialRuntimeMode ?? "browser");
   const [viewOrientation, setViewOrientation] = useState<"portrait" | "landscape">(
-    initialOrientation ?? "landscape",
+    initialOrientation ?? "landscape"
   );
   const [consoleMode, setConsoleMode] = useState<"cockpit" | "diagnostics">(
-    initialConsoleMode ?? "cockpit",
+    initialConsoleMode ?? "cockpit"
   );
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>(initialInspectorTab ?? "overview");
   const [framingMode, setFramingMode] = useState<"cover" | "fit">("cover");
@@ -99,7 +99,7 @@ export function useMonitorLayout({
     const detectMobile = (applyOrientation: boolean) => {
       const isSmallScreen = window.innerWidth <= 768;
       const isMobileUA = /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(
-        navigator.userAgent,
+        navigator.userAgent
       );
       const mobile = isSmallScreen || isMobileUA;
       setIsMobileDevice(mobile);

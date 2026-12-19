@@ -32,11 +32,13 @@ const allowedHosts = Array.from(
     [
       "localhost:3000",
       "127.0.0.1:3000",
-      ...(process.env.VERCEL_PROJECT_PRODUCTION_URL ? [process.env.VERCEL_PROJECT_PRODUCTION_URL] : []),
+      ...(process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? [process.env.VERCEL_PROJECT_PRODUCTION_URL]
+        : []),
       ...(process.env.VERCEL_URL ? [process.env.VERCEL_URL] : []),
       ...appHosts,
-    ].filter(Boolean) as string[],
-  ),
+    ].filter(Boolean) as string[]
+  )
 );
 
 export const auth = betterAuth({
@@ -64,11 +66,7 @@ export const auth = betterAuth({
     nextCookies(),
   ],
 
-  trustedOrigins: [
-    APP_URL,
-    "*.vercel.app",
-    "https://*.vercel.app",
-  ],
+  trustedOrigins: [APP_URL, "*.vercel.app", "https://*.vercel.app"],
 
   emailAndPassword: {
     enabled: true,
@@ -96,10 +94,7 @@ export const auth = betterAuth({
               },
             });
           } catch (err) {
-            console.error(
-              "Failed to initialize UserProfile on registration:",
-              err,
-            );
+            console.error("Failed to initialize UserProfile on registration:", err);
           }
         },
       },

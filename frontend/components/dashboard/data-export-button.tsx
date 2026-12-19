@@ -15,8 +15,8 @@ function escapeCsvCell(value: unknown): string {
   const raw = Array.isArray(value)
     ? value.join("; ")
     : typeof value === "object"
-    ? JSON.stringify(value)
-    : String(value);
+      ? JSON.stringify(value)
+      : String(value);
   if (raw.includes(",") || raw.includes('"') || raw.includes("\n")) {
     return `"${raw.replace(/"/g, '""')}"`;
   }

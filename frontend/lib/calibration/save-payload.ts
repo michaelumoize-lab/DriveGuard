@@ -37,7 +37,9 @@ const bounded = (min: number, max: number) => z.number().finite().min(min).max(m
 const engineTypeSchema = z
   .string({ error: "engineType is required: 'BROWSER' or 'PYTHON'" })
   .transform((s) => s.trim().toUpperCase())
-  .pipe(z.enum(["BROWSER", "PYTHON"], { error: "Invalid engineType: must be 'BROWSER' or 'PYTHON'" }));
+  .pipe(
+    z.enum(["BROWSER", "PYTHON"], { error: "Invalid engineType: must be 'BROWSER' or 'PYTHON'" })
+  );
 
 export const calibrationSavePayloadSchema = z
   .looseObject({
@@ -91,15 +93,17 @@ export interface ParsedCalibrationSave {
 }
 
 export type CalibrationSaveParseResult =
-  | { ok: true; value: ParsedCalibrationSave }
-  | { ok: false; error: string };
+  { ok: true; value: ParsedCalibrationSave } | { ok: false; error: string };
 
 export function parseCalibrationSavePayload(body: unknown): CalibrationSaveParseResult {
   const parsed = calibrationSavePayloadSchema.safeParse(body);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const field = issue?.path?.length ? issue.path.join(".") : "payload";
-    return { ok: false, error: `Invalid calibration payload: ${field}: ${issue?.message ?? "invalid"}` };
+    return {
+      ok: false,
+      error: `Invalid calibration payload: ${field}: ${issue?.message ?? "invalid"}`,
+    };
   }
   const payload = parsed.data;
   const temporal = {} as Record<DefaultableField, number>;

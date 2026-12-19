@@ -177,9 +177,7 @@ export async function generateSessionReportPdf(
     color: COLOR_ACCENT,
   });
   page.drawText(
-    sanitizePdfText(
-      `Session ${summary.sessionCode}  |  Verification Code: ${report.shortCode}`
-    ),
+    sanitizePdfText(`Session ${summary.sessionCode}  |  Verification Code: ${report.shortCode}`),
     {
       x: MARGIN_X + 12,
       y: y - 40,
@@ -219,12 +217,7 @@ export async function generateSessionReportPdf(
       "Driver",
       driverName ? sanitizePdfText(driverName) : "Owner record",
     ],
-    [
-      "Start Time",
-      formatUtcTime(summary.startedAt),
-      "End Time",
-      formatUtcTime(summary.endedAt),
-    ],
+    ["Start Time", formatUtcTime(summary.startedAt), "End Time", formatUtcTime(summary.endedAt)],
     [
       "Duration",
       formatDurationHuman(summary.durationSeconds),
@@ -247,9 +240,21 @@ export async function generateSessionReportPdf(
   for (const [l1, v1, l2, v2] of metaRows) {
     ensureSpace(16);
     page.drawText(l1, { x: col1X, y, size: 8.5, font: fontBold, color: COLOR_MUTED });
-    page.drawText(sanitizePdfText(v1), { x: col2X, y, size: 9, font: fontRegular, color: COLOR_TEXT });
+    page.drawText(sanitizePdfText(v1), {
+      x: col2X,
+      y,
+      size: 9,
+      font: fontRegular,
+      color: COLOR_TEXT,
+    });
     page.drawText(l2, { x: col3X, y, size: 8.5, font: fontBold, color: COLOR_MUTED });
-    page.drawText(sanitizePdfText(v2), { x: col4X, y, size: 9, font: fontRegular, color: COLOR_TEXT });
+    page.drawText(sanitizePdfText(v2), {
+      x: col4X,
+      y,
+      size: 9,
+      font: fontRegular,
+      color: COLOR_TEXT,
+    });
     y -= 15;
   }
   y -= 8;
@@ -262,7 +267,10 @@ export async function generateSessionReportPdf(
     ["ATTENTION", formatSecondsPrecise(summary.attentionSeconds, summary.durationSeconds)],
     ["WARNING", formatSecondsPrecise(summary.warningSeconds, summary.durationSeconds)],
     ["CRITICAL", formatSecondsPrecise(summary.criticalSeconds, summary.durationSeconds)],
-    ["DEGRADED / UNAVAILABLE", formatSecondsPrecise(summary.degradedSeconds, summary.durationSeconds)],
+    [
+      "DEGRADED / UNAVAILABLE",
+      formatSecondsPrecise(summary.degradedSeconds, summary.durationSeconds),
+    ],
   ];
 
   for (let i = 0; i < stateRows.length; i++) {
@@ -283,11 +291,7 @@ export async function generateSessionReportPdf(
       size: 8.5,
       font: fontBold,
       color:
-        label === "CRITICAL"
-          ? COLOR_CRITICAL
-          : label === "WARNING"
-            ? COLOR_WARNING
-            : COLOR_TEXT,
+        label === "CRITICAL" ? COLOR_CRITICAL : label === "WARNING" ? COLOR_WARNING : COLOR_TEXT,
     });
     page.drawText(sanitizePdfText(value), {
       x: MARGIN_X + 220,
@@ -313,10 +317,7 @@ export async function generateSessionReportPdf(
       "Total Blinks / Avg Blink Rate",
       `${summary.totalBlinks} blinks${summary.averageBlinkRate !== null ? ` (${summary.averageBlinkRate.toFixed(1)}/min)` : ""}`,
     ],
-    [
-      "Completed Yawns",
-      summary.yawnCount !== null ? String(summary.yawnCount) : "Not recorded",
-    ],
+    ["Completed Yawns", summary.yawnCount !== null ? String(summary.yawnCount) : "Not recorded"],
     [
       "Total Look-Away (Off-Road) Time",
       formatSecondsPrecise(summary.offRoadSeconds, summary.durationSeconds),
@@ -383,10 +384,28 @@ export async function generateSessionReportPdf(
       height: 16,
       color: COLOR_SURFACE,
     });
-    page.drawText("Time (UTC / Offset)", { x: MARGIN_X + 6, y, size: 8, font: fontBold, color: COLOR_MUTED });
+    page.drawText("Time (UTC / Offset)", {
+      x: MARGIN_X + 6,
+      y,
+      size: 8,
+      font: fontBold,
+      color: COLOR_MUTED,
+    });
     page.drawText("Level", { x: MARGIN_X + 128, y, size: 8, font: fontBold, color: COLOR_MUTED });
-    page.drawText("Zone / Metrics", { x: MARGIN_X + 188, y, size: 8, font: fontBold, color: COLOR_MUTED });
-    page.drawText("Reason(s)", { x: MARGIN_X + 312, y, size: 8, font: fontBold, color: COLOR_MUTED });
+    page.drawText("Zone / Metrics", {
+      x: MARGIN_X + 188,
+      y,
+      size: 8,
+      font: fontBold,
+      color: COLOR_MUTED,
+    });
+    page.drawText("Reason(s)", {
+      x: MARGIN_X + 312,
+      y,
+      size: 8,
+      font: fontBold,
+      color: COLOR_MUTED,
+    });
     y -= 17;
 
     for (const alert of alerts) {
@@ -499,10 +518,13 @@ export async function generateSessionReportPdf(
   });
   fy -= 13;
 
-  page.drawText(
-    sanitizePdfText(`Report ID: ${report.id}   |   Short Code: ${report.shortCode}`),
-    { x: MARGIN_X + 12, y: fy, size: 8, font: fontMono, color: COLOR_TEXT }
-  );
+  page.drawText(sanitizePdfText(`Report ID: ${report.id}   |   Short Code: ${report.shortCode}`), {
+    x: MARGIN_X + 12,
+    y: fy,
+    size: 8,
+    font: fontMono,
+    color: COLOR_TEXT,
+  });
   fy -= 11;
 
   page.drawText(
@@ -524,7 +546,13 @@ export async function generateSessionReportPdf(
   }
 
   for (const line of wrapText(REPORT_INTEGRITY_NOTE, fontRegular, 7, textMaxW).slice(0, 3)) {
-    page.drawText(line, { x: MARGIN_X + 12, y: fy, size: 7, font: fontRegular, color: COLOR_MUTED });
+    page.drawText(line, {
+      x: MARGIN_X + 12,
+      y: fy,
+      size: 7,
+      font: fontRegular,
+      color: COLOR_MUTED,
+    });
     fy -= 8.5;
   }
 

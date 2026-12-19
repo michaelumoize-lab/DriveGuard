@@ -15,37 +15,61 @@ Implements:
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Dict, List, Mapping, Optional, Tuple, Union
 
 import numpy as np
 
-from backend.app.features.head_pose import PoseZone, is_valid_rotation_matrix
 from backend.app.ai.pdbp_models import (
     BlinkEventLike,
     DriverBehaviourProfile,
-    ImmutableProfileSnapshot as ImmutableProfileSnapshot,
-    ImmutableZoneBaseline as ImmutableZoneBaseline,
     ZoneBaseline,
-    _pack_bool as _pack_bool,
-    _pack_float as _pack_float,
-    _pack_int as _pack_int,
-    _pack_matrix as _pack_matrix,
-    _pack_str as _pack_str,
-    compute_canonical_profile_fingerprint as compute_canonical_profile_fingerprint,
     compute_median_and_scaled_mad,
-    compute_robust_z as compute_robust_z,
-    create_immutable_profile_snapshot as create_immutable_profile_snapshot,
 )
-from backend.app.features.profile_validation import (
-    compute_perclos_p80_threshold,
-    estimate_closed_fraction,
+from backend.app.ai.pdbp_models import (
+    ImmutableProfileSnapshot as ImmutableProfileSnapshot,
+)
+from backend.app.ai.pdbp_models import (
+    ImmutableZoneBaseline as ImmutableZoneBaseline,
+)
+from backend.app.ai.pdbp_models import (
+    _pack_bool as _pack_bool,
+)
+from backend.app.ai.pdbp_models import (
+    _pack_float as _pack_float,
+)
+from backend.app.ai.pdbp_models import (
+    _pack_int as _pack_int,
+)
+from backend.app.ai.pdbp_models import (
+    _pack_matrix as _pack_matrix,
+)
+from backend.app.ai.pdbp_models import (
+    _pack_str as _pack_str,
+)
+from backend.app.ai.pdbp_models import (
+    compute_canonical_profile_fingerprint as compute_canonical_profile_fingerprint,
+)
+from backend.app.ai.pdbp_models import (
+    compute_robust_z as compute_robust_z,
+)
+from backend.app.ai.pdbp_models import (
+    create_immutable_profile_snapshot as create_immutable_profile_snapshot,
 )
 from backend.app.ai.so3_calibration import (
     NeutralRotationResult as NeutralRotationResult,
+)
+from backend.app.ai.so3_calibration import (
     aggregate_neutral_rotation_matrix,
+)
+from backend.app.ai.so3_calibration import (
     project_onto_so3 as project_onto_so3,
+)
+from backend.app.features.head_pose import PoseZone, is_valid_rotation_matrix
+from backend.app.features.profile_validation import (
+    compute_perclos_p80_threshold,
+    estimate_closed_fraction,
 )
 
 
@@ -206,10 +230,7 @@ class GuidedCalibrationSession:
         self.driver_id = driver_id
         # Fix 11: time-based step completion (None = legacy sample-count completion).
         self.min_collection_sec_by_zone: Optional[Dict[str, float]] = (
-            {
-                (k.value if isinstance(k, PoseZone) else str(k)): float(v)
-                for k, v in min_collection_sec_by_zone.items()
-            }
+            {(k.value if isinstance(k, PoseZone) else str(k)): float(v) for k, v in min_collection_sec_by_zone.items()}
             if min_collection_sec_by_zone is not None
             else None
         )
@@ -394,33 +415,35 @@ class GuidedCalibrationSession:
         Verify whether the driver's head is oriented toward target_zone.
         Returns (is_aligned, feedback_instruction).
         """
-        has_calibrated_reference = (
-            self.existing_profile is not None
-            and (
-                getattr(self.existing_profile, "is_calibrated", False)
-                or getattr(self.existing_profile, "neutral_rot_mat", None) is not None
-                or getattr(self.existing_profile, "neutral_yaw_deg", 0.0) != 0.0
-                or getattr(self.existing_profile, "neutral_pitch_deg", 0.0) != 0.0
-            )
+        has_calibrated_reference = self.existing_profile is not None and (
+            getattr(self.existing_profile, "is_calibrated", False)
+            or getattr(self.existing_profile, "neutral_rot_mat", None) is not None
+            or getattr(self.existing_profile, "neutral_yaw_deg", 0.0) != 0.0
+            or getattr(self.existing_profile, "neutral_pitch_deg", 0.0) != 0.0
         )
 
         if target_zone == PoseZone.CENTER:
-            is_full_calibration_center = (
-                self._step_idx == 0
-                and self.target_zone is None
-                and not self.blink_only_mode
-            )
+            is_full_calibration_center = self._step_idx == 0 and self.target_zone is None and not self.blink_only_mode
             if is_full_calibration_center or (self._step_idx == 0 and not has_calibrated_reference):
                 # Mount-agnostic initial CENTER alignment policy for fresh or full recalibration:
                 # Supports centered PC/laptop webcams (0° yaw, upward tilt up to +22° pitch) AND
                 # off-center vehicle mounts (A-pillar, center console) up to ±32° yaw without
                 # locking the driver into a previous camera's mounting angle.
                 if abs(yaw_deg) > self.initial_center_max_yaw_deg:
-                    return False, f"Look straight ahead: turn face forward (yaw {yaw_deg:+.0f}° > ±{self.initial_center_max_yaw_deg:.0f}°)"
+                    return (
+                        False,
+                        f"Look straight ahead: turn face forward (yaw {yaw_deg:+.0f}° > ±{self.initial_center_max_yaw_deg:.0f}°)",
+                    )
                 if pitch_deg > self.initial_center_max_pitch_deg:
-                    return False, f"Look straight ahead: tilt chin down slightly (pitch {pitch_deg:+.0f}° > +{self.initial_center_max_pitch_deg:.0f}°)"
+                    return (
+                        False,
+                        f"Look straight ahead: tilt chin down slightly (pitch {pitch_deg:+.0f}° > +{self.initial_center_max_pitch_deg:.0f}°)",
+                    )
                 if pitch_deg < self.initial_center_min_pitch_deg:
-                    return False, f"Look straight ahead: lift chin up slightly (pitch {pitch_deg:+.0f}° < {self.initial_center_min_pitch_deg:.0f}°)"
+                    return (
+                        False,
+                        f"Look straight ahead: lift chin up slightly (pitch {pitch_deg:+.0f}° < {self.initial_center_min_pitch_deg:.0f}°)",
+                    )
                 return True, "Holding Steady (Center Roadway)"
             else:
                 # Established reference (recalibration or subsequent step with established reference)
@@ -473,13 +496,19 @@ class GuidedCalibrationSession:
         if target_zone == PoseZone.LEFT_MIRROR:
             # Driver turning left yields positive relative yaw in front-facing camera frame
             if rel_yaw < DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG:
-                return False, f"Turn head left toward Driver Mirror <- (need +{DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG:.0f}°, current {rel_yaw:+.0f}°)"
+                return (
+                    False,
+                    f"Turn head left toward Driver Mirror <- (need +{DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG:.0f}°, current {rel_yaw:+.0f}°)",
+                )
             return True, "Holding Steady (Driver Mirror)"
 
         elif target_zone == PoseZone.RIGHT_MIRROR:
             # Driver turning right yields negative relative yaw in front-facing camera frame
             if rel_yaw > -DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG:
-                return False, f"Turn head right toward Passenger Mirror -> (need -{DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG:.0f}°, current {rel_yaw:+.0f}°)"
+                return (
+                    False,
+                    f"Turn head right toward Passenger Mirror -> (need -{DEFAULT_MIRROR_CALIBRATION_MIN_YAW_DEG:.0f}°, current {rel_yaw:+.0f}°)",
+                )
             return True, "Holding Steady (Passenger Mirror)"
 
         elif target_zone == PoseZone.DASHBOARD:
@@ -750,18 +779,14 @@ class GuidedCalibrationSession:
             if not is_eye_currently_closed and ear_value > 0.12:
                 self._ear_samples_by_zone.setdefault(z_key, []).append(ear_value)
             rem_sec = max(0, int(round(step.duration_sec - self._blink_phase_elapsed_sec)))
-            self._feedback_msg = (
-                f"Natural Blink Stream ({len(self._collected_blinks)} blinks · {rem_sec}s left)"
-            )
+            self._feedback_msg = f"Natural Blink Stream ({len(self._collected_blinks)} blinks · {rem_sec}s left)"
 
         if completed_blink is not None and not is_moving_excessively and abs(rel_yaw) <= 18.0:
             self._collected_blinks.append(completed_blink)
             self._last_blink_duration_ms = completed_blink.duration_ms
 
         wall_elapsed_sec = (
-            (timestamp_ms - self._step_start_ts_ms) / 1000.0
-            if self._step_start_ts_ms is not None
-            else 0.0
+            (timestamp_ms - self._step_start_ts_ms) / 1000.0 if self._step_start_ts_ms is not None else 0.0
         )
         if self._blink_phase_elapsed_sec >= step.duration_sec or wall_elapsed_sec >= (step.duration_sec * 1.15):
             self._step_idx += 1
@@ -852,11 +877,13 @@ class GuidedCalibrationSession:
             #   True and None must be rejected.
             # - Initial bootstrap calibration may use separately agreed guided-protocol rules (not verified closed).
             # - In lateral zones, avoid letting frontal blink classifier falsely classify foreshortened eyes as closed.
-            is_recalibration = (self.existing_profile is not None)
+            is_recalibration = self.existing_profile is not None
             if step.zone == PoseZone.CENTER:
-                eye_open_for_baseline = (is_eye_currently_closed is False) if is_recalibration else (is_eye_currently_closed is not True)
+                eye_open_for_baseline = (
+                    (is_eye_currently_closed is False) if is_recalibration else (is_eye_currently_closed is not True)
+                )
             else:
-                eye_open_for_baseline = (ear_value >= min_ear_val)
+                eye_open_for_baseline = ear_value >= min_ear_val
 
             # Tri-state geometric validity for open EAR accumulation:
             # - False: strictly rejected (never treated as open)
@@ -868,8 +895,12 @@ class GuidedCalibrationSession:
                 self._ear_samples_by_zone[z_key].append(ear_value)
                 self._ear_left_by_zone[z_key].append(left_ear if left_ear is not None else ear_value)
                 self._ear_right_by_zone[z_key].append(right_ear if right_ear is not None else ear_value)
-                self._blendshape_by_zone[z_key].append(blendshape_blink_mean if blendshape_blink_mean is not None else 0.05)
-                self._confidence_by_zone[z_key].append(landmark_confidence if landmark_confidence is not None else geometric_reliability)
+                self._blendshape_by_zone[z_key].append(
+                    blendshape_blink_mean if blendshape_blink_mean is not None else 0.05
+                )
+                self._confidence_by_zone[z_key].append(
+                    landmark_confidence if landmark_confidence is not None else geometric_reliability
+                )
 
             if step.zone == PoseZone.CENTER:
                 center_samples = self._ear_samples_by_zone[z_key]
@@ -906,11 +937,7 @@ class GuidedCalibrationSession:
             should_advance = current_samples >= zone_target
             # Timeout safety guard: elapsed-time budget based on step.duration_sec and timestamp_ms
             step_budget_sec = step.duration_sec
-        elapsed_sec = (
-            (timestamp_ms - self._step_start_ts_ms) / 1000.0
-            if self._step_start_ts_ms is not None
-            else 0.0
-        )
+        elapsed_sec = (timestamp_ms - self._step_start_ts_ms) / 1000.0 if self._step_start_ts_ms is not None else 0.0
         time_expired = elapsed_sec >= step_budget_sec
         if time_expired and not should_advance:
             if current_samples >= min_required:
@@ -994,7 +1021,11 @@ class GuidedCalibrationSession:
             next_zone_name = (
                 "Dashboard"
                 if next_step.zone == PoseZone.DASHBOARD
-                else ("2-Min Blink Stream" if next_step.step_type == "BLINK_CADENCE" else next_step.zone.value.replace("_", " ").title())
+                else (
+                    "2-Min Blink Stream"
+                    if next_step.step_type == "BLINK_CADENCE"
+                    else next_step.zone.value.replace("_", " ").title()
+                )
             )
             self._grace_until_ts_ms = timestamp_ms + (self._inter_zone_grace_sec * 1000.0)
             self._grace_zone_name = next_zone_name
@@ -1006,15 +1037,12 @@ class GuidedCalibrationSession:
         Trim the initial 0.75 s settle window after CENTER starts (hand/head motion
         right after pressing 'c') whenever enough steady post-settle candidates remain.
         """
-        if (
-            self._center_step_start_ts_ms is not None
-            and len(self._candidate_rot_timestamps_ms) == len(self._candidate_rot_mats)
+        if self._center_step_start_ts_ms is not None and len(self._candidate_rot_timestamps_ms) == len(
+            self._candidate_rot_mats
         ):
             cutoff_ms = self._center_step_start_ts_ms + 750.0
             trimmed = [
-                m
-                for ts, m in zip(self._candidate_rot_timestamps_ms, self._candidate_rot_mats)
-                if ts >= cutoff_ms
+                m for ts, m in zip(self._candidate_rot_timestamps_ms, self._candidate_rot_mats) if ts >= cutoff_ms
             ]
             if len(trimmed) >= min_rot_inliers:
                 return trimmed
@@ -1038,31 +1066,21 @@ class GuidedCalibrationSession:
         step = self.current_step if self.steps else None
         phase_type = step.step_type if step else "SPATIAL_ZONE"
         target_dur = step.duration_sec if step else 5.0
-        elapsed = (
-            self._blink_phase_elapsed_sec
-            if phase_type == "BLINK_CADENCE"
-            else 0.0
-        )
+        elapsed = self._blink_phase_elapsed_sec if phase_type == "BLINK_CADENCE" else 0.0
         n_blinks = len(self._collected_blinks)
         active_min = max(0.15, elapsed / 60.0) if elapsed > 0 else 0.25
         live_rate = float(np.clip(n_blinks / active_min, 0.0, 60.0)) if n_blinks > 0 else 0.0
-        med_dur = (
-            float(np.median([b.duration_ms for b in self._collected_blinks]))
-            if n_blinks > 0
-            else None
-        )
-        med_rcr = (
-            float(np.median([b.rcr for b in self._collected_blinks]))
-            if n_blinks > 0
-            else None
-        )
+        med_dur = float(np.median([b.duration_ms for b in self._collected_blinks])) if n_blinks > 0 else None
+        med_rcr = float(np.median([b.rcr for b in self._collected_blinks])) if n_blinks > 0 else None
         return {
             "phase_type": phase_type,
             "elapsed_sec": round(elapsed, 1),
             "target_duration_sec": round(target_dur, 1),
             "collected_blinks_count": n_blinks,
             "live_blink_rate_per_min": round(live_rate, 1),
-            "last_blink_duration_ms": round(self._last_blink_duration_ms, 1) if self._last_blink_duration_ms is not None else None,
+            "last_blink_duration_ms": round(self._last_blink_duration_ms, 1)
+            if self._last_blink_duration_ms is not None
+            else None,
             "live_median_blink_duration_ms": round(med_dur, 1) if med_dur is not None else None,
             "live_median_blink_rcr": round(med_rcr, 2) if med_rcr is not None else None,
         }
@@ -1086,7 +1104,7 @@ class GuidedCalibrationSession:
                 if self._blink_phase_elapsed_sec >= 10.0
                 else max(15.0, sum(s.duration_sec for s in self.steps))
             )
-            overall_rate = (len(self._collected_blinks) / max(0.20, observed_sec / 60.0))
+            overall_rate = len(self._collected_blinks) / max(0.20, observed_sec / 60.0)
 
             ibi_rates: List[float] = []
             for idx in range(1, len(self._collected_blinks)):
@@ -1240,7 +1258,9 @@ class GuidedCalibrationSession:
             blink_amplitude_median=amp_med,
             temporal_blinks_sampled=self.blinks_sampled,
             temporal_window_sec=round(
-                self._blink_phase_elapsed_sec if self.include_blink_baseline else sum(s.duration_sec for s in self.steps),
+                self._blink_phase_elapsed_sec
+                if self.include_blink_baseline
+                else sum(s.duration_sec for s in self.steps),
                 1,
             ),
             version=1,
@@ -1300,12 +1320,8 @@ class GuidedCalibrationSession:
                 confs = self._confidence_by_zone.get(zk, [])
                 conf_med = float(np.median(confs)) if confs else 0.85
 
-                pitch_med, _ = compute_median_and_scaled_mad(
-                    self._pitch_samples_by_zone.get(zk, [0.0]), min_floor=1.5
-                )
-                yaw_med, _ = compute_median_and_scaled_mad(
-                    self._yaw_samples_by_zone.get(zk, [0.0]), min_floor=1.5
-                )
+                pitch_med, _ = compute_median_and_scaled_mad(self._pitch_samples_by_zone.get(zk, [0.0]), min_floor=1.5)
+                yaw_med, _ = compute_median_and_scaled_mad(self._yaw_samples_by_zone.get(zk, [0.0]), min_floor=1.5)
                 zone_baselines[zk] = ZoneBaseline(
                     zone=zk,
                     ear_median=ear_med,
@@ -1369,9 +1385,7 @@ class GuidedCalibrationSession:
             self.is_completed = True
             return self.existing_profile
         else:
-            self.rejection_reason = (
-                f"REJECTED_CALIBRATION_FAILED: No valid baseline generated for zone '{tz_str}'."
-            )
+            self.rejection_reason = f"REJECTED_CALIBRATION_FAILED: No valid baseline generated for zone '{tz_str}'."
             return None
 
     def _backfill_unmeasured_zones(
@@ -1385,9 +1399,7 @@ class GuidedCalibrationSession:
             center_ears = self._ear_samples_by_zone.get(center_key, [])
             ear_med = float(np.median(center_ears)) if center_ears else 0.28
             ear_mad = (
-                float(np.median(np.abs(np.array(center_ears) - ear_med))) * 1.4826
-                if len(center_ears) > 1
-                else 0.015
+                float(np.median(np.abs(np.array(center_ears) - ear_med))) * 1.4826 if len(center_ears) > 1 else 0.015
             )
             zone_baselines[center_key] = ZoneBaseline(
                 zone=center_key,
@@ -1453,9 +1465,7 @@ class GuidedCalibrationSession:
             )
         return center_zb, estimated_zones
 
-    def _calibration_mode_label(
-        self, zone_baselines: Dict[str, ZoneBaseline], estimated_zones: List[str]
-    ) -> str:
+    def _calibration_mode_label(self, zone_baselines: Dict[str, ZoneBaseline], estimated_zones: List[str]) -> str:
         """Name the calibration mode after the zones actually measured (G6)."""
         cal_mode = (
             "FOUR_ZONE_PLUS_BLINK"
@@ -1507,10 +1517,7 @@ class GuidedCalibrationSession:
                     )
                     return False, None
             except Exception as e:
-                self.quality_warnings.append(
-                    f"ROTATION_ERROR: Neutral head pose rotation aggregation error: {e}"
-                )
+                self.quality_warnings.append(f"ROTATION_ERROR: Neutral head pose rotation aggregation error: {e}")
                 self.rejection_reason = f"REJECTED_HEAD_POSE_INSTABILITY: {e}"
                 return False, None
         return True, neutral_rot_mat
-

@@ -99,14 +99,10 @@ def aggregate_neutral_rotation_matrix(
             raise ValueError(f"Candidate rotation matrix at index {idx} is malformed: {e}")
 
         if arr.shape != (3, 3):
-            raise ValueError(
-                f"Candidate rotation matrix at index {idx} has invalid shape {arr.shape}; expected (3, 3)"
-            )
+            raise ValueError(f"Candidate rotation matrix at index {idx} has invalid shape {arr.shape}; expected (3, 3)")
 
         if not np.all(np.isfinite(arr)):
-            raise ValueError(
-                f"Candidate rotation matrix at index {idx} contains non-finite values (NaN or Inf)"
-            )
+            raise ValueError(f"Candidate rotation matrix at index {idx} contains non-finite values (NaN or Inf)")
 
         if not np.allclose(arr.T @ arr, ident, atol=1e-3):
             raise ValueError(f"Candidate rotation matrix at index {idx} is not orthogonal")
@@ -169,7 +165,7 @@ def aggregate_neutral_rotation_matrix(
 
     # Diagnostic inlier dispersion metrics
     if inlier_count > 0:
-        inlier_rms_deg = float(np.sqrt(np.mean(inlier_residuals ** 2)))
+        inlier_rms_deg = float(np.sqrt(np.mean(inlier_residuals**2)))
         inlier_res_med = float(np.median(inlier_residuals))
         inlier_mad_deg = float(np.median(np.abs(inlier_residuals - inlier_res_med))) * 1.4826
     else:

@@ -16,12 +16,7 @@ export interface SanitizedSessionEndAggregates {
 const MAX_FALLBACK_SESSION_SECONDS = 86400; // 24 hours
 const MAX_YAWN_COUNT = 10000;
 
-export function sanitizeNum(
-  val: unknown,
-  fallback: number,
-  min?: number,
-  max?: number
-): number {
+export function sanitizeNum(val: unknown, fallback: number, min?: number, max?: number): number {
   const n = Number(val);
   if (!Number.isFinite(n)) return fallback;
   if (min !== undefined && n < min) return min;
@@ -46,11 +41,7 @@ function sanitizeOptionalNum(
   return Number(clamped.toFixed(decimals));
 }
 
-function sanitizeOptionalInt(
-  val: unknown,
-  min: number,
-  max: number
-): number | null {
+function sanitizeOptionalInt(val: unknown, min: number, max: number): number | null {
   if (val === undefined || val === null || val === "") {
     return null;
   }

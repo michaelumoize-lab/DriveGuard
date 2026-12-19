@@ -4,10 +4,10 @@ Provides facial landmark localization, head posture, and eye/mouth contour track
 """
 
 from backend.app.vision.face_landmarker import (
+    DriveGuardFaceLandmarker,
     FaceLandmarkerConfig,
     FaceLandmarkResult,
     FaceLandmarkStatus,
-    DriveGuardFaceLandmarker,
     NormalizedLandmark,
 )
 

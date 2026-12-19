@@ -68,13 +68,30 @@ RIGHT_IRIS_POINTS = (473, 474, 475, 476, 477)
 
 # Lips contour
 LIPS_OUTER_CONTOUR = (
-    61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291,
-    308, 324, 318, 402, 317, 14, 87, 178, 88, 95, 78
+    61,
+    146,
+    91,
+    181,
+    84,
+    17,
+    314,
+    405,
+    321,
+    375,
+    291,
+    308,
+    324,
+    318,
+    402,
+    317,
+    14,
+    87,
+    178,
+    88,
+    95,
+    78,
 )
-LIPS_INNER_CONTOUR = (
-    78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308,
-    324, 318, 402, 317, 14, 87, 178, 88, 95
-)
+LIPS_INNER_CONTOUR = (78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95)
 
 # 6-DoF Head Pose Canonical Anchor Points (used by SolvePnP in Phase 5)
 POSE_ANCHORS = {
@@ -88,18 +105,18 @@ POSE_ANCHORS = {
 
 # Official Google Cloud Storage URL for Face Landmarker Task Bundle
 OFFICIAL_MODEL_URL = (
-    "https://storage.googleapis.com/mediapipe-models/face_landmarker/"
-    "face_landmarker/float16/1/face_landmarker.task"
+    "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
 )
 
 
 class FaceLandmarkStatus(str, Enum):
     """Categorical classification of facial tracking quality."""
-    TRACKING = "TRACKING"                    # Face locked with 478 3D landmarks
-    OCCLUDED_OR_MARGINAL = "MARGINAL"        # Face present but marginal confidence (< 0.5)
-    FACE_LOST_GRACE = "FACE_LOST_GRACE"      # Brief face loss within grace window (< grace_timeout)
+
+    TRACKING = "TRACKING"  # Face locked with 478 3D landmarks
+    OCCLUDED_OR_MARGINAL = "MARGINAL"  # Face present but marginal confidence (< 0.5)
+    FACE_LOST_GRACE = "FACE_LOST_GRACE"  # Brief face loss within grace window (< grace_timeout)
     INSUFFICIENT_DATA = "INSUFFICIENT_DATA"  # Driver not visible or prolonged occlusion
-    CAMERA_FAULT = "CAMERA_FAULT"            # Empty or invalid video frame
+    CAMERA_FAULT = "CAMERA_FAULT"  # Empty or invalid video frame
 
 
 @dataclass(frozen=True)
@@ -109,6 +126,7 @@ class NormalizedLandmark:
     x, y are in range [0.0, 1.0] relative to frame width and height.
     z represents depth relative to the midpoint between the eyes.
     """
+
     x: float
     y: float
     z: float
@@ -119,6 +137,7 @@ class FaceLandmarkResult:
     """
     Structured, immutable result of real-time facial landmark localization.
     """
+
     has_face: bool
     landmarks: Tuple[NormalizedLandmark, ...]
     presence_confidence: float
@@ -151,6 +170,7 @@ class FaceLandmarkerConfig:
     """
     Runtime configuration for MediaPipe Face Landmarker.
     """
+
     model_path: Optional[Path] = None
     min_face_detection_confidence: float = 0.5
     min_face_presence_confidence: float = 0.5
@@ -180,7 +200,7 @@ class DriveGuardFaceLandmarker:
     def __init__(self, config: Optional[FaceLandmarkerConfig] = None) -> None:
         """
         Initialize the face landmarker adapter.
-        
+
         Args:
             config: Optional FaceLandmarkerConfig instance (uses defaults if omitted).
         """
@@ -233,12 +253,14 @@ class DriveGuardFaceLandmarker:
 
         # Standard repository search locations
         repo_root = Path(__file__).resolve().parents[3]
-        candidate_paths.extend([
-            repo_root / "backend" / "weights" / "face_landmarker.task",
-            repo_root / "weights" / "face_landmarker.task",
-            Path.cwd() / "backend" / "weights" / "face_landmarker.task",
-            Path.cwd() / "weights" / "face_landmarker.task",
-        ])
+        candidate_paths.extend(
+            [
+                repo_root / "backend" / "weights" / "face_landmarker.task",
+                repo_root / "weights" / "face_landmarker.task",
+                Path.cwd() / "backend" / "weights" / "face_landmarker.task",
+                Path.cwd() / "weights" / "face_landmarker.task",
+            ]
+        )
 
         for path in candidate_paths:
             if path.is_file() and path.stat().st_size >= 100_000:
@@ -249,7 +271,9 @@ class DriveGuardFaceLandmarker:
         target_path = repo_root / "backend" / "weights" / "face_landmarker.task"
         target_path.parent.mkdir(parents=True, exist_ok=True)
         temp_path = target_path.with_name(f"{target_path.stem}.{uuid.uuid4().hex}.tmp")
-        logger.info("Model not found locally. Downloading official MediaPipe Face Landmarker bundle to %s...", target_path)
+        logger.info(
+            "Model not found locally. Downloading official MediaPipe Face Landmarker bundle to %s...", target_path
+        )
         try:
             req = urllib.request.Request(
                 OFFICIAL_MODEL_URL,
@@ -288,11 +312,7 @@ class DriveGuardFaceLandmarker:
             RunningMode,
         )
 
-        delegate_enum = (
-            BaseOptions.Delegate.GPU
-            if self._config.delegate.upper() == "GPU"
-            else BaseOptions.Delegate.CPU
-        )
+        delegate_enum = BaseOptions.Delegate.GPU if self._config.delegate.upper() == "GPU" else BaseOptions.Delegate.CPU
 
         base_options = BaseOptions(
             model_asset_path=str(self._resolved_model_path),
@@ -356,10 +376,7 @@ class DriveGuardFaceLandmarker:
         lm_r = raw_landmarks[263]
         lm_top = raw_landmarks[10]
         lm_bot = raw_landmarks[152]
-        if not all(
-            math.isfinite(v)
-            for v in (lm_l.x, lm_l.y, lm_r.x, lm_r.y, lm_top.y, lm_bot.y)
-        ):
+        if not all(math.isfinite(v) for v in (lm_l.x, lm_l.y, lm_r.x, lm_r.y, lm_top.y, lm_bot.y)):
             return 0.0
 
         iod = math.hypot(float(lm_r.x) - float(lm_l.x), float(lm_r.y) - float(lm_l.y))
@@ -384,12 +401,12 @@ class DriveGuardFaceLandmarker:
     ) -> FaceLandmarkResult:
         """
         Execute facial landmark localization on a frame.
-        
+
         Args:
             input_data: A FramePacket object or raw BGR/RGB NumPy image array.
             timestamp_ms: Optional millisecond timestamp (extracted automatically if FramePacket is provided).
             color_format: Channel order ('BGR' default; 'RGB' bypasses BGR->RGB cv2.cvtColor).
-            
+
         Returns:
             FaceLandmarkResult containing 478 3D landmarks, confidence, and status.
         """
@@ -459,9 +476,7 @@ class DriveGuardFaceLandmarker:
             # Check if at least one face was detected
             if detection_result.face_landmarks and len(detection_result.face_landmarks) > 0:
                 raw_landmarks = detection_result.face_landmarks[0]
-                landmarks_tuple = tuple(
-                    NormalizedLandmark(x=lm.x, y=lm.y, z=lm.z) for lm in raw_landmarks
-                )
+                landmarks_tuple = tuple(NormalizedLandmark(x=lm.x, y=lm.y, z=lm.z) for lm in raw_landmarks)
                 self._last_face_seen_ms = inferred_ms
                 self._last_face_seen_time = now_sec
                 self._total_face_hits += 1
@@ -533,14 +548,14 @@ class DriveGuardFaceLandmarker:
     ) -> np.ndarray:
         """
         Render facial landmark overlays directly onto a BGR frame.
-        
+
         Args:
             frame: OpenCV BGR NumPy image array.
             result: FaceLandmarkResult returned by .detect().
             draw_mesh: If True, draws all 468 facial mesh points.
             draw_eyes: If True, draws left and right eye contours in cyan.
             draw_irises: If True, draws left and right iris centers in bright green.
-            
+
         Returns:
             The annotated BGR frame.
         """

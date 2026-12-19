@@ -15,9 +15,9 @@ from backend.app.camera.frame_quality import FrameQualityResult, QualityStatus
 from backend.app.camera.hud.drawing import (
     alert_background,
     blend_rect,
-    draw_progress_bar,
     blend_rounded_rect,
     draw_pill,
+    draw_progress_bar,
     put_fitted_text,
     truncate_middle,
     wrap_text_lines,
@@ -114,7 +114,18 @@ def draw_top_bar(
         rec_s = int(rec_elapsed % 60)
         rec_txt = f"REC {rec_m:02d}:{rec_s:02d}"
         bx1, _, _, _ = draw_pill(
-            canvas, rec_txt, cur_x, cy, RED, RED_BG, border_color=RED, scale=0.38, pad_x=8, pad_y=4, align="right", dot_color=RED
+            canvas,
+            rec_txt,
+            cur_x,
+            cy,
+            RED,
+            RED_BG,
+            border_color=RED,
+            scale=0.38,
+            pad_x=8,
+            pad_y=4,
+            align="right",
+            dot_color=RED,
         )
         cur_x = bx1 - 8
 
@@ -145,7 +156,17 @@ def draw_top_bar(
     # A missing audio device is safety-critical: always draw that badge.
     if (not audio_available) or cur_x - (aw + 26) > left_reserved:
         bx1, _, _, _ = draw_pill(
-            canvas, aud_txt, cur_x, cy, aud_fg, aud_bg, border_color=aud_border, scale=0.38, pad_x=8, pad_y=4, align="right"
+            canvas,
+            aud_txt,
+            cur_x,
+            cy,
+            aud_fg,
+            aud_bg,
+            border_color=aud_border,
+            scale=0.38,
+            pad_x=8,
+            pad_y=4,
+            align="right",
         )
         cur_x = bx1 - 8
 
@@ -157,7 +178,17 @@ def draw_top_bar(
     (mw, _), _ = cv2.getTextSize(mode_txt, FONT, 0.38, 1)
     if cur_x - (mw + 24) > left_reserved + 12:
         bx1, _, _, _ = draw_pill(
-            canvas, mode_txt, cur_x, cy, mode_fg, mode_bg, border_color=mode_border, scale=0.38, pad_x=8, pad_y=4, align="right"
+            canvas,
+            mode_txt,
+            cur_x,
+            cy,
+            mode_fg,
+            mode_bg,
+            border_color=mode_border,
+            scale=0.38,
+            pad_x=8,
+            pad_y=4,
+            align="right",
         )
         cur_x = bx1 - 8
 
@@ -385,7 +416,16 @@ def draw_diagnostics_drawer(
     drawer_w = 310 if width >= 960 else 236
     inner_w_est = drawer_w - 24
     reason_lines_est = (
-        len(wrap_text_lines(f"Reason: {active_reason_text or assessment.primary_reason_text}", FONT, 0.36, inner_w_est, 1, max_lines=3))
+        len(
+            wrap_text_lines(
+                f"Reason: {active_reason_text or assessment.primary_reason_text}",
+                FONT,
+                0.36,
+                inner_w_est,
+                1,
+                max_lines=3,
+            )
+        )
         if assessment is not None
         else 0
     )
@@ -444,7 +484,9 @@ def draw_diagnostics_drawer(
             pts.append((px, py))
         cv2.polylines(canvas, [np.array(pts, dtype=np.int32)], False, SKY, 1, cv2.LINE_AA)
     else:
-        put_fitted_text(canvas, "EAR waveform (waiting...)", sx1 + 8, sy1 + spark_h // 2 + 4, FONT, 0.33, TEXT_DIM, inner_w - 12, 1)
+        put_fitted_text(
+            canvas, "EAR waveform (waiting...)", sx1 + 8, sy1 + spark_h // 2 + 4, FONT, 0.33, TEXT_DIM, inner_w - 12, 1
+        )
 
     cur_y = sy2 + 16
     line_step = 18

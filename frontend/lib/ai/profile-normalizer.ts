@@ -11,7 +11,7 @@
 
 import { isValidRotationMatrix } from "./head-pose";
 import { computeZoneThresholds } from "./pdbp-calibration";
-import { DriverBehaviourProfileData, PoseZone, ZoneBaselineData } from "./types";
+import { type DriverBehaviourProfileData, PoseZone, type ZoneBaselineData } from "./types";
 
 export interface ZoneThresholdPair {
   closureThreshold: number;
@@ -75,7 +75,10 @@ function normalizeZoneEntry(zoneKey: string, rawVal: unknown): ZoneBaselineData 
     zone: zoneKey,
     earMedian,
     earMadScaled,
-    pitchMedianDeg: finiteOrDefault(z.pitchMedianDeg ?? z.pitch_median_deg ?? z.pitch_deg_median, 0.0),
+    pitchMedianDeg: finiteOrDefault(
+      z.pitchMedianDeg ?? z.pitch_median_deg ?? z.pitch_deg_median,
+      0.0
+    ),
     yawMedianDeg: finiteOrDefault(z.yawMedianDeg ?? z.yaw_median_deg ?? z.yaw_deg_median, 0.0),
     sampleCount: Math.max(0, Math.round(finiteOrDefault(z.sampleCount ?? z.sample_count, 0))),
   };
@@ -107,9 +110,7 @@ export function normalizeDriverProfile(raw: unknown): NormalizedDriverProfile {
 
   const src = raw as Record<string, unknown>;
 
-  const rawCalibrationMode = String(
-    src.calibrationMode ?? src.calibration_mode ?? ""
-  ).trim();
+  const rawCalibrationMode = String(src.calibrationMode ?? src.calibration_mode ?? "").trim();
   const explicitIsCalibrated =
     src.isCalibrated !== undefined
       ? Boolean(src.isCalibrated)
@@ -244,11 +245,8 @@ export function normalizeDriverProfile(raw: unknown): NormalizedDriverProfile {
     src.neutralRotMat ?? src.neutral_rot_mat ?? poseMeta?.neutral_rot_mat
   );
   const rawMirrored =
-    src.calibrationIsMirrored ??
-    src.calibration_is_mirrored ??
-    poseMeta?.calibration_is_mirrored;
-  const calibrationIsMirrored =
-    typeof rawMirrored === "boolean" ? rawMirrored : null;
+    src.calibrationIsMirrored ?? src.calibration_is_mirrored ?? poseMeta?.calibration_is_mirrored;
+  const calibrationIsMirrored = typeof rawMirrored === "boolean" ? rawMirrored : null;
 
   const rawEngine = String(src.engineType ?? src.engine_type ?? "BROWSER").toUpperCase();
   const engineType = rawEngine === "PYTHON" ? "PYTHON" : "BROWSER";
@@ -283,24 +281,15 @@ export function normalizeDriverProfile(raw: unknown): NormalizedDriverProfile {
       src.blinkDurationMedianMs ?? src.blink_duration_median_ms,
       235.0
     ),
-    blinkDurationMadMs: finiteOrDefault(
-      src.blinkDurationMadMs ?? src.blink_duration_mad_ms,
-      40.0
-    ),
+    blinkDurationMadMs: finiteOrDefault(src.blinkDurationMadMs ?? src.blink_duration_mad_ms, 40.0),
     blinkRcrMedian: finiteOrDefault(src.blinkRcrMedian ?? src.blink_rcr_median, 0.95),
     blinkRcrMad: finiteOrDefault(src.blinkRcrMad ?? src.blink_rcr_mad, 0.18),
     blinkFreqMedianPerMin: finiteOrDefault(
       src.blinkFreqMedianPerMin ?? src.blink_freq_median_per_min,
       16.0
     ),
-    blinkFreqMadPerMin: finiteOrDefault(
-      src.blinkFreqMadPerMin ?? src.blink_freq_mad_per_min,
-      4.5
-    ),
-    baselinePerclosPct: finiteOrDefault(
-      src.baselinePerclosPct ?? src.baseline_perclos_pct,
-      3.5
-    ),
+    blinkFreqMadPerMin: finiteOrDefault(src.blinkFreqMadPerMin ?? src.blink_freq_mad_per_min, 4.5),
+    baselinePerclosPct: finiteOrDefault(src.baselinePerclosPct ?? src.baseline_perclos_pct, 3.5),
     blinkAmplitudeMedian: finiteOrDefault(
       src.blinkAmplitudeMedian ?? src.blink_amplitude_median,
       0.14
@@ -309,10 +298,7 @@ export function normalizeDriverProfile(raw: unknown): NormalizedDriverProfile {
       0,
       Math.round(finiteOrDefault(src.temporalBlinksSampled ?? src.temporal_blinks_sampled, 0))
     ),
-    temporalWindowSec: finiteOrDefault(
-      src.temporalWindowSec ?? src.temporal_window_sec,
-      120.0
-    ),
+    temporalWindowSec: finiteOrDefault(src.temporalWindowSec ?? src.temporal_window_sec, 120.0),
     sensitivityLevel: String(src.sensitivityLevel ?? src.sensitivity_level ?? "STANDARD"),
     neutralPitchDeg: finiteOrDefault(src.neutralPitchDeg ?? src.neutral_pitch_deg, 0.0),
     neutralYawDeg: finiteOrDefault(src.neutralYawDeg ?? src.neutral_yaw_deg, 0.0),
@@ -320,7 +306,10 @@ export function normalizeDriverProfile(raw: unknown): NormalizedDriverProfile {
     calibrationIsMirrored,
     calibrationReliability: Math.max(
       0.0,
-      Math.min(1.0, finiteOrDefault(src.calibrationReliability ?? src.calibration_reliability, 0.85))
+      Math.min(
+        1.0,
+        finiteOrDefault(src.calibrationReliability ?? src.calibration_reliability, 0.85)
+      )
     ),
     version: Math.max(1, Math.round(finiteOrDefault(src.version, 1))),
     calibratedAt,

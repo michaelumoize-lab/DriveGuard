@@ -14,22 +14,22 @@ import numpy as np
 
 from backend.app.camera.dashboard.drawing import (
     CanvasGeometry,
+    build_status_chips,
     draw_alert_edge,
     draw_bar,
     draw_cached_patch,
     draw_card,
     draw_centered_bar,
     draw_chip_row,
-    fit_text_size,
     draw_glow_frame,
     draw_hotkey_footer,
+    draw_label,
     draw_logo,
-    mix_colors,
-    ratio_color,
     draw_rounded_rect,
     draw_row,
-    build_status_chips,
-    draw_label,
+    fit_text_size,
+    mix_colors,
+    ratio_color,
     wrap_text,
 )
 from backend.app.camera.dashboard.state import DashboardState
@@ -55,9 +55,6 @@ from backend.app.camera.dashboard.theme import (
     MUTED,
     ORANGE,
     PANEL,
-    RECENT_ALERTS_MAX,
-    RECENT_X1,
-    RED,
     R_BLINKS,
     R_EAR,
     R_FRAMEINFO,
@@ -68,6 +65,9 @@ from backend.app.camera.dashboard.theme import (
     R_TIMELINE,
     R_TIMERS,
     R_VIDEO,
+    RECENT_ALERTS_MAX,
+    RECENT_X1,
+    RED,
     SEVERITY_COLORS,
     SUMMARY_TILE_W,
     TEXT,
@@ -81,8 +81,15 @@ def timer_values(frame_res, limits) -> List[Tuple[str, float, float, str, bool]]
     metrics = frame_res.assessment.temporal_metrics
     rows = []
     closure_limit = limits.sustained_closure_ms if limits is not None else 0.0
-    rows.append(("Eyes closed", float(metrics.active_closure_duration_ms), closure_limit,
-                 f"of {closure_limit / 1000.0:.1f} s" if limits is not None else "", False))
+    rows.append(
+        (
+            "Eyes closed",
+            float(metrics.active_closure_duration_ms),
+            closure_limit,
+            f"of {closure_limit / 1000.0:.1f} s" if limits is not None else "",
+            False,
+        )
+    )
     if limits is not None:
         in_mirror = bool(metrics.is_in_mirror_zone) and limits.mirror_suppression_enabled
         off_limit = active_off_road_limit_ms(limits, bool(metrics.is_in_mirror_zone))
@@ -91,8 +98,15 @@ def timer_values(frame_res, limits) -> List[Tuple[str, float, float, str, bool]]
         off_limit, off_caption = 0.0, ""
     rows.append(("Off-road", float(metrics.active_off_road_dwell_ms), off_limit, off_caption, False))
     nodding = bool(metrics.is_nodding_microsleep)
-    rows.append(("Head down", float(metrics.downward_dwell_ms), HEAD_SLUMP_DWELL_LIMIT_MS,
-                 "NODDING" if nodding else f"of {HEAD_SLUMP_DWELL_LIMIT_MS / 1000.0:.1f} s", nodding))
+    rows.append(
+        (
+            "Head down",
+            float(metrics.downward_dwell_ms),
+            HEAD_SLUMP_DWELL_LIMIT_MS,
+            "NODDING" if nodding else f"of {HEAD_SLUMP_DWELL_LIMIT_MS / 1000.0:.1f} s",
+            nodding,
+        )
+    )
     return rows
 
 
@@ -118,8 +132,16 @@ def _build_detailed_base(g: CanvasGeometry, hud_mode: str, hotkeys) -> np.ndarra
 
     vx1, vy1, vx2, vy2 = g.r(R_VIDEO)
     pad = g.n(2)
-    draw_rounded_rect(canvas, vx1 - pad, vy1 - pad, vx2 + pad, vy2 + pad, g.n(13), border=mix_colors(CYAN, BG, 0.25),
-             thickness=max(1, g.n(1.5)))
+    draw_rounded_rect(
+        canvas,
+        vx1 - pad,
+        vy1 - pad,
+        vx2 + pad,
+        vy2 + pad,
+        g.n(13),
+        border=mix_colors(CYAN, BG, 0.25),
+        thickness=max(1, g.n(1.5)),
+    )
 
     draw_card(canvas, g, R_PERCLOS, "PERCLOS  ·  60 S")
     draw_card(canvas, g, R_FRAMEINFO)
@@ -173,10 +195,21 @@ def _draw_status_card(canvas, g: CanvasGeometry, card: StatusCard, state: "Dashb
                 rows.append((line, 14, MUTED, "regular"))
         top = R_STATUS[1] + (138 if card.tag else 120)
         for index, (text, size_d, text_color, role) in enumerate(rows[:max_rows]):
-            draw_label(canvas, g, text, R_STATUS[0] + 16, top + index * 22, size_d, text_color, role,
-               max_w=R_STATUS[2] - R_STATUS[0] - 32)
+            draw_label(
+                canvas,
+                g,
+                text,
+                R_STATUS[0] + 16,
+                top + index * 22,
+                size_d,
+                text_color,
+                role,
+                max_w=R_STATUS[2] - R_STATUS[0] - 32,
+            )
         if card.progress is not None:
-            draw_bar(canvas, g, R_STATUS[0] + 16, R_STATUS[3] - 18, R_STATUS[2] - 16, R_STATUS[3] - 12, card.progress, color)
+            draw_bar(
+                canvas, g, R_STATUS[0] + 16, R_STATUS[3] - 18, R_STATUS[2] - 16, R_STATUS[3] - 12, card.progress, color
+            )
 
     draw_cached_patch(state, canvas, ("status", g, card), (x1 - pad, y1 - pad, x2 + pad, y2 + pad), draw)
 
@@ -237,8 +270,9 @@ def _draw_timers(canvas, g: CanvasGeometry, frame_res, limits) -> None:
         draw_label(canvas, g, f"{value_ms / 1000.0:.1f} s", R_TIMERS[0] + 16, top + 56, 34, color, "display")
         draw_label(canvas, g, caption, R_TIMERS[2] - 16, top + 56, 13, RED if forced else DIM, align="right")
         ratio = 1.0 if forced else (value_ms / limit_ms if limit_ms else 0.0)
-        draw_bar(canvas, g, R_TIMERS[0] + 16, top + 66, R_TIMERS[2] - 16, top + 71, ratio,
-             GREEN if color == TEXT else color)
+        draw_bar(
+            canvas, g, R_TIMERS[0] + 16, top + 66, R_TIMERS[2] - 16, top + 71, ratio, GREEN if color == TEXT else color
+        )
 
 
 def _draw_pose(canvas, g: CanvasGeometry, frame_res) -> None:
@@ -256,8 +290,16 @@ def _draw_pose(canvas, g: CanvasGeometry, frame_res) -> None:
         draw_label(canvas, g, f"{int(round(angle)):+d}°", R_POSE[2] - 16, y, 15, TEXT, "semibold", align="right")
     mar = features.mar
     y = R_POSE[1] + 62 + 3 * 26
-    draw_bar(canvas, g, bar_x1, y - 7, bar_x2, y - 2, min(1.0, float(mar.opening_ratio) / 3.0),
-         AMBER if mar.is_yawn_in_progress else GREEN)
+    draw_bar(
+        canvas,
+        g,
+        bar_x1,
+        y - 7,
+        bar_x2,
+        y - 2,
+        min(1.0, float(mar.opening_ratio) / 3.0),
+        AMBER if mar.is_yawn_in_progress else GREEN,
+    )
     draw_label(canvas, g, f"{mar.mar:.2f}", R_POSE[2] - 16, y, 15, TEXT, "semibold", align="right")
 
 
@@ -291,8 +333,14 @@ def _draw_session_timeline(canvas, g: CanvasGeometry, state: "DashboardState") -
     band_y1, band_y2 = g.y(R_TIMELINE[1] + 38), g.y(R_TIMELINE[1] + 48)
     clock = state.session_clock_s()
     title_w = text_width("SESSION TIMELINE", "semibold", g.font(12.5))
-    draw_text(canvas, f"   {format_mmss(clock)}", g.x(R_TIMELINE[0] + 16) + title_w, g.y(R_TIMELINE[1] + 24),
-              g.font(12.5), DIM)
+    draw_text(
+        canvas,
+        f"   {format_mmss(clock)}",
+        g.x(R_TIMELINE[0] + 16) + title_w,
+        g.y(R_TIMELINE[1] + 24),
+        g.font(12.5),
+        DIM,
+    )
     legend = (("normal", GREEN), ("attention", AMBER), ("warning", ORANGE), ("critical", RED))
     x = x2
     for label, color in reversed(legend):
@@ -309,11 +357,15 @@ def _draw_session_timeline(canvas, g: CanvasGeometry, state: "DashboardState") -
         for start_s, end_s, severity in state.severity_runs:
             sx = x1 + int(width * start_s / clock)
             ex = max(sx + 1, x1 + int(width * end_s / clock))
-            cv2.rectangle(canvas, (sx, band_y1), (min(ex, x2), band_y2 - 1), SEVERITY_COLORS.get(int(severity), GREEN), -1)
+            cv2.rectangle(
+                canvas, (sx, band_y1), (min(ex, x2), band_y2 - 1), SEVERITY_COLORS.get(int(severity), GREEN), -1
+            )
         for mark_s, severity in state.alert_marks:
             mx = x1 + int(width * mark_s / clock)
-            tri = np.array([(mx - g.n(5), band_y1 - g.n(9)), (mx + g.n(5), band_y1 - g.n(9)), (mx, band_y1 - g.n(2))],
-                           dtype=np.int32)
+            tri = np.array(
+                [(mx - g.n(5), band_y1 - g.n(9)), (mx + g.n(5), band_y1 - g.n(9)), (mx, band_y1 - g.n(2))],
+                dtype=np.int32,
+            )
             cv2.fillPoly(canvas, [tri], SEVERITY_COLORS.get(severity, AMBER), cv2.LINE_AA)
     draw_text(canvas, "0:00", x1, g.y(R_TIMELINE[3] - 8), g.font(11), DIM)
     draw_text(canvas, "now", x2, g.y(R_TIMELINE[3] - 8), g.font(11), DIM, "regular", "right")
@@ -327,8 +379,16 @@ def _draw_summary_values(canvas, g: CanvasGeometry, service, state: "DashboardSt
     for index, (key, color) in enumerate(zip(keys, colors)):
         x1, y1, _, _ = _summary_rect(index)
         draw_label(canvas, g, format_mmss(float(aggregates.get(key, 0.0))), x1 + 16, y1 + 72, 32, color, "display")
-    draw_label(canvas, g, f"{state.alerts_raised} raised this session", R_SUMMARY[2] - 16, R_SUMMARY[1] + 28, 12, DIM,
-       align="right")
+    draw_label(
+        canvas,
+        g,
+        f"{state.alerts_raised} raised this session",
+        R_SUMMARY[2] - 16,
+        R_SUMMARY[1] + 28,
+        12,
+        DIM,
+        align="right",
+    )
     x = RECENT_X1 + 16
     if not state.recent_alerts:
         draw_label(canvas, g, "None yet", x, R_SUMMARY[1] + 60, 14, DIM)
@@ -336,8 +396,15 @@ def _draw_summary_values(canvas, g: CanvasGeometry, service, state: "DashboardSt
     for index, alert in enumerate(list(state.recent_alerts)[:RECENT_ALERTS_MAX]):
         y = R_SUMMARY[1] + 54 + index * 22
         time_w = draw_label(canvas, g, format_mmss(alert.clock_s), x, y, 13.5, CYAN, "mono")
-        draw_text(canvas, alert.label, g.x(x) + time_w + g.n(12), g.y(y), g.font(13.5), TEXT,
-                  max_w=g.x(R_SUMMARY[2] - 16) - g.x(x) - time_w - g.n(12))
+        draw_text(
+            canvas,
+            alert.label,
+            g.x(x) + time_w + g.n(12),
+            g.y(y),
+            g.font(13.5),
+            TEXT,
+            max_w=g.x(R_SUMMARY[2] - 16) - g.x(x) - time_w - g.n(12),
+        )
 
 
 def _draw_diagnostics_values(canvas, g: CanvasGeometry, frame_res, service, source) -> None:
@@ -363,13 +430,30 @@ def _draw_diagnostics_values(canvas, g: CanvasGeometry, frame_res, service, sour
     else:
         shadow_txt = f"CNN shadow (research): {shadow.status_label} {shadow.inference_latency_ms:.1f} ms"
     width = R_SUMMARY[2] - R_SUMMARY[0] - 32
-    draw_label(canvas, g, f"{ear_txt}    |    {kin_txt}    |    {shadow_txt}", R_SUMMARY[0] + 16, R_SUMMARY[1] + 54, 13,
-       TEXT, "mono", max_w=width)
+    draw_label(
+        canvas,
+        g,
+        f"{ear_txt}    |    {kin_txt}    |    {shadow_txt}",
+        R_SUMMARY[0] + 16,
+        R_SUMMARY[1] + 54,
+        13,
+        TEXT,
+        "mono",
+        max_w=width,
+    )
     draw_label(canvas, g, perf_txt, R_SUMMARY[0] + 16, R_SUMMARY[1] + 76, 13, MUTED, "mono", max_w=width)
 
 
-def draw_detailed_panels(g: CanvasGeometry, frame_res, service, source, options, state: "DashboardState", card: StatusCard,
-                          limits: Optional[PresetLimits]) -> np.ndarray:
+def draw_detailed_panels(
+    g: CanvasGeometry,
+    frame_res,
+    service,
+    source,
+    options,
+    state: "DashboardState",
+    card: StatusCard,
+    limits: Optional[PresetLimits],
+) -> np.ndarray:
     hotkeys = getattr(options, "hotkeys", None) or LIVE_HOTKEYS
     base_key = (g, "detailed", options.hud_mode, tuple(hotkeys))
     if state._base_canvas is None or state._base_key != base_key:
@@ -401,11 +485,28 @@ def draw_ear_trace(canvas, g: CanvasGeometry, frame_res, state: "DashboardState"
     calibrated = bool(frame_res.calibrated_profile_id)
     if has_face:
         ear = features.ear
-        draw_label(canvas, g, f"{ear.weighted_ear:.2f}", R_EAR[0] + 16, R_EAR[1] + 84, 44, RED if ear.is_closed else TEXT,
-           "display")
+        draw_label(
+            canvas,
+            g,
+            f"{ear.weighted_ear:.2f}",
+            R_EAR[0] + 16,
+            R_EAR[1] + 84,
+            44,
+            RED if ear.is_closed else TEXT,
+            "display",
+        )
         threshold = float(ear.closure_threshold)
-        draw_label(canvas, g, f"thr {threshold:.2f}" if calibrated else "uncalibrated", R_EAR[2] - 16, R_EAR[1] + 28, 13,
-           RED if calibrated else AMBER, "semibold", align="right")
+        draw_label(
+            canvas,
+            g,
+            f"thr {threshold:.2f}" if calibrated else "uncalibrated",
+            R_EAR[2] - 16,
+            R_EAR[1] + 28,
+            13,
+            RED if calibrated else AMBER,
+            "semibold",
+            align="right",
+        )
         draw_label(canvas, g, f"L {ear.left_ear:.2f}", R_EAR[2] - 16, R_EAR[1] + 56, 13, MUTED, align="right")
         draw_label(canvas, g, f"R {ear.right_ear:.2f}", R_EAR[2] - 16, R_EAR[1] + 82, 13, MUTED, align="right")
     else:

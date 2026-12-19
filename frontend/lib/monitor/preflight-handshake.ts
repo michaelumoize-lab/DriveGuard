@@ -9,14 +9,9 @@
  * - In Local Python AI mode ("python-local"), backend connectivity is required.
  */
 
-import { OpticalFrameQuality } from "@/types/camera";
+import { type OpticalFrameQuality } from "@/types/camera";
 
-export type PreFlightSubsystemId =
-  | "camera"
-  | "mediapipe"
-  | "cascade"
-  | "backend"
-  | "audio";
+export type PreFlightSubsystemId = "camera" | "mediapipe" | "cascade" | "backend" | "audio";
 
 export type PreFlightStatus = "pending" | "checking" | "ready" | "failed" | "warning";
 
@@ -157,9 +152,7 @@ export async function runPreFlightHandshake(
   // 4. Persistence & Telemetry Sync Check
   const netStart = performance.now();
   const browserExplicitlyOffline =
-    typeof navigator !== "undefined" &&
-    typeof navigator.onLine === "boolean" &&
-    !navigator.onLine;
+    typeof navigator !== "undefined" && typeof navigator.onLine === "boolean" && !navigator.onLine;
 
   if (isBrowserMode && browserExplicitlyOffline) {
     persistenceMode = "OFFLINE_QUEUED";

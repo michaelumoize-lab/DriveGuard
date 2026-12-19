@@ -58,7 +58,12 @@ test("G8: formatSeverity reads current and legacy stored scores", () => {
   ] as const) {
     assert.equal(severityLevelForScore(score), level, `score ${score}`);
   }
-  assert.deepEqual(formatSeverity(0.67), { level: "WARNING", label: "Warning", step: "2/3", fraction: 2 / 3 });
+  assert.deepEqual(formatSeverity(0.67), {
+    level: "WARNING",
+    label: "Warning",
+    step: "2/3",
+    fraction: 2 / 3,
+  });
   assert.equal(formatSeverity(Number.NaN).level, "NORMAL");
 });
 
@@ -81,12 +86,14 @@ test("G8: telemetry adapter emits the severity scale as risk_score", () => {
     [DrowsinessState.CRITICAL_WARNING, 1.0],
   ];
   for (const [alertState, expected] of cases) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const frame = convertBrowserTelemetryToFrameTelemetry({ ...base, alertState } as any);
+    const frame = convertBrowserTelemetryToFrameTelemetry({ ...base, alertState } as never);
     assert.equal(frame.risk_score, expected, alertState);
   }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const lost = convertBrowserTelemetryToFrameTelemetry({ ...base, hasFace: false, alertState: DrowsinessState.NORMAL } as any);
+  const lost = convertBrowserTelemetryToFrameTelemetry({
+    ...base,
+    hasFace: false,
+    alertState: DrowsinessState.NORMAL,
+  } as never);
   assert.equal(lost.risk_score, 0.0);
 });
 
@@ -100,7 +107,9 @@ test("G8: frontend and backend severity scales match", () => {
   // The browser engine no longer hard-codes 0.95 / 0.65 for queued alerts.
   const engine = read("lib/ai/browser-detection-engine.ts");
   assert.ok(engine.includes("riskScore: severityScoreForState(transition.newState)"));
-  assert.ok(!/riskScore:\s*transition\.newState === ManagedAlertState\.CRITICAL \? 0\.95/.test(engine));
+  assert.ok(
+    !/riskScore:\s*transition\.newState === ManagedAlertState\.CRITICAL \? 0\.95/.test(engine)
+  );
 });
 
 test("G6: profile inspector names estimated (sample_count = 0) zones", () => {

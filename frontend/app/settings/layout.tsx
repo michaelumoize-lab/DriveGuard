@@ -10,11 +10,7 @@ import { DashboardHeaderActions } from "@/components/dashboard/dashboard-header-
 import { WorkspaceBreadcrumb } from "@/components/dashboard/workspace-breadcrumb";
 import { CommandPalette } from "@/components/command-palette";
 
-export default async function SettingsLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession();
 
   if (!session) {
@@ -46,7 +42,10 @@ export default async function SettingsLayout({
             {/* Top Navbar Header aligned seamlessly with Sidebar */}
             <header className="shrink-0 z-30 flex min-h-14 pt-safe items-center justify-between gap-2 border-b border-border bg-background/95 pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] sm:pl-[max(1rem,env(safe-area-inset-left,0px))] sm:pr-[max(1rem,env(safe-area-inset-right,0px))] md:pl-[max(1.5rem,env(safe-area-inset-left,0px))] md:pr-[max(1.5rem,env(safe-area-inset-right,0px))] backdrop-blur-md">
               <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
-                <SidebarTrigger className="text-muted-foreground hover:text-foreground cursor-pointer size-11 md:size-9 shrink-0" aria-label="Toggle Navigation Sidebar" />
+                <SidebarTrigger
+                  className="text-muted-foreground hover:text-foreground cursor-pointer size-11 md:size-9 shrink-0"
+                  aria-label="Toggle Navigation Sidebar"
+                />
                 <WorkspaceBreadcrumb />
               </div>
 
@@ -57,7 +56,11 @@ export default async function SettingsLayout({
               <DashboardHeaderActions criticalAlertsCount={criticalAlertsCount} />
             </header>
 
-            <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto min-h-0 pb-safe px-safe bg-background outline-none">
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className="flex-1 overflow-y-auto min-h-0 pb-safe px-safe bg-background outline-none"
+            >
               {children}
             </main>
 

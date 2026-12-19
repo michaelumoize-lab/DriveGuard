@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { validateCalibrationBiometrics } from "@/lib/calibration/profile-hash";
 import { buildSavedProfileRecord } from "@/lib/calibration/profile-record";
 import { parseCalibrationSavePayload } from "@/lib/calibration/save-payload";
@@ -7,7 +7,8 @@ import { getServerSession } from "@/lib/get-session";
 import { prisma } from "@/lib/prisma";
 
 function parseClientDate(raw: string | number | null | undefined): Date | null {
-  const isUsable = typeof raw === "string" ? raw.trim().length > 0 : typeof raw === "number" && raw > 0;
+  const isUsable =
+    typeof raw === "string" ? raw.trim().length > 0 : typeof raw === "number" && raw > 0;
   if (!isUsable) return null;
   const date = new Date(raw as string | number);
   return Number.isNaN(date.getTime()) ? null : date;

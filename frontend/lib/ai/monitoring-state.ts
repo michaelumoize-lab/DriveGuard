@@ -18,7 +18,7 @@ const ALERT_LEVEL_BY_DROWSINESS: Record<string, AlertLevel> = {
 /** True when the engine has enough signal to say that the driver is alert. */
 export function canJudgeDriver(
   operationalState: string | null | undefined,
-  drowsinessState: string | null | undefined,
+  drowsinessState: string | null | undefined
 ): boolean {
   return (
     operationalState === OperationalState.MONITORING_ACTIVE &&
@@ -32,7 +32,7 @@ export function canJudgeDriver(
  */
 export function resolveMonitoringState(
   operationalState: string | null | undefined,
-  drowsinessState: string | null | undefined,
+  drowsinessState: string | null | undefined
 ): MonitoringState {
   if (
     operationalState !== OperationalState.MONITORING_ACTIVE &&

@@ -57,10 +57,10 @@ from backend.app.vision.face_landmarker import (
     NormalizedLandmark,
 )
 
-
 # ==============================================================================
 # Test Fixtures & Synthetic Landmark Generators
 # ==============================================================================
+
 
 def build_synthetic_landmarks(
     ear_val: float = 0.35,
@@ -85,8 +85,22 @@ def build_synthetic_landmarks(
     # Convert Euler angles (deg) to rotation vector in camera coordinate conventions
     cam_pitch_rad = math.radians(-pitch_deg)
     cam_yaw_rad = math.radians(-yaw_deg)
-    Rx = np.array([[1, 0, 0], [0, math.cos(cam_pitch_rad), -math.sin(cam_pitch_rad)], [0, math.sin(cam_pitch_rad), math.cos(cam_pitch_rad)]], dtype=np.float64)
-    Ry = np.array([[math.cos(cam_yaw_rad), 0, math.sin(cam_yaw_rad)], [0, 1, 0], [-math.sin(cam_yaw_rad), 0, math.cos(cam_yaw_rad)]], dtype=np.float64)
+    Rx = np.array(
+        [
+            [1, 0, 0],
+            [0, math.cos(cam_pitch_rad), -math.sin(cam_pitch_rad)],
+            [0, math.sin(cam_pitch_rad), math.cos(cam_pitch_rad)],
+        ],
+        dtype=np.float64,
+    )
+    Ry = np.array(
+        [
+            [math.cos(cam_yaw_rad), 0, math.sin(cam_yaw_rad)],
+            [0, 1, 0],
+            [-math.sin(cam_yaw_rad), 0, math.cos(cam_yaw_rad)],
+        ],
+        dtype=np.float64,
+    )
     rvec, _ = cv2.Rodrigues(Ry @ Rx)
     tvec = np.array([[0.0], [0.0], [600.0]], dtype=np.float64)
 
@@ -182,32 +196,34 @@ def make_mock_profile(
     if include_peripherals:
         left_ear = 0.140 if corrupt_peripheral else round(center_ear * 0.92, 4)
         left_mad = 0.015 if corrupt_peripheral else center_mad
-        zone_baselines.update({
-            "LEFT_MIRROR": ZoneBaseline(
-                zone="LEFT_MIRROR",
-                ear_median=left_ear,
-                ear_mad_scaled=left_mad,
-                pitch_median_deg=0.0,
-                yaw_median_deg=22.0,
-                sample_count=40,
-            ),
-            "RIGHT_MIRROR": ZoneBaseline(
-                zone="RIGHT_MIRROR",
-                ear_median=round(center_ear * 0.92, 4),
-                ear_mad_scaled=center_mad,
-                pitch_median_deg=0.0,
-                yaw_median_deg=-22.0,
-                sample_count=40,
-            ),
-            "DASHBOARD": ZoneBaseline(
-                zone="DASHBOARD",
-                ear_median=round(center_ear * 0.88, 4),
-                ear_mad_scaled=center_mad,
-                pitch_median_deg=-15.0,
-                yaw_median_deg=0.0,
-                sample_count=40,
-            ),
-        })
+        zone_baselines.update(
+            {
+                "LEFT_MIRROR": ZoneBaseline(
+                    zone="LEFT_MIRROR",
+                    ear_median=left_ear,
+                    ear_mad_scaled=left_mad,
+                    pitch_median_deg=0.0,
+                    yaw_median_deg=22.0,
+                    sample_count=40,
+                ),
+                "RIGHT_MIRROR": ZoneBaseline(
+                    zone="RIGHT_MIRROR",
+                    ear_median=round(center_ear * 0.92, 4),
+                    ear_mad_scaled=center_mad,
+                    pitch_median_deg=0.0,
+                    yaw_median_deg=-22.0,
+                    sample_count=40,
+                ),
+                "DASHBOARD": ZoneBaseline(
+                    zone="DASHBOARD",
+                    ear_median=round(center_ear * 0.88, 4),
+                    ear_mad_scaled=center_mad,
+                    pitch_median_deg=-15.0,
+                    yaw_median_deg=0.0,
+                    sample_count=40,
+                ),
+            }
+        )
 
     return DriverBehaviourProfile(
         driver_id=driver_id,
@@ -230,6 +246,7 @@ def make_mock_profile(
 # ==============================================================================
 # Group 1: Profile States Tests
 # ==============================================================================
+
 
 def test_uncalibrated_pipeline_disables_ocular_classification() -> None:
     """
@@ -437,6 +454,7 @@ def test_all_zones_feasible_per_zone_thresholds_applied() -> None:
 # Group 2: Threshold Calculations & Mathematical Invariants
 # ==============================================================================
 
+
 def test_closure_threshold_exact_pdbp_formula() -> None:
     """
     Verifies exact PDBP closure formula:
@@ -511,8 +529,8 @@ def test_span_invariant_holds_for_all_valid_profiles() -> None:
             c, r, span, is_feasible = compute_zone_thresholds(m, mad)
             if span >= 0.0400:
                 assert c < r, f"Violation c < r for m={m}, mad={mad}: c={c}, r={r}"
-                assert (r - c) >= 0.025 - 1e-9, f"Violation r - c >= 0.025 for m={m}, mad={mad}: r-c={r-c}"
-                assert (m - r) >= 0.015 - 1e-9, f"Violation m - r >= 0.015 for m={m}, mad={mad}: m-r={m-r}"
+                assert (r - c) >= 0.025 - 1e-9, f"Violation r - c >= 0.025 for m={m}, mad={mad}: r-c={r - c}"
+                assert (m - r) >= 0.015 - 1e-9, f"Violation m - r >= 0.015 for m={m}, mad={mad}: m-r={m - r}"
                 assert c >= 0.12 and c <= 0.22
                 assert r <= 0.30
 
@@ -520,6 +538,7 @@ def test_span_invariant_holds_for_all_valid_profiles() -> None:
 # ==============================================================================
 # Group 3: Pipeline Classification & Non-Ocular Feature Preservation
 # ==============================================================================
+
 
 def test_raw_ear_geometric_values_preserved_when_uncalibrated() -> None:
     """
@@ -623,6 +642,7 @@ def test_independent_features_fully_operational_without_profile() -> None:
 # Group 4: Threshold Latching and Mid-Blink Protection
 # ==============================================================================
 
+
 def test_threshold_latch_during_active_blink() -> None:
     """
     Verifies blink-onset threshold latching:
@@ -678,7 +698,9 @@ def test_threshold_update_applied_after_blink_reopening() -> None:
 
     # Step 4: Reopen eyes in LEFT_MIRROR
     extractor.extract(make_landmark_result(build_synthetic_landmarks(ear_val=0.35, yaw_deg=25.0), timestamp_ms=1133.0))
-    f_open = extractor.extract(make_landmark_result(build_synthetic_landmarks(ear_val=0.35, yaw_deg=25.0), timestamp_ms=1166.0))
+    f_open = extractor.extract(
+        make_landmark_result(build_synthetic_landmarks(ear_val=0.35, yaw_deg=25.0), timestamp_ms=1166.0)
+    )
 
     # Once returned to OPEN, pending thresholds are applied
     assert extractor.blink_detector._state == BlinkState.OPEN
@@ -769,6 +791,7 @@ def test_identical_thresholds_across_ear_and_blink_detector() -> None:
 # Group 5: Calibration Lifecycle and Persistence
 # ==============================================================================
 
+
 def test_calibration_sample_targets_and_minimums() -> None:
     """
     Verifies that GuidedCalibrationSession enforces:
@@ -778,7 +801,11 @@ def test_calibration_sample_targets_and_minimums() -> None:
     session = GuidedCalibrationSession(driver_id="driver_calib", four_zone_mode=True)
     assert session.target_samples_per_zone == 45
     for step in session.steps:
-        target = min(40, session.target_samples_per_zone) if step.zone in (PoseZone.LEFT_MIRROR, PoseZone.RIGHT_MIRROR, PoseZone.DASHBOARD) else session.target_samples_per_zone
+        target = (
+            min(40, session.target_samples_per_zone)
+            if step.zone in (PoseZone.LEFT_MIRROR, PoseZone.RIGHT_MIRROR, PoseZone.DASHBOARD)
+            else session.target_samples_per_zone
+        )
         min_req = 18 if step.zone == PoseZone.CENTER else 16
         if step.zone == PoseZone.CENTER:
             assert target == 45
@@ -888,7 +915,9 @@ def test_persistence_roundtrip_preserves_feasibility() -> None:
     extractor = DriverFeatureExtractor(profile=restored_profile)
     assert extractor.is_profile_feasible is True
     assert extractor.is_ocular_active is True
-    assert math.isclose(extractor.active_closure_threshold, profile.zone_baselines["CENTER"].dynamic_closure_threshold, abs_tol=1e-4)
+    assert math.isclose(
+        extractor.active_closure_threshold, profile.zone_baselines["CENTER"].dynamic_closure_threshold, abs_tol=1e-4
+    )
 
     # Clean up test profile from store
     profile_store.delete_profile("roundtrip_driver")

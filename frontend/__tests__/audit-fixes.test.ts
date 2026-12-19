@@ -158,11 +158,11 @@ test("Driver view never says 'Normal' when the driver is not being assessed", ()
         status: resolveMonitorStatus(
           "live",
           normalizeLocalTelemetryPayload({
-          session_id: "s",
-          frame_id: 1,
-          state,
-          drowsiness_state: state === "NORMAL" ? "NORMAL" : "INSUFFICIENT_DATA",
-          operational_state,
+            session_id: "s",
+            frame_id: 1,
+            state,
+            drowsiness_state: state === "NORMAL" ? "NORMAL" : "INSUFFICIENT_DATA",
+            operational_state,
           })
         ),
       })
@@ -234,7 +234,10 @@ test("User B never uploads user A's offline drive; A still can later", async () 
     queueB.enqueueSessionStart(startOf("B"));
     await settle();
     queueB.dispose();
-    assert.deepEqual(sent.map((s) => s.owner), ["user-b"]);
+    assert.deepEqual(
+      sent.map((s) => s.owner),
+      ["user-b"]
+    );
     assert.ok(store.get(`${OFFLINE_STARTS_STORAGE_KEY}:user-a`)?.includes("DRV-A"));
 
     const queueA2 = new OfflineEventQueue({ ownerId: "user-a" });

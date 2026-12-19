@@ -54,10 +54,7 @@ def compute_zone_thresholds(
     r = min(0.30, max(c + 0.025, min(ear_median * 0.82, ear_median - 0.015)))
 
     is_feasible = bool(
-        (span >= 0.040 - 1e-9)
-        and (c < r)
-        and (r - c >= 0.025 - 1e-9)
-        and (ear_median - r >= 0.015 - 1e-9)
+        (span >= 0.040 - 1e-9) and (c < r) and (r - c >= 0.025 - 1e-9) and (ear_median - r >= 0.015 - 1e-9)
     )
     return c, r, span, is_feasible
 

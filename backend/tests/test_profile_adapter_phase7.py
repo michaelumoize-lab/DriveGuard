@@ -9,13 +9,13 @@ Tests: 46 explicitly named scenarios across 9 functional suites.
 from __future__ import annotations
 
 import copy
-from datetime import datetime
 import json
-from pathlib import Path
 import shutil
 import tempfile
 import threading
 import time
+from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -36,10 +36,10 @@ from backend.app.features.head_pose import PoseZone as CanonicalPoseZone
 from backend.app.schemas.profile import DriverProfileDTO, ZoneBaselineDTO
 from backend.app.services.profile_store import ProfileStore
 
-
 # ==============================================================================
 # Suite 1: Canonical PoseZone & Strict Lookup (5 tests)
 # ==============================================================================
+
 
 def test_canonical_pose_zone_identity():
     """Verify geometry.PoseZone is canonical features.head_pose.PoseZone."""
@@ -63,7 +63,7 @@ def test_all_six_canonical_pose_zone_members():
 def test_get_zone_baseline_valid_enum_and_string():
     """Verify get_zone_baseline works identically with PoseZone enum and string."""
     prof = DriverBehaviourProfile.create_default_uncalibrated()
-    
+
     # Existing CENTER zone
     zb_enum = prof.get_zone_baseline(CanonicalPoseZone.CENTER)
     zb_str = prof.get_zone_baseline("CENTER")
@@ -92,8 +92,7 @@ def test_get_zone_baseline_rejects_arbitrary_string_even_if_in_baselines():
     prof = DriverBehaviourProfile.create_default_uncalibrated()
     # Malicious or accidental injection into dictionary
     prof.zone_baselines["ROOF"] = ZoneBaseline(
-        zone="ROOF", ear_median=0.25, ear_mad_scaled=0.02,
-        pitch_median_deg=0.0, yaw_median_deg=0.0, sample_count=10
+        zone="ROOF", ear_median=0.25, ear_mad_scaled=0.02, pitch_median_deg=0.0, yaw_median_deg=0.0, sample_count=10
     )
     with pytest.raises(ValueError, match="Invalid zone string: 'ROOF'"):
         prof.get_zone_baseline("ROOF")
@@ -102,6 +101,7 @@ def test_get_zone_baseline_rejects_arbitrary_string_even_if_in_baselines():
 # ==============================================================================
 # Suite 2: Shared Timestamp Validation in Neutral Core Module (8 tests)
 # ==============================================================================
+
 
 def test_validate_iso_timestamp_valid_formats():
     """Verify valid ISO strings with Z, offsets, microseconds are preserved byte-for-byte."""
@@ -166,6 +166,7 @@ def test_dataclass_load_json_missing_timestamp_backward_compat():
     temp_dir = Path(tempfile.mkdtemp())
     try:
         from dataclasses import asdict
+
         prof_dict = asdict(DriverBehaviourProfile.create_default_uncalibrated("legacy_driver"))
         prof_dict.pop("calibrated_at", None)
         legacy_json = temp_dir / "legacy_prof.json"
@@ -190,6 +191,7 @@ def test_timestamp_none_preserved_in_roundtrip():
 # ==============================================================================
 # Suite 3: Calibration Finalization & UTC Timestamp Generation (2 tests)
 # ==============================================================================
+
 
 def test_finalize_generates_timezone_aware_utc_timestamp():
     """Verify GuidedCalibrationSession._finalize() creates timezone-aware UTC ISO timestamp."""
@@ -222,6 +224,7 @@ def test_adapter_never_generates_timestamp():
 # ==============================================================================
 # Suite 4: Calibration Mode, is_calibrated Consistency & Legacy Migration (8 tests)
 # ==============================================================================
+
 
 def test_normal_calibrated_dto_consistency():
     """Verify is_calibrated=True with explicit valid modes converts and preserves mode without rewrite."""
@@ -297,11 +300,11 @@ def test_explicit_contradictory_dto_rejected():
 # Suite 5: Dynamic Closure Threshold Precision & Tolerance Policy (6 tests)
 # ==============================================================================
 
+
 def test_dynamic_closure_threshold_exact_agreement():
     """Verify exact formula agreement when unrounded float inputs are used."""
     zb = ZoneBaseline(
-        zone="CENTER", ear_median=0.285, ear_mad_scaled=0.02,
-        pitch_median_deg=0.0, yaw_median_deg=0.0, sample_count=50
+        zone="CENTER", ear_median=0.285, ear_mad_scaled=0.02, pitch_median_deg=0.0, yaw_median_deg=0.0, sample_count=50
     )
     # raw = min(0.285 * 0.76, 0.285 - 2.3 * 0.02) = min(0.2166, 0.239) = 0.2166
     assert abs(zb.dynamic_closure_threshold - 0.2166) < 1e-9
@@ -315,15 +318,15 @@ def test_dynamic_closure_threshold_maximum_legitimate_rounding():
     expected = float(np.clip(min(ear_med * 0.76, ear_med - 2.3 * ear_mad), 0.12, 0.22))
     # Stored threshold offset by legitimate float rounding (e.g. 0.0002)
     stored_threshold = round(expected + 0.0002, 4)
-    
+
     zb_dto = ZoneBaselineDTO(
-        zone="CENTER", ear_median=ear_med, ear_mad_scaled=ear_mad,
-        dynamic_closure_threshold=stored_threshold, sample_count=50
+        zone="CENTER",
+        ear_median=ear_med,
+        ear_mad_scaled=ear_mad,
+        dynamic_closure_threshold=stored_threshold,
+        sample_count=50,
     )
-    dto = DriverProfileDTO(
-        is_calibrated=True, calibration_mode="FOUR_ZONE",
-        zone_baselines={"CENTER": zb_dto}
-    )
+    dto = DriverProfileDTO(is_calibrated=True, calibration_mode="FOUR_ZONE", zone_baselines={"CENTER": zb_dto})
     prof = dto_to_profile(dto)
     assert prof is not None
 
@@ -336,13 +339,13 @@ def test_dynamic_closure_threshold_boundary_rejection():
     inconsistent_threshold = round(expected + 0.0006, 4)
 
     zb_dto = ZoneBaselineDTO(
-        zone="CENTER", ear_median=ear_med, ear_mad_scaled=ear_mad,
-        dynamic_closure_threshold=inconsistent_threshold, sample_count=50
+        zone="CENTER",
+        ear_median=ear_med,
+        ear_mad_scaled=ear_mad,
+        dynamic_closure_threshold=inconsistent_threshold,
+        sample_count=50,
     )
-    dto = DriverProfileDTO(
-        is_calibrated=True, calibration_mode="FOUR_ZONE",
-        zone_baselines={"CENTER": zb_dto}
-    )
+    dto = DriverProfileDTO(is_calibrated=True, calibration_mode="FOUR_ZONE", zone_baselines={"CENTER": zb_dto})
     with pytest.raises(ValueError, match="Materially inconsistent dynamic_closure_threshold"):
         dto_to_profile(dto)
 
@@ -350,13 +353,9 @@ def test_dynamic_closure_threshold_boundary_rejection():
 def test_dynamic_closure_threshold_material_inconsistency_rejected():
     """Verify that materially inconsistent threshold (e.g. stored 0.23 vs expected 0.2166) raises ValueError."""
     zb_dto = ZoneBaselineDTO(
-        zone="CENTER", ear_median=0.285, ear_mad_scaled=0.02,
-        dynamic_closure_threshold=0.2300, sample_count=50
+        zone="CENTER", ear_median=0.285, ear_mad_scaled=0.02, dynamic_closure_threshold=0.2300, sample_count=50
     )
-    dto = DriverProfileDTO(
-        is_calibrated=True, calibration_mode="FOUR_ZONE",
-        zone_baselines={"CENTER": zb_dto}
-    )
+    dto = DriverProfileDTO(is_calibrated=True, calibration_mode="FOUR_ZONE", zone_baselines={"CENTER": zb_dto})
     with pytest.raises(ValueError, match="Materially inconsistent dynamic_closure_threshold"):
         dto_to_profile(dto)
 
@@ -364,13 +363,9 @@ def test_dynamic_closure_threshold_material_inconsistency_rejected():
 def test_dynamic_closure_threshold_runtime_authority():
     """Verify ZoneBaseline.dynamic_closure_threshold evaluates dynamically, proving stored DTO never overrides."""
     zb_dto = ZoneBaselineDTO(
-        zone="CENTER", ear_median=0.285, ear_mad_scaled=0.02,
-        dynamic_closure_threshold=0.2166, sample_count=50
+        zone="CENTER", ear_median=0.285, ear_mad_scaled=0.02, dynamic_closure_threshold=0.2166, sample_count=50
     )
-    dto = DriverProfileDTO(
-        is_calibrated=True, calibration_mode="FOUR_ZONE",
-        zone_baselines={"CENTER": zb_dto}
-    )
+    dto = DriverProfileDTO(is_calibrated=True, calibration_mode="FOUR_ZONE", zone_baselines={"CENTER": zb_dto})
     prof = dto_to_profile(dto)
     # Ensure ZoneBaseline dynamically computes the exact formula
     assert prof.zone_baselines["CENTER"].dynamic_closure_threshold == 0.2166
@@ -390,6 +385,7 @@ def test_dynamic_closure_threshold_repository_fixtures_compatibility():
 # ==============================================================================
 # Suite 6: Adapter Roundtrip, Immutability & Kinematics Fidelity (6 tests)
 # ==============================================================================
+
 
 def test_uncalibrated_profile_roundtrip():
     """Verify uncalibrated default profile roundtrips with 100% field fidelity."""
@@ -481,6 +477,7 @@ def test_minimal_v1_dto_compatibility():
 # Suite 7: Backfilled Sample Count Integrity (3 tests)
 # ==============================================================================
 
+
 def test_center_only_session_backfill_sample_count_zero():
     """Verify GuidedCalibrationSession in CENTER_ONLY mode outputs sample_count=0 on all backfilled zones."""
     session = GuidedCalibrationSession(driver_id="driver_co", four_zone_mode=False, three_zone_mode=False)
@@ -528,6 +525,7 @@ def test_empirical_zone_sample_count_positive():
 # ==============================================================================
 # Suite 8: ProfileStore & Direct File Persistence (4 tests)
 # ==============================================================================
+
 
 def test_profilestore_atomic_save_and_get():
     """Verify ProfileStore.save_profile() and get_profile() cycle under lock."""
@@ -592,9 +590,11 @@ def test_driver_behaviour_profile_direct_save_and_load_cycle():
 # Suite 9: Pipeline Delegation, Import Safety & Concurrency (4 tests)
 # ==============================================================================
 
+
 def test_camera_test_entrypoint_import_safety():
     """Verify that importing scripts.run_camera_test succeeds with zero import errors."""
     import scripts.run_camera_test
+
     assert hasattr(scripts.run_camera_test, "DriverFeatureExtractor")
 
 
@@ -622,14 +622,21 @@ def test_bounded_concurrency_safe_thread_cleanup():
 # Suite 10: Task 2.1 Neutral Rotation Matrix DTO Validation & Adapter Roundtrip
 # ==============================================================================
 
+
 def _make_so3_matrix(yaw_deg: float = 0.0, pitch_deg: float = 0.0, roll_deg: float = 0.0) -> np.ndarray:
     """Helper to generate pure orthonormal SO(3) matrices for testing."""
     psi = np.radians(yaw_deg)
     theta = np.radians(pitch_deg)
     phi = np.radians(roll_deg)
-    Ry = np.array([[np.cos(psi), 0.0, np.sin(psi)], [0.0, 1.0, 0.0], [-np.sin(psi), 0.0, np.cos(psi)]], dtype=np.float64)
-    Rx = np.array([[1.0, 0.0, 0.0], [0.0, np.cos(theta), -np.sin(theta)], [0.0, np.sin(theta), np.cos(theta)]], dtype=np.float64)
-    Rz = np.array([[np.cos(phi), -np.sin(phi), 0.0], [np.sin(phi), np.cos(phi), 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+    Ry = np.array(
+        [[np.cos(psi), 0.0, np.sin(psi)], [0.0, 1.0, 0.0], [-np.sin(psi), 0.0, np.cos(psi)]], dtype=np.float64
+    )
+    Rx = np.array(
+        [[1.0, 0.0, 0.0], [0.0, np.cos(theta), -np.sin(theta)], [0.0, np.sin(theta), np.cos(theta)]], dtype=np.float64
+    )
+    Rz = np.array(
+        [[np.cos(phi), -np.sin(phi), 0.0], [np.sin(phi), np.cos(phi), 0.0], [0.0, 0.0, 1.0]], dtype=np.float64
+    )
     return Ry @ Rx @ Rz
 
 
@@ -738,4 +745,3 @@ def test_profile_adapter_legacy_profile_scalar_fallback():
     assert prof_omitted.neutral_rot_mat is None
     assert prof_omitted.neutral_pitch_deg == 2.0
     assert prof_omitted.neutral_yaw_deg == -14.0
-

@@ -153,7 +153,7 @@ def draw_text(
     cx1, cy1 = min(canvas.shape[1], x0 + w), min(canvas.shape[0], y0 + h)
     if cx1 <= cx0 or cy1 <= cy0:
         return width
-    alpha = mask[cy0 - y0:cy1 - y0, cx0 - x0:cx1 - x0, None]
+    alpha = mask[cy0 - y0 : cy1 - y0, cx0 - x0 : cx1 - x0, None]
     roi = canvas[cy0:cy1, cx0:cx1]
     blended = roi * (1.0 - alpha) + np.asarray(color, dtype=np.float32) * alpha
     roi[:] = blended.astype(np.uint8)

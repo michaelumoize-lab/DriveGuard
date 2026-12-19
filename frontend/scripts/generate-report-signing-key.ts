@@ -13,12 +13,8 @@ import crypto from "node:crypto";
 function main(): void {
   const { privateKey, publicKey } = crypto.generateKeyPairSync("ed25519");
 
-  const privatePem = String(
-    privateKey.export({ type: "pkcs8", format: "pem" })
-  ).trim();
-  const publicPem = String(
-    publicKey.export({ type: "spki", format: "pem" })
-  ).trim();
+  const privatePem = String(privateKey.export({ type: "pkcs8", format: "pem" })).trim();
+  const publicPem = String(publicKey.export({ type: "spki", format: "pem" })).trim();
 
   const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const keySuffix = crypto.randomBytes(4).toString("hex");

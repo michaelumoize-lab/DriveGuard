@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 
-import { DecisionEngine, DrowsinessState, TemporalMetrics } from "../lib/ai";
+import { DecisionEngine, DrowsinessState, type TemporalMetrics } from "../lib/ai";
 
 const RECOVERY_CRITICAL_MS = 2000;
 const RECOVERY_START_MS = 1000;
@@ -59,7 +59,8 @@ function recoverAt(
   let clearedAt: number | null = null;
   for (let ts = RECOVERY_START_MS; ts <= RECOVERY_START_MS + 30_000; ts += frameIntervalMs) {
     const res = engine.evaluate(metrics(ts));
-    if (normalAt === null && res.state === DrowsinessState.NORMAL) normalAt = ts - RECOVERY_START_MS;
+    if (normalAt === null && res.state === DrowsinessState.NORMAL)
+      normalAt = ts - RECOVERY_START_MS;
     if (clearedAt === null && !res.alertActive) clearedAt = ts - RECOVERY_START_MS;
     if (normalAt !== null && clearedAt !== null) break;
   }
@@ -106,7 +107,10 @@ test("low-FPS recovery is never faster than full rate (and matches Python timing
     assert.ok(normalAt !== null && clearedAt !== null, `no recovery at ${fps} FPS`);
     assert.ok(normalAt >= fullNormal - 1e-6, `${fps} FPS recovered faster than 30 FPS`);
     assert.ok(clearedAt >= fullCleared - 1e-6, `${fps} FPS cleared the alert faster than 30 FPS`);
-    assert.ok(Math.abs(normalAt - expected[fps]) < 0.01, `${fps} FPS: ${normalAt} != ${expected[fps]}`);
+    assert.ok(
+      Math.abs(normalAt - expected[fps]) < 0.01,
+      `${fps} FPS: ${normalAt} != ${expected[fps]}`
+    );
   }
 });
 
@@ -117,7 +121,11 @@ test("a slow frame credits only the 250 ms sampling gap", () => {
   engine.evaluate(metrics(1600)); // 600 ms gap: kept, 350 ms not credited
   // Recovery effectively started at 1350 ms; with 50 ms frames afterwards NORMAL needs ts >= 3350 ms.
   for (let ts = 1650; ts < 3350; ts += 50) {
-    assert.equal(engine.evaluate(metrics(ts)).state, DrowsinessState.CRITICAL_WARNING, `early at ${ts}`);
+    assert.equal(
+      engine.evaluate(metrics(ts)).state,
+      DrowsinessState.CRITICAL_WARNING,
+      `early at ${ts}`
+    );
   }
   assert.equal(engine.evaluate(metrics(3350)).state, DrowsinessState.NORMAL);
 });
@@ -156,7 +164,10 @@ test("verified-open eyes count as observed during a blink-timing gap", () => {
   triggerCritical(engine);
   let ts = 1000;
   for (; ts < 1000 + RECOVERY_CRITICAL_MS; ts += 100) {
-    assert.equal(engine.evaluate(metrics(ts), blinkGapConfidence).state, DrowsinessState.CRITICAL_WARNING);
+    assert.equal(
+      engine.evaluate(metrics(ts), blinkGapConfidence).state,
+      DrowsinessState.CRITICAL_WARNING
+    );
   }
   assert.equal(engine.evaluate(metrics(ts), blinkGapConfidence).state, DrowsinessState.NORMAL);
 });
@@ -165,7 +176,10 @@ test("unmeasurable eyes (isEyeClosed=null) still block de-escalation", () => {
   const engine = new DecisionEngine({ recoveryCriticalMs: RECOVERY_CRITICAL_MS });
   triggerCritical(engine);
   for (let ts = 1000; ts < 8000; ts += 100) {
-    const res = engine.evaluate(metrics(ts, { isEyeClosed: null } as Partial<TemporalMetrics>), blinkGapConfidence);
+    const res = engine.evaluate(
+      metrics(ts, { isEyeClosed: null } as Partial<TemporalMetrics>),
+      blinkGapConfidence
+    );
     assert.equal(res.state, DrowsinessState.CRITICAL_WARNING);
   }
 });

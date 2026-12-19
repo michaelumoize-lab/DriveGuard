@@ -28,13 +28,13 @@ TEXT_MUTED = rgb(148, 163, 184)
 TEXT_DIM = rgb(100, 116, 139)
 
 # Semantic status colors aligned with AlertState.hud_color_bgr
-EMERALD = (34, 197, 94)      # Matches AlertState.NORMAL.hud_color_bgr
+EMERALD = (34, 197, 94)  # Matches AlertState.NORMAL.hud_color_bgr
 EMERALD_BG = rgb(8, 56, 42)
-AMBER = (8, 179, 234)        # Matches AlertState.ATTENTION.hud_color_bgr
+AMBER = (8, 179, 234)  # Matches AlertState.ATTENTION.hud_color_bgr
 AMBER_BG = rgb(56, 38, 10)
-ORANGE = (22, 115, 249)      # Matches AlertState.WARNING.hud_color_bgr
+ORANGE = (22, 115, 249)  # Matches AlertState.WARNING.hud_color_bgr
 ORANGE_BG = rgb(66, 28, 10)
-RED = (68, 68, 239)          # Matches AlertState.CRITICAL.hud_color_bgr
+RED = (68, 68, 239)  # Matches AlertState.CRITICAL.hud_color_bgr
 RED_BG = rgb(72, 14, 18)
 SKY = rgb(56, 189, 248)
 SKY_BG = rgb(12, 42, 64)

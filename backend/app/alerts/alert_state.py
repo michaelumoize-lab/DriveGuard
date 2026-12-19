@@ -19,13 +19,14 @@ MONITORING_UNAVAILABLE = "MONITORING_UNAVAILABLE"
 class AlertState(str, Enum):
     """
     Four-level discrete user-facing alert state hierarchy for DriveGuard warnings.
-    
+
     Graduated severity:
     - NORMAL (0): Driver attentive, normal baselines, nominal operating state.
     - ATTENTION (1): Early warning, minor fatigue indicator or distraction glance.
     - WARNING (2): Moderate fatigue detected, break recommended.
     - CRITICAL (3): Imminent danger, prolonged closure or microsleep, pull over immediately.
     """
+
     NORMAL = "NORMAL"
     ATTENTION = "ATTENTION"
     WARNING = "WARNING"
@@ -48,13 +49,13 @@ class AlertState(str, Enum):
     def hud_color_bgr(self) -> Tuple[int, int, int]:
         """OpenCV BGR color tuple for HUD rendering."""
         if self == AlertState.NORMAL:
-            return (34, 197, 94)    # Emerald-500
+            return (34, 197, 94)  # Emerald-500
         elif self == AlertState.ATTENTION:
-            return (8, 179, 234)    # Amber-500 (in BGR)
+            return (8, 179, 234)  # Amber-500 (in BGR)
         elif self == AlertState.WARNING:
-            return (22, 115, 249)   # Orange-500 (in BGR)
+            return (22, 115, 249)  # Orange-500 (in BGR)
         elif self == AlertState.CRITICAL:
-            return (68, 68, 239)    # Red-500 (in BGR)
+            return (68, 68, 239)  # Red-500 (in BGR)
         return (148, 163, 184)
 
 
@@ -109,6 +110,7 @@ class AlertTransition:
     """
     Immutable representation of an alert state transition or significant alert event.
     """
+
     timestamp_ms: float
     previous_state: AlertState
     new_state: AlertState

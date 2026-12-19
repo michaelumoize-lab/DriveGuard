@@ -1,13 +1,7 @@
 "use client";
 
 import React from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, ChevronDown, RotateCcw } from "lucide-react";
@@ -29,10 +23,7 @@ export function CalibrationProfileInspector({
   onRecalibrateZone,
 }: CalibrationProfileInspectorProps) {
   const isCalibrated = Boolean(savedProfile?.isCalibrated);
-  const zbMap = (savedProfile?.zoneBaselines ?? null) as Record<
-    string,
-    ZoneBaselineEntry
-  > | null;
+  const zbMap = (savedProfile?.zoneBaselines ?? null) as Record<string, ZoneBaselineEntry> | null;
   // G6: zones not measured during calibration (skipped / timed out) are back-filled from the
   // CENTER baseline with sample_count = 0. Name them so the profile is not read as fully measured.
   const estimatedZones = isCalibrated
@@ -74,9 +65,9 @@ export function CalibrationProfileInspector({
               {estimatedZones.map((z) => z.title).join(", ")}{" "}
               {estimatedZones.length === 1 ? "was" : "were"} not measured.
             </strong>{" "}
-            {estimatedZones.length === 1 ? "Its thresholds are" : "Their thresholds are"} estimated from
-            your Road Ahead baseline. Recalibrate {estimatedZones.length === 1 ? "this zone" : "these zones"}{" "}
-            for personalised thresholds.
+            {estimatedZones.length === 1 ? "Its thresholds are" : "Their thresholds are"} estimated
+            from your Road Ahead baseline. Recalibrate{" "}
+            {estimatedZones.length === 1 ? "this zone" : "these zones"} for personalised thresholds.
           </div>
         )}
 
@@ -94,8 +85,7 @@ export function CalibrationProfileInspector({
               typeof zb?.dynamic_closure_threshold === "number"
                 ? zb.dynamic_closure_threshold
                 : null;
-            const sampleCount =
-              typeof zb?.sample_count === "number" ? zb.sample_count : null;
+            const sampleCount = typeof zb?.sample_count === "number" ? zb.sample_count : null;
             const isEstimatedFallback = isCalibrated && sampleCount === 0;
 
             return (
@@ -105,9 +95,7 @@ export function CalibrationProfileInspector({
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-foreground">
-                      {zone.title}
-                    </span>
+                    <span className="text-xs font-semibold text-foreground">{zone.title}</span>
                     <Badge variant="secondary" className="text-[10px] font-mono">
                       {earMed === null
                         ? "Uncalibrated"

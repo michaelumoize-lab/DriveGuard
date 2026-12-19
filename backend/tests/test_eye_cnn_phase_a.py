@@ -15,10 +15,10 @@ from __future__ import annotations
 import hashlib
 import time
 from pathlib import Path
-import cv2
-import numpy as np
 from typing import Tuple
 
+import cv2
+import numpy as np
 import pytest
 
 from backend.app.ai.legacy.cascade_classifier import (

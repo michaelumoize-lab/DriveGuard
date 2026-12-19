@@ -10,11 +10,7 @@
  */
 
 export type LandingMediaSlotKey =
-  | "heroDriver"
-  | "nightFatigue"
-  | "visionFace"
-  | "dashboardOverview"
-  | "dashboardLiveMonitor";
+  "heroDriver" | "nightFatigue" | "visionFace" | "dashboardOverview" | "dashboardLiveMonitor";
 
 export interface LandingMediaAsset {
   src: string | null;

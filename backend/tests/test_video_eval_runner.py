@@ -162,8 +162,11 @@ def test_center_calibration_then_closure_alert(video_50s: Path, tmp_path: Path) 
 def test_profile_mode_reuses_calibration(video_50s: Path, tmp_path: Path) -> None:
     profile_out = tmp_path / "_profiles" / "p.json"
     rn.run_video(
-        video_50s, tmp_path / "a", rn.VideoRunConfig(sample_fps=10.0, calibration_mode="center_from_start"),
-        profile_out=profile_out, landmarker=ScriptedLandmarker(),
+        video_50s,
+        tmp_path / "a",
+        rn.VideoRunConfig(sample_fps=10.0, calibration_mode="center_from_start"),
+        profile_out=profile_out,
+        landmarker=ScriptedLandmarker(),
     )
     cfg = rn.VideoRunConfig(sample_fps=10.0, calibration_mode="profile", profile_path=str(profile_out), max_seconds=5.0)
     res = rn.run_video(video_50s, tmp_path / "b", cfg, landmarker=ScriptedLandmarker())
@@ -174,7 +177,9 @@ def test_profile_mode_reuses_calibration(video_50s: Path, tmp_path: Path) -> Non
 
 
 def test_calibration_window_timeout_runs_uncalibrated(video_50s: Path, tmp_path: Path) -> None:
-    cfg = rn.VideoRunConfig(sample_fps=10.0, calibration_mode="center_from_start", calibration_window_s=5.0, max_seconds=10.0)
+    cfg = rn.VideoRunConfig(
+        sample_fps=10.0, calibration_mode="center_from_start", calibration_window_s=5.0, max_seconds=10.0
+    )
     res = rn.run_video(video_50s, tmp_path / "s", cfg, landmarker=ScriptedLandmarker())
     cal = res.manifest["calibration"]
     assert cal["completed"] is False
@@ -192,7 +197,10 @@ def test_preview_and_realtime_do_not_change_telemetry(video_50s: Path, tmp_path:
     cfg = rn.VideoRunConfig(sample_fps=10.0, calibration_mode="center_from_start", max_seconds=25.0)
     rn.run_video(video_50s, tmp_path / "plain", cfg, landmarker=ScriptedLandmarker())
     rn.run_video(
-        video_50s, tmp_path / "preview", cfg, landmarker=ScriptedLandmarker(),
+        video_50s,
+        tmp_path / "preview",
+        cfg,
+        landmarker=ScriptedLandmarker(),
         preview=rn.PreviewOptions(enabled=True, realtime=False, hud_mode="diagnostics"),
     )
     assert len(shown) >= 250
@@ -202,7 +210,9 @@ def test_preview_and_realtime_do_not_change_telemetry(video_50s: Path, tmp_path:
     def strip(rows):
         return [{k: v for k, v in r.items() if k != "inference_latency_ms"} for r in rows]
 
-    assert strip(_rows(tmp_path / "plain" / rn.TELEMETRY_NAME)) == strip(_rows(tmp_path / "preview" / rn.TELEMETRY_NAME))
+    assert strip(_rows(tmp_path / "plain" / rn.TELEMETRY_NAME)) == strip(
+        _rows(tmp_path / "preview" / rn.TELEMETRY_NAME)
+    )
 
 
 def test_preview_quit_marks_run_incomplete(video_50s: Path, tmp_path: Path, monkeypatch) -> None:
@@ -211,7 +221,10 @@ def test_preview_quit_marks_run_incomplete(video_50s: Path, tmp_path: Path, monk
     monkeypatch.setattr(rn.cv2, "waitKey", lambda *_a: ord("q"))
     monkeypatch.setattr(rn.cv2, "destroyWindow", lambda *_a: None)
     res = rn.run_video(
-        video_50s, tmp_path / "q", rn.VideoRunConfig(sample_fps=10.0), landmarker=ScriptedLandmarker(),
+        video_50s,
+        tmp_path / "q",
+        rn.VideoRunConfig(sample_fps=10.0),
+        landmarker=ScriptedLandmarker(),
         preview=rn.PreviewOptions(enabled=True),
     )
     assert res.manifest["completed"] is False and res.manifest["interrupted_by_user"] is True
@@ -254,7 +267,11 @@ def test_label_names_match_typescript_labels() -> None:
 
 def test_build_labels_calibration_and_annotations() -> None:
     segs = ds.build_labels(
-        60.0, 0.1, whole_label=None, calibration_end_s=22.0, gap_label="EXCLUDE",
+        60.0,
+        0.1,
+        whole_label=None,
+        calibration_end_s=22.0,
+        gap_label="EXCLUDE",
         annotations=[ds.LabelSegment(30.0, 35.0, "YAWN", "yawn 1"), ds.LabelSegment(10.0, 25.0, "TALKING")],
     )
     assert [(s.start_s, s.end_s, s.label) for s in segs] == [
@@ -265,7 +282,9 @@ def test_build_labels_calibration_and_annotations() -> None:
         (35.0, pytest.approx(60.1), "EXCLUDE"),
     ]
     with pytest.raises(ValueError):
-        ds.build_labels(10.0, 0.1, whole_label="TALKING", annotations=[ds.LabelSegment(1, 3, "YAWN"), ds.LabelSegment(2, 4, "YAWN")])
+        ds.build_labels(
+            10.0, 0.1, whole_label="TALKING", annotations=[ds.LabelSegment(1, 3, "YAWN"), ds.LabelSegment(2, 4, "YAWN")]
+        )
 
 
 def test_discover_yawdd_mirror_and_dash(tmp_path: Path) -> None:
@@ -275,7 +294,9 @@ def test_discover_yawdd_mirror_and_dash(tmp_path: Path) -> None:
     _touch(root / "Mirror" / "Male_mirror" / "2-MaleGlasses-Talking.avi")
     _touch(root / "Dash" / "Female" / "1-FemaleNoGlasses.avi")
     ann_file = tmp_path / "ann.csv"
-    ann_file.write_text("video,start_s,end_s,label,note\n1-FemaleNoGlasses-Yawning.avi,12,16,YAWN,first\n", encoding="utf-8")
+    ann_file.write_text(
+        "video,start_s,end_s,label,note\n1-FemaleNoGlasses-Yawning.avi,12,16,YAWN,first\n", encoding="utf-8"
+    )
 
     plans = {p.participant: p for p in ds.discover("yawdd", root, ann_file)}
     p1 = plans["mirror_1-FemaleNoGlasses"]

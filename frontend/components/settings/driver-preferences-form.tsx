@@ -72,11 +72,11 @@ export function DriverPreferencesForm({
     initialProfile.emergencyContactPhone || ""
   );
   const [sensitivityLevel, setSensitivityLevel] = useState<"RELAXED" | "STANDARD" | "HIGH">(
-    (initialProfile.sensitivityLevel === "RELAXED" ||
-    initialProfile.sensitivityLevel === "STANDARD" ||
-    initialProfile.sensitivityLevel === "HIGH"
+    initialProfile.sensitivityLevel === "RELAXED" ||
+      initialProfile.sensitivityLevel === "STANDARD" ||
+      initialProfile.sensitivityLevel === "HIGH"
       ? initialProfile.sensitivityLevel
-      : "STANDARD")
+      : "STANDARD"
   );
   const [audioAlertsEnabled, setAudioAlertsEnabled] = useState(
     initialProfile.audioAlertsEnabled ?? true
@@ -84,9 +84,7 @@ export function DriverPreferencesForm({
   const [mirrorSuppression, setMirrorSuppression] = useState(
     initialProfile.mirrorSuppression ?? true
   );
-  const [wearsGlasses, setWearsGlasses] = useState(
-    initialProfile.wearsGlasses ?? false
-  );
+  const [wearsGlasses, setWearsGlasses] = useState(initialProfile.wearsGlasses ?? false);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,7 +144,8 @@ export function DriverPreferencesForm({
                 Driver &amp; AI Monitoring Preferences
               </CardTitle>
               <CardDescription className="text-xs mt-1">
-                Configure your vehicle cabin profile, fatigue cascade sensitivity, and audio alert defaults.
+                Configure your vehicle cabin profile, fatigue cascade sensitivity, and audio alert
+                defaults.
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
@@ -176,7 +175,10 @@ export function DriverPreferencesForm({
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <Label id="sensitivity-group-label" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <Label
+                  id="sensitivity-group-label"
+                  className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                >
                   Fatigue Detection Sensitivity
                 </Label>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -264,7 +266,9 @@ export function DriverPreferencesForm({
                         <span className="text-[10px] text-muted-foreground">{s.badge}</span>
                       )}
                     </div>
-                    <div className="text-[11px] text-muted-foreground leading-relaxed">{s.desc}</div>
+                    <div className="text-[11px] text-muted-foreground leading-relaxed">
+                      {s.desc}
+                    </div>
                   </button>
                 );
               })}
@@ -275,7 +279,10 @@ export function DriverPreferencesForm({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
             <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/10">
               <div className="space-y-0.5 pr-2">
-                <Label htmlFor="pref-audio" className="text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+                <Label
+                  htmlFor="pref-audio"
+                  className="text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                >
                   <Volume2 className="size-3.5 text-primary shrink-0" />
                   Audible Alerts
                 </Label>
@@ -292,7 +299,10 @@ export function DriverPreferencesForm({
 
             <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/10">
               <div className="space-y-0.5 pr-2">
-                <Label htmlFor="pref-mirror" className="text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+                <Label
+                  htmlFor="pref-mirror"
+                  className="text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                >
                   <Eye className="size-3.5 text-primary shrink-0" />
                   Mirror Suppression
                 </Label>
@@ -309,7 +319,10 @@ export function DriverPreferencesForm({
 
             <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/10">
               <div className="space-y-0.5 pr-2">
-                <Label htmlFor="pref-glasses" className="text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+                <Label
+                  htmlFor="pref-glasses"
+                  className="text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                >
                   <Glasses className="size-3.5 text-primary shrink-0" />
                   Eyewear / Glasses
                 </Label>
@@ -317,11 +330,7 @@ export function DriverPreferencesForm({
                   Accounts for eyewear framing and lens reflection in ocular thresholds.
                 </p>
               </div>
-              <Switch
-                id="pref-glasses"
-                checked={wearsGlasses}
-                onCheckedChange={setWearsGlasses}
-              />
+              <Switch id="pref-glasses" checked={wearsGlasses} onCheckedChange={setWearsGlasses} />
             </div>
           </div>
 
@@ -333,7 +342,9 @@ export function DriverPreferencesForm({
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor="pref-phone" className="text-xs">Driver Phone Number</Label>
+                <Label htmlFor="pref-phone" className="text-xs">
+                  Driver Phone Number
+                </Label>
                 <Input
                   id="pref-phone"
                   name="phoneNumber"
@@ -347,7 +358,9 @@ export function DriverPreferencesForm({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="pref-license" className="text-xs">Driving License / Fleet ID</Label>
+                <Label htmlFor="pref-license" className="text-xs">
+                  Driving License / Fleet ID
+                </Label>
                 <Input
                   id="pref-license"
                   name="licenseNumber"
@@ -361,7 +374,9 @@ export function DriverPreferencesForm({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="pref-em-name" className="text-xs">Emergency Contact Name</Label>
+                <Label htmlFor="pref-em-name" className="text-xs">
+                  Emergency Contact Name
+                </Label>
                 <Input
                   id="pref-em-name"
                   name="emergencyContactName"
@@ -373,7 +388,9 @@ export function DriverPreferencesForm({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="pref-em-phone" className="text-xs">Emergency Contact Phone</Label>
+                <Label htmlFor="pref-em-phone" className="text-xs">
+                  Emergency Contact Phone
+                </Label>
                 <Input
                   id="pref-em-phone"
                   name="emergencyContactPhone"
@@ -397,7 +414,9 @@ export function DriverPreferencesForm({
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="pref-make" className="text-xs">Make</Label>
+                <Label htmlFor="pref-make" className="text-xs">
+                  Make
+                </Label>
                 <Input
                   id="pref-make"
                   name="vehicleMake"
@@ -410,7 +429,9 @@ export function DriverPreferencesForm({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="pref-model" className="text-xs">Model</Label>
+                <Label htmlFor="pref-model" className="text-xs">
+                  Model
+                </Label>
                 <Input
                   id="pref-model"
                   name="vehicleModel"
@@ -423,7 +444,9 @@ export function DriverPreferencesForm({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="pref-year" className="text-xs">Model Year</Label>
+                <Label htmlFor="pref-year" className="text-xs">
+                  Model Year
+                </Label>
                 <Input
                   id="pref-year"
                   name="vehicleYear"
@@ -438,7 +461,9 @@ export function DriverPreferencesForm({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="pref-plate" className="text-xs">License Plate</Label>
+                <Label htmlFor="pref-plate" className="text-xs">
+                  License Plate
+                </Label>
                 <Input
                   id="pref-plate"
                   name="licensePlate"

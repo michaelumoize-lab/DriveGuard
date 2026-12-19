@@ -79,9 +79,9 @@ DriveGuard — Eye Aspect Ratio (EAR) Feature Extraction Module (Phase 5).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import logging
 import math
+from dataclasses import dataclass
 from typing import Optional, Sequence, Tuple, Union
 
 import numpy as np
@@ -108,6 +108,7 @@ class EyeAspectRatioResult:
     Immutable structured evaluation of eye opening measurements.
     Preserves raw measurements, independent eye validity, and uncompensated closure states.
     """
+
     left_ear: float
     right_ear: float
     weighted_ear: float
@@ -144,11 +145,7 @@ def is_binocular_closed(
         return True
     if reopen_threshold is None or reopen_threshold <= closure_threshold:
         return False
-    return bool(
-        weighted_ear < closure_threshold
-        and left_ear < reopen_threshold
-        and right_ear < reopen_threshold
-    )
+    return bool(weighted_ear < closure_threshold and left_ear < reopen_threshold and right_ear < reopen_threshold)
 
 
 def calculate_single_eye_ear_with_validity(

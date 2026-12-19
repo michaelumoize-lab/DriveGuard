@@ -23,6 +23,7 @@ Comprehensive validation of the aligned 500 ms prolonged-blink boundary:
 from __future__ import annotations
 
 from typing import Optional, Tuple
+
 import pytest
 
 from backend.app.features.blink_detector import (
@@ -42,10 +43,10 @@ from backend.app.intelligence.reason_codes import DrowsinessState, ReasonCode
 from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer
 from backend.app.vision.face_landmarker import FaceLandmarkStatus
 
-
 # ==============================================================================
 # Helpers
 # ==============================================================================
+
 
 def make_test_features(
     timestamp_ms: float,
@@ -108,9 +109,13 @@ def make_test_features(
             recent_blink_duration_ms=completed_blink.duration_ms if completed_blink else None,
             recent_blink_rcr=completed_blink.rcr if completed_blink else None,
             total_blink_count=total_blinks,
-            prolonged_blink_count=1 if (completed_blink and completed_blink.classification in (
-                BlinkClassification.PROLONGED, BlinkClassification.MICROSLEEP_CANDIDATE
-            )) else 0,
+            prolonged_blink_count=1
+            if (
+                completed_blink
+                and completed_blink.classification
+                in (BlinkClassification.PROLONGED, BlinkClassification.MICROSLEEP_CANDIDATE)
+            )
+            else 0,
         )
 
     return DriverFeatures(
@@ -140,7 +145,7 @@ def generate_detector_blink(
     # Fast closure crossing: ratio = (0.240 - 0.30) / (0.15 - 0.30) = 0.4
     # t_start = start_time_offset + 50.0 * 0.4 = start_time_offset + 20.0
     det.update(timestamp_ms=start_time_offset + 50.0, left_ear=0.15, right_ear=0.15, ear=0.15)
-    
+
     # Reopening crossing: ratio = (0.240 - 0.15) / (0.30 - 0.15) = 0.6
     # t_end = prev_t + 50.0 * 0.6 = prev_t + 30.0
     # duration = t_end - t_start = (prev_t + 30.0) - (start_time_offset + 20.0)
@@ -164,6 +169,7 @@ def generate_detector_blink(
 # ==============================================================================
 # Unit Tests (1-10)
 # ==============================================================================
+
 
 def test_1_blink_499ms_completed_is_normal_and_count_zero() -> None:
     """1. 499 ms: completed blink is NORMAL; temporal prolonged count is zero."""

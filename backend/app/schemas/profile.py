@@ -5,6 +5,7 @@ Pydantic Data Schemas for Driver Behaviour Profiles (PDBP).
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
+
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -51,9 +52,7 @@ class DriverProfileDTO(BaseModel):
         description="Local reconciliation state: LOCAL_ONLY, PENDING_UPLOAD, SYNCED, CONFLICT_PENDING_REVIEW",
     )
     driver_id: str = Field(default="driver_default", description="Unique driver identifier")
-    calibrated_at: Optional[str] = Field(
-        default=None, description="ISO timestamp of calibration completion"
-    )
+    calibrated_at: Optional[str] = Field(default=None, description="ISO timestamp of calibration completion")
     is_calibrated: bool = Field(default=False, description="Whether this profile contains learned driver baselines")
     calibration_mode: Optional[str] = Field(
         default=None,
@@ -69,13 +68,27 @@ class DriverProfileDTO(BaseModel):
     blink_duration_mad_ms: float = Field(default=40.0, description="Robust MAD of blink duration in ms", ge=0.0)
     blink_rcr_median: float = Field(default=0.95, description="Median Reopening-to-Closing velocity ratio", ge=0.0)
     blink_rcr_mad: float = Field(default=0.18, description="Robust MAD of RCR velocity ratio", ge=0.0)
-    blink_freq_median_per_min: float = Field(default=16.0, description="Personal natural blink rate in blinks/min", ge=0.0)
-    blink_freq_mad_per_min: float = Field(default=4.5, description="Robust MAD of personal blink rate in blinks/min", ge=0.0)
-    baseline_perclos_pct: float = Field(default=3.5, description="Personal alert resting PERCLOS percentage", ge=0.0, le=100.0)
-    blink_amplitude_median: float = Field(default=0.14, description="Personal median blink EAR excursion amplitude", ge=0.0, le=1.0)
-    temporal_blinks_sampled: int = Field(default=0, description="Number of natural blinks sampled during 2-min cadence stream", ge=0)
-    temporal_window_sec: float = Field(default=120.0, description="Duration of temporal blink baseline window in seconds", ge=0.0)
-    sensitivity_level: str = Field(default="STANDARD", description="Fatigue cascade sensitivity: STANDARD, HIGH, or RELAXED")
+    blink_freq_median_per_min: float = Field(
+        default=16.0, description="Personal natural blink rate in blinks/min", ge=0.0
+    )
+    blink_freq_mad_per_min: float = Field(
+        default=4.5, description="Robust MAD of personal blink rate in blinks/min", ge=0.0
+    )
+    baseline_perclos_pct: float = Field(
+        default=3.5, description="Personal alert resting PERCLOS percentage", ge=0.0, le=100.0
+    )
+    blink_amplitude_median: float = Field(
+        default=0.14, description="Personal median blink EAR excursion amplitude", ge=0.0, le=1.0
+    )
+    temporal_blinks_sampled: int = Field(
+        default=0, description="Number of natural blinks sampled during 2-min cadence stream", ge=0
+    )
+    temporal_window_sec: float = Field(
+        default=120.0, description="Duration of temporal blink baseline window in seconds", ge=0.0
+    )
+    sensitivity_level: str = Field(
+        default="STANDARD", description="Fatigue cascade sensitivity: STANDARD, HIGH, or RELAXED"
+    )
 
     # Neutral Head Pose
     neutral_pitch_deg: float = Field(default=0.0, description="Learned neutral head pitch in degrees")
@@ -90,7 +103,9 @@ class DriverProfileDTO(BaseModel):
     )
 
     # Quality & Reliability
-    calibration_reliability: float = Field(default=1.0, description="Overall calibration quality reliability score in [0, 1]")
+    calibration_reliability: float = Field(
+        default=1.0, description="Overall calibration quality reliability score in [0, 1]"
+    )
 
     @field_validator("neutral_rot_mat", mode="before")
     @classmethod
@@ -104,9 +119,7 @@ class DriverProfileDTO(BaseModel):
 
         for row_idx, row in enumerate(v):
             if not isinstance(row, list) or len(row) != 3:
-                raise ValueError(
-                    f"Row {row_idx} of neutral_rot_mat must be a list containing exactly 3 numeric values"
-                )
+                raise ValueError(f"Row {row_idx} of neutral_rot_mat must be a list containing exactly 3 numeric values")
             # 2. Strict boolean rejection: reject booleans explicitly (isinstance(True, int) is True in Python)
             for col_idx, item in enumerate(row):
                 if type(item) is bool:
@@ -151,9 +164,7 @@ class DriverProfileDTO(BaseModel):
 
         # 1. Reject explicit null
         if has_mode and self.calibration_mode is None:
-            raise ValueError(
-                "calibration_mode cannot be null; must be omitted or a valid string mode"
-            )
+            raise ValueError("calibration_mode cannot be null; must be omitted or a valid string mode")
 
         # 2. Both fields omitted -> clean uncalibrated default
         if not has_mode and not has_cal:
@@ -172,7 +183,7 @@ class DriverProfileDTO(BaseModel):
 
         # 4. is_calibrated omitted from payload -> infer from explicit mode
         if not has_cal:
-            self.is_calibrated = (self.calibration_mode != "UNCALIBRATED_DEFAULT")
+            self.is_calibrated = self.calibration_mode != "UNCALIBRATED_DEFAULT"
             return self
 
         # 5. Both explicitly provided -> enforce strict consistency (no silent rewrites)

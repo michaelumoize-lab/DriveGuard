@@ -18,12 +18,12 @@
 
 import {
   BlinkClassification,
-  BlinkEvent,
+  type BlinkEvent,
   BlinkState,
-  DriverFeatures,
+  type DriverFeatures,
   PoseZone,
-  TemporalMetrics,
-  YawnEvent,
+  type TemporalMetrics,
+  type YawnEvent,
 } from "./types";
 
 /**
@@ -124,16 +124,17 @@ export class TemporalAnalyzer {
     // Head-pose dwell and nod timers: a gap up to this long is a slow camera. If the driver is in
     // the same posture before and after it, the time between counts, so warnings are not late.
     // A longer gap is a camera freeze: the timers restart. Never below maxSamplingGapMs.
-    this.maxObservationGapMs = Math.max(options?.maxObservationGapMs ?? 1500.0, this.maxSamplingGapMs);
+    this.maxObservationGapMs = Math.max(
+      options?.maxObservationGapMs ?? 1500.0,
+      this.maxSamplingGapMs
+    );
   }
 
   /** True if valid head pose within the lookback window shows a downward slump. */
   private _recentHeadDrop(ts: number): boolean {
     // Slow camera: look back further, otherwise 3 samples never fit in the window.
     const lookbackMs = this.headDropLookbackMs * (this._isLowFrameRate() ? 2.0 : 1.0);
-    const recent = this._recentPose
-      .filter(([t]) => ts - t <= lookbackMs)
-      .map(([, p]) => p);
+    const recent = this._recentPose.filter(([t]) => ts - t <= lookbackMs).map(([, p]) => p);
     // Require several consistent samples so one noisy frame cannot trigger it.
     if (recent.length < 3) return false;
     const last3 = recent.slice(-3).sort((a, b) => a - b);
@@ -233,7 +234,8 @@ export class TemporalAnalyzer {
     const isCameraFreeze = this._prevTsMs !== null && dtMs > this.maxObservationGapMs;
     if (this._prevTsMs !== null) {
       this._recentFrameIntervalsMs.push(dtMs);
-      if (this._recentFrameIntervalsMs.length > FRAME_RATE_WINDOW_FRAMES) this._recentFrameIntervalsMs.shift();
+      if (this._recentFrameIntervalsMs.length > FRAME_RATE_WINDOW_FRAMES)
+        this._recentFrameIntervalsMs.shift();
     }
 
     // ------------------------------------------------------------------
@@ -401,8 +403,7 @@ export class TemporalAnalyzer {
       (zone === PoseZone.LEFT_MIRROR || zone === PoseZone.RIGHT_MIRROR) &&
       activeOffRoadDwellMs <= this.mirrorCheckMaxMs;
     const isDashboardCheckContext =
-      zone === PoseZone.DASHBOARD &&
-      activeOffRoadDwellMs <= this.dashboardCheckMaxMs;
+      zone === PoseZone.DASHBOARD && activeOffRoadDwellMs <= this.dashboardCheckMaxMs;
 
     // ------------------------------------------------------------------
     // 3b. Downward Head Posture Dwell Tracking (matches Python temporal_analyzer.py)
@@ -499,20 +500,14 @@ export class TemporalAnalyzer {
     // ------------------------------------------------------------------
     const completedBlink = features.blink.completedBlink;
     let newCompletedBlink: BlinkEvent | null = null;
-    if (
-      completedBlink !== null &&
-      completedBlink.endTsMs !== this._lastProcessedBlinkEndTs
-    ) {
+    if (completedBlink !== null && completedBlink.endTsMs !== this._lastProcessedBlinkEndTs) {
       this._blinks.push(completedBlink);
       this._lastProcessedBlinkEndTs = completedBlink.endTsMs;
       newCompletedBlink = completedBlink;
     }
 
     // Expire blinks older than 60s
-    while (
-      this._blinks.length > 0 &&
-      ts - this._blinks[0].endTsMs > this.window60sMs
-    ) {
+    while (this._blinks.length > 0 && ts - this._blinks[0].endTsMs > this.window60sMs) {
       this._blinks.shift();
     }
 
@@ -572,18 +567,12 @@ export class TemporalAnalyzer {
     // 6. Yawn History Accumulation
     // ------------------------------------------------------------------
     const completedYawn = features.mar.completedYawn;
-    if (
-      completedYawn !== null &&
-      completedYawn.endTsMs !== this._lastProcessedYawnEndTs
-    ) {
+    if (completedYawn !== null && completedYawn.endTsMs !== this._lastProcessedYawnEndTs) {
       this._yawns.push(completedYawn);
       this._lastProcessedYawnEndTs = completedYawn.endTsMs;
     }
 
-    while (
-      this._yawns.length > 0 &&
-      ts - this._yawns[0].endTsMs > this.window60sMs
-    ) {
+    while (this._yawns.length > 0 && ts - this._yawns[0].endTsMs > this.window60sMs) {
       this._yawns.shift();
     }
 

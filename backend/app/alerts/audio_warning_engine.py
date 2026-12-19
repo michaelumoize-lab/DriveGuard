@@ -17,15 +17,15 @@ Provides:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import importlib.util
 import logging
-from pathlib import Path
 import queue
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional, Protocol, Tuple
 import wave
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Protocol, Tuple
 
 import numpy as np
 
@@ -48,6 +48,7 @@ def reason_voice_filename(reason_code: Optional[str]) -> Optional[str]:
     if not code or not all(ch.isalnum() or ch == "_" for ch in code):
         return None
     return f"voice_{code}.wav"
+
 
 DESKTOP_AUDIO_INSTALL_HINT = (
     "Optional desktop audio dependency 'sounddevice' is not installed. "
@@ -182,6 +183,7 @@ class SoundDeviceAudioBackend:
     def stop(self) -> None:
         try:
             import sounddevice as sd
+
             sd.stop()
         except Exception:
             pass
@@ -244,6 +246,7 @@ class AudioQueueItem:
     Priority queue item for auditory alerts.
     Lower sort_key = higher priority (CRITICAL=0, WARNING=1, ATTENTION=2, RECOVERY=3).
     """
+
     sort_key: int
     timestamp_ms: float = field(compare=False)
     state: AlertState = field(compare=False)
@@ -297,9 +300,7 @@ class AudioWarningEngine:
                 self.backend = NullAudioBackend()
                 self._audio_available_at_start = False
                 self.audio_unavailable_reason = reason
-                logger.error(
-                    "NO AUDIO OUTPUT - drowsiness alarms will be SILENT. %s", reason
-                )
+                logger.error("NO AUDIO OUTPUT - drowsiness alarms will be SILENT. %s", reason)
 
         self._enabled = enabled_by_default
 
@@ -466,9 +467,7 @@ class AudioWarningEngine:
 
             # Resolve asset paths
             tone_path = self._resolve_tone_path(state, reason_code) if play_tone else None
-            voice_path = (
-                self._resolve_voice_path(state, reason_code) if play_voice and self.voice_enabled else None
-            )
+            voice_path = self._resolve_voice_path(state, reason_code) if play_voice and self.voice_enabled else None
 
             self._item_counter += 1
             item = AudioQueueItem(
@@ -487,7 +486,9 @@ class AudioWarningEngine:
             # preempt active audio immediately and clear obsolete lower-priority items.
             if priority >= 3:
                 if self._current_item is not None and self._current_item.priority < 3:
-                    logger.info("CRITICAL alert preempting active lower-priority playback (%s).", self._current_item.state.value)
+                    logger.info(
+                        "CRITICAL alert preempting active lower-priority playback (%s).", self._current_item.state.value
+                    )
                     self._interrupt_active_playback.set()
                     self.backend.stop()
 
@@ -709,10 +710,7 @@ class AudioWarningEngine:
             elif self._audio_available_at_start:
                 self._consecutive_playback_failures += 1
                 if self._consecutive_playback_failures == self.MAX_CONSECUTIVE_PLAYBACK_FAILURES:
-                    logger.error(
-                        "Audio playback is FAILING (device unplugged or driver error) - "
-                        "alarms may be SILENT."
-                    )
+                    logger.error("Audio playback is FAILING (device unplugged or driver error) - alarms may be SILENT.")
 
     def _stop_active_playback_locked(self) -> None:
         """Stop backend playback and trigger interrupt flag."""
@@ -765,16 +763,18 @@ class AudioWarningEngine:
                 self._item_counter += 1
                 # Low priority (a real alert still preempts); sort_key past RECOVERY's 3 keeps
                 # them in this order, since the queue does not keep equal keys in order.
-                self._queue.put(AudioQueueItem(
-                    sort_key=4 + index,
-                    timestamp_ms=float(timestamp_ms) + index,
-                    state=state,
-                    priority=1,
-                    tone_file=self._existing(self.assets_dir / tone),
-                    voice_file=self._existing(self.assets_dir / voice) if self.voice_enabled else None,
-                    message_text=f"PREVIEW {state.value}",
-                    item_id=f"PREVIEW_{index}_{self._item_counter}",
-                ))
+                self._queue.put(
+                    AudioQueueItem(
+                        sort_key=4 + index,
+                        timestamp_ms=float(timestamp_ms) + index,
+                        state=state,
+                        priority=1,
+                        tone_file=self._existing(self.assets_dir / tone),
+                        voice_file=self._existing(self.assets_dir / voice) if self.voice_enabled else None,
+                        message_text=f"PREVIEW {state.value}",
+                        item_id=f"PREVIEW_{index}_{self._item_counter}",
+                    )
+                )
             return True
 
     @staticmethod

@@ -32,13 +32,13 @@ if str(repo_root) not in sys.path:
 import cv2
 import numpy as np
 
-from backend.app.camera.session_recorder import VIDEO_TIMING_TIMESTAMP_PACED, video_frame_index
 from backend.app.ai.legacy.geometry import (
     LEFT_EYE_INDICES,
     RIGHT_EYE_INDICES,
     extract_eye_crop_with_quality,
 )
 from backend.app.ai.legacy.landmarker import DriveGuardFaceLandmarker
+from backend.app.camera.session_recorder import VIDEO_TIMING_TIMESTAMP_PACED, video_frame_index
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("DriveGuardDatasetPrep")
@@ -191,10 +191,7 @@ def sample_session_frames(
             sampled_map[offset] = "EAR_EVENT"
 
     # 3. OPTICAL_DEGRADED (~15% of target)
-    blurry_indices = [
-        idx for idx, row in enumerate(telemetry_rows)
-        if row.get("optical_status") == "BLURRY"
-    ]
+    blurry_indices = [idx for idx, row in enumerate(telemetry_rows) if row.get("optical_status") == "BLURRY"]
     if blurry_indices:
         blurry_sample = rng.sample(blurry_indices, min(len(blurry_indices), int(target_sample_count * 0.15)))
         for idx in blurry_sample:
@@ -203,7 +200,8 @@ def sample_session_frames(
 
     # 4. HEAD_POSE (~15% of target)
     head_pose_indices = [
-        idx for idx, row in enumerate(telemetry_rows)
+        idx
+        for idx, row in enumerate(telemetry_rows)
         if row.get("pose_zone") in ("RIGHT_MIRROR", "LEFT_MIRROR", "DASHBOARD", "OUT_OF_BOUNDS")
         or abs(float(row.get("yaw_deg") or 0.0)) > 20.0
         or abs(float(row.get("pitch_deg") or 0.0)) > 15.0
@@ -303,7 +301,12 @@ def process_dataset(
 
             cap = cv2.VideoCapture(str(video_path))
             total_v_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-            logger.info("  Total frames: Video=%d, CSV=%d, Closure Events=%d", total_v_frames, len(telemetry_rows), len(closure_events))
+            logger.info(
+                "  Total frames: Video=%d, CSV=%d, Closure Events=%d",
+                total_v_frames,
+                len(telemetry_rows),
+                len(closure_events),
+            )
 
             sampled_frames = sample_session_frames(
                 telemetry_rows=telemetry_rows,
@@ -352,7 +355,13 @@ def process_dataset(
                 )
 
                 context_crop = extract_context_crop(frame_bgr, lms_xyz)
-                if left_crop_q is None or left_crop_q.crop_rgb is None or right_crop_q is None or right_crop_q.crop_rgb is None or context_crop is None:
+                if (
+                    left_crop_q is None
+                    or left_crop_q.crop_rgb is None
+                    or right_crop_q is None
+                    or right_crop_q.crop_rgb is None
+                    or context_crop is None
+                ):
                     rejections_count += 1
                     rejection_reasons["CROP_EXTRACTION_FAILED"] = rejection_reasons.get("CROP_EXTRACTION_FAILED", 0) + 1
                     continue
@@ -364,20 +373,22 @@ def process_dataset(
                     ev_id, ev_phase = event_map[frame_idx]
                     event_phases_count[ev_phase] = event_phases_count.get(ev_phase, 0) + 1
 
-                raw_extracted_frames.append({
-                    "session_id": session_id,
-                    "frame_id": frame_id,
-                    "timestamp_ms": timestamp_ms,
-                    "category": category,
-                    "event_id": ev_id,
-                    "event_phase": ev_phase,
-                    "left_crop_rgb": left_crop_q.crop_rgb,
-                    "left_crop_q": left_crop_q,
-                    "right_crop_rgb": right_crop_q.crop_rgb,
-                    "right_crop_q": right_crop_q,
-                    "context_crop_bgr": context_crop,
-                    "t_row": t_row,
-                })
+                raw_extracted_frames.append(
+                    {
+                        "session_id": session_id,
+                        "frame_id": frame_id,
+                        "timestamp_ms": timestamp_ms,
+                        "category": category,
+                        "event_id": ev_id,
+                        "event_phase": ev_phase,
+                        "left_crop_rgb": left_crop_q.crop_rgb,
+                        "left_crop_q": left_crop_q,
+                        "right_crop_rgb": right_crop_q.crop_rgb,
+                        "right_crop_q": right_crop_q,
+                        "context_crop_bgr": context_crop,
+                        "t_row": t_row,
+                    }
+                )
 
                 total_frames_extracted += 1
                 samples_by_category[category] = samples_by_category.get(category, 0) + 1
@@ -400,66 +411,70 @@ def process_dataset(
         is_closed_runtime = str(t_row.get("is_eye_closed", "")).lower() == "true"
 
         # Left Eye Observation
-        observations.append({
-            "temp_key": f"{frame_key}_L",
-            "frame_key": frame_key,
-            "session_id": f_data["session_id"],
-            "frame_id": f_data["frame_id"],
-            "timestamp_ms": f_data["timestamp_ms"],
-            "eye_side": "LEFT",
-            "category": f_data["category"],
-            "event_id": f_data["event_id"],
-            "event_phase": f_data["event_phase"],
-            "crop_rgb": f_data["left_crop_rgb"],
-            "crop_q": f_data["left_crop_q"],
-            "context_crop_bgr": f_data["context_crop_bgr"],
-            "raw_ear": l_ear,
-            "other_ear": r_ear,
-            "ear_compensated": float(t_row.get("ear_compensated") or 0.0),
-            "ear_closure_threshold": thresh,
-            "is_geometric_valid": is_geo_valid,
-            "is_eye_closed_recorded_runtime": is_closed_runtime,
-            "reconstructed_monocular_closed": bool(is_geo_valid and (l_ear < thresh)),
-            "reconstructed_binocular_closed": bool(is_geo_valid and (l_ear < thresh and r_ear < thresh)),
-            "pose_zone": t_row.get("pose_zone", "UNKNOWN"),
-            "pitch_deg": float(t_row.get("pitch_deg") or 0.0),
-            "yaw_deg": float(t_row.get("yaw_deg") or 0.0),
-            "roll_deg": float(t_row.get("roll_deg") or 0.0),
-            "luminance": float(t_row.get("luminance") or 0.0),
-            "blur_variance": float(t_row.get("blur_variance") or 0.0),
-            "optical_status": t_row.get("optical_status", "UNKNOWN"),
-        })
+        observations.append(
+            {
+                "temp_key": f"{frame_key}_L",
+                "frame_key": frame_key,
+                "session_id": f_data["session_id"],
+                "frame_id": f_data["frame_id"],
+                "timestamp_ms": f_data["timestamp_ms"],
+                "eye_side": "LEFT",
+                "category": f_data["category"],
+                "event_id": f_data["event_id"],
+                "event_phase": f_data["event_phase"],
+                "crop_rgb": f_data["left_crop_rgb"],
+                "crop_q": f_data["left_crop_q"],
+                "context_crop_bgr": f_data["context_crop_bgr"],
+                "raw_ear": l_ear,
+                "other_ear": r_ear,
+                "ear_compensated": float(t_row.get("ear_compensated") or 0.0),
+                "ear_closure_threshold": thresh,
+                "is_geometric_valid": is_geo_valid,
+                "is_eye_closed_recorded_runtime": is_closed_runtime,
+                "reconstructed_monocular_closed": bool(is_geo_valid and (l_ear < thresh)),
+                "reconstructed_binocular_closed": bool(is_geo_valid and (l_ear < thresh and r_ear < thresh)),
+                "pose_zone": t_row.get("pose_zone", "UNKNOWN"),
+                "pitch_deg": float(t_row.get("pitch_deg") or 0.0),
+                "yaw_deg": float(t_row.get("yaw_deg") or 0.0),
+                "roll_deg": float(t_row.get("roll_deg") or 0.0),
+                "luminance": float(t_row.get("luminance") or 0.0),
+                "blur_variance": float(t_row.get("blur_variance") or 0.0),
+                "optical_status": t_row.get("optical_status", "UNKNOWN"),
+            }
+        )
 
         # Right Eye Observation
-        observations.append({
-            "temp_key": f"{frame_key}_R",
-            "frame_key": frame_key,
-            "session_id": f_data["session_id"],
-            "frame_id": f_data["frame_id"],
-            "timestamp_ms": f_data["timestamp_ms"],
-            "eye_side": "RIGHT",
-            "category": f_data["category"],
-            "event_id": f_data["event_id"],
-            "event_phase": f_data["event_phase"],
-            "crop_rgb": f_data["right_crop_rgb"],
-            "crop_q": f_data["right_crop_q"],
-            "context_crop_bgr": f_data["context_crop_bgr"],
-            "raw_ear": r_ear,
-            "other_ear": l_ear,
-            "ear_compensated": float(t_row.get("ear_compensated") or 0.0),
-            "ear_closure_threshold": thresh,
-            "is_geometric_valid": is_geo_valid,
-            "is_eye_closed_recorded_runtime": is_closed_runtime,
-            "reconstructed_monocular_closed": bool(is_geo_valid and (r_ear < thresh)),
-            "reconstructed_binocular_closed": bool(is_geo_valid and (l_ear < thresh and r_ear < thresh)),
-            "pose_zone": t_row.get("pose_zone", "UNKNOWN"),
-            "pitch_deg": float(t_row.get("pitch_deg") or 0.0),
-            "yaw_deg": float(t_row.get("yaw_deg") or 0.0),
-            "roll_deg": float(t_row.get("roll_deg") or 0.0),
-            "luminance": float(t_row.get("luminance") or 0.0),
-            "blur_variance": float(t_row.get("blur_variance") or 0.0),
-            "optical_status": t_row.get("optical_status", "UNKNOWN"),
-        })
+        observations.append(
+            {
+                "temp_key": f"{frame_key}_R",
+                "frame_key": frame_key,
+                "session_id": f_data["session_id"],
+                "frame_id": f_data["frame_id"],
+                "timestamp_ms": f_data["timestamp_ms"],
+                "eye_side": "RIGHT",
+                "category": f_data["category"],
+                "event_id": f_data["event_id"],
+                "event_phase": f_data["event_phase"],
+                "crop_rgb": f_data["right_crop_rgb"],
+                "crop_q": f_data["right_crop_q"],
+                "context_crop_bgr": f_data["context_crop_bgr"],
+                "raw_ear": r_ear,
+                "other_ear": l_ear,
+                "ear_compensated": float(t_row.get("ear_compensated") or 0.0),
+                "ear_closure_threshold": thresh,
+                "is_geometric_valid": is_geo_valid,
+                "is_eye_closed_recorded_runtime": is_closed_runtime,
+                "reconstructed_monocular_closed": bool(is_geo_valid and (r_ear < thresh)),
+                "reconstructed_binocular_closed": bool(is_geo_valid and (l_ear < thresh and r_ear < thresh)),
+                "pose_zone": t_row.get("pose_zone", "UNKNOWN"),
+                "pitch_deg": float(t_row.get("pitch_deg") or 0.0),
+                "yaw_deg": float(t_row.get("yaw_deg") or 0.0),
+                "roll_deg": float(t_row.get("roll_deg") or 0.0),
+                "luminance": float(t_row.get("luminance") or 0.0),
+                "blur_variance": float(t_row.get("blur_variance") or 0.0),
+                "optical_status": t_row.get("optical_status", "UNKNOWN"),
+            }
+        )
 
     # Deterministic opaque shuffle with seed
     rng_shuffle = random.Random(seed)
@@ -502,13 +517,15 @@ def process_dataset(
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         for obs in observations:
-            writer.writerow({
-                "annotation_id": obs["annotation_id"],
-                "crop_path": obs["crop_rel_path"],
-                "context_path": obs["context_rel_path"],
-                "human_label": "",
-                "annotation_notes": "",
-            })
+            writer.writerow(
+                {
+                    "annotation_id": obs["annotation_id"],
+                    "crop_path": obs["crop_rel_path"],
+                    "context_path": obs["context_rel_path"],
+                    "human_label": "",
+                    "annotation_notes": "",
+                }
+            )
     logger.info("Saved blind annotation template (%d rows) to: %s", len(observations), csv_path)
 
     # 2. Write Private Dataset Manifest JSON
@@ -607,7 +624,9 @@ def main() -> None:
     print("  PHASE B1.2A.1 DATASET PREPARATION SUMMARY")
     print("=" * 65)
     print(f"Total Video Frames Sampled: {meta['total_frames_extracted']}")
-    print(f"Total Eye Annotations     : {meta['total_annotations']} (Left: {meta['left_crops_count']}, Right: {meta['right_crops_count']})")
+    print(
+        f"Total Eye Annotations     : {meta['total_annotations']} (Left: {meta['left_crops_count']}, Right: {meta['right_crops_count']})"
+    )
     print(f"Crop Rejections           : {meta['total_rejections']} ({meta['rejections_by_reason']})")
     print(f"Samples by Category       : {meta['samples_by_category']}")
     print(f"Samples by Session        : {meta['samples_by_session']}")

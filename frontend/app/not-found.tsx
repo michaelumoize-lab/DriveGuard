@@ -1,7 +1,14 @@
 import React from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardFooter,
+} from "@/components/ui/card";
 import { ShieldAlert, ArrowLeft, Activity } from "lucide-react";
 
 export default function NotFoundPage() {
@@ -18,7 +25,8 @@ export default function NotFoundPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="text-xs text-muted-foreground">
-          Use the links below to return to the Command Overview or launch the Live Monitoring Console.
+          Use the links below to return to the Command Overview or launch the Live Monitoring
+          Console.
         </CardContent>
         <CardFooter className="flex items-center justify-between gap-2 border-t border-border pt-4">
           <Button variant="outline" size="sm" asChild>

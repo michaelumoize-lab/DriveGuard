@@ -160,11 +160,11 @@ export function LocalMonitorShell() {
         setSrAnnouncement(
           isCritical
             ? "Critical drowsiness alert! Pull over safely when possible."
-            : "Drowsiness warning: elevated eyelid closure detected.",
+            : "Drowsiness warning: elevated eyelid closure detected."
         );
       }
     },
-    [audioEngine],
+    [audioEngine]
   );
 
   const {
@@ -197,7 +197,7 @@ export function LocalMonitorShell() {
     onSafetyAlert: handleBrowserSafetyAlert,
     onCalibrationCompleted: (profile) => {
       toast.success(
-        `Saved 4-zone local calibration (EAR ${profile.centerEarMedian.toFixed(3)}) for ${activeSlotLabel}.`,
+        `Saved 4-zone local calibration (EAR ${profile.centerEarMedian.toFixed(3)}) for ${activeSlotLabel}.`
       );
       setShowCalibrationBar(false);
     },
@@ -222,7 +222,7 @@ export function LocalMonitorShell() {
     return convertBrowserTelemetryToFrameTelemetry(
       browserTelemetry,
       "local_offline_session",
-      activeSlotId,
+      activeSlotId
     );
   }, [browserTelemetry, cameraState, activeSlotId]);
 
@@ -525,7 +525,7 @@ export function LocalMonitorShell() {
                 "mt-3",
                 isPortrait
                   ? "@2xl:grid-cols-4"
-                  : "@3xl:pointer-events-none @3xl:absolute @3xl:inset-x-4 @3xl:bottom-4 @3xl:z-10 @3xl:mt-0 @3xl:grid-cols-4",
+                  : "@3xl:pointer-events-none @3xl:absolute @3xl:inset-x-4 @3xl:bottom-4 @3xl:z-10 @3xl:mt-0 @3xl:grid-cols-4"
               )}
             />
           )}

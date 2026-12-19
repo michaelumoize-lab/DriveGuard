@@ -135,7 +135,9 @@ export function signHash(
   finalHash: string,
   options?: { privateKeyPem?: string; keyId?: string }
 ): SignedHashResult {
-  const normalizedHash = String(finalHash || "").trim().toLowerCase();
+  const normalizedHash = String(finalHash || "")
+    .trim()
+    .toLowerCase();
   if (!SHA256_HEX_RE.test(normalizedHash)) {
     throw new Error("signHash requires a valid 64-character SHA-256 hex digest.");
   }
@@ -168,7 +170,9 @@ export function verifySignature(
     reportKeyId?: string;
   }
 ): boolean {
-  const normalizedHash = String(finalHash || "").trim().toLowerCase();
+  const normalizedHash = String(finalHash || "")
+    .trim()
+    .toLowerCase();
   if (!SHA256_HEX_RE.test(normalizedHash)) {
     return false;
   }
@@ -198,12 +202,7 @@ export function verifySignature(
       publicKey = material.publicKey;
     }
 
-    return crypto.verify(
-      null,
-      Buffer.from(normalizedHash, "utf8"),
-      publicKey,
-      sigBuf
-    );
+    return crypto.verify(null, Buffer.from(normalizedHash, "utf8"), publicKey, sigBuf);
   } catch {
     return false;
   }
@@ -227,7 +226,10 @@ export function hashIpAddress(ip: string, saltOverride?: string): string {
       "REPORT_IP_SALT environment variable is missing. Set a random 32-byte salt in your environment."
     );
   }
-  const normalizedIp = String(ip || "unknown").trim().toLowerCase() || "unknown";
+  const normalizedIp =
+    String(ip || "unknown")
+      .trim()
+      .toLowerCase() || "unknown";
   return crypto
     .createHash("sha256")
     .update(Buffer.from(`${salt}|${normalizedIp}`, "utf8"))

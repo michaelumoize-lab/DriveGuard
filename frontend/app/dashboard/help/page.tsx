@@ -5,7 +5,12 @@ import Link from "next/link";
 import { ArrowRight, CircleHelp, ExternalLink, Search, Terminal } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,23 +61,27 @@ const TOPICS: HelpTopic[] = [
     id: "what-is-driveguard",
     category: "start",
     title: "What DriveGuard does",
-    summary: "A personal, on-device drowsiness early-warning system that runs on a phone or laptop camera.",
+    summary:
+      "A personal, on-device drowsiness early-warning system that runs on a phone or laptop camera.",
     keywords: "overview about project mediapipe landmarks",
     content: (
       <div className={prose}>
         <p>
-          DriveGuard watches the driver&apos;s face through an ordinary camera and warns early when signs of
-          drowsiness or distraction appear. MediaPipe Face Landmarker finds 478 face points in every frame; from
-          them DriveGuard measures eye openness (EAR), mouth opening (MAR, for yawns), head direction and blinks.
+          DriveGuard watches the driver&apos;s face through an ordinary camera and warns early when
+          signs of drowsiness or distraction appear. MediaPipe Face Landmarker finds 478 face points
+          in every frame; from them DriveGuard measures eye openness (EAR), mouth opening (MAR, for
+          yawns), head direction and blinks.
         </p>
         <p>
-          Instead of one fixed &ldquo;eyes closed&rdquo; limit for everyone, it first learns how your eyes look
-          in 4 normal driving head positions, then judges every frame against your own baseline for the zone
-          your head is in. Decisions come from clear rules (<span className={code}>GEOMETRIC_AUTHORITATIVE</span>),
-          so every alert carries a reason you can read.
+          Instead of one fixed &ldquo;eyes closed&rdquo; limit for everyone, it first learns how
+          your eyes look in 4 normal driving head positions, then judges every frame against your
+          own baseline for the zone your head is in. Decisions come from clear rules (
+          <span className={code}>GEOMETRIC_AUTHORITATIVE</span>), so every alert carries a reason
+          you can read.
         </p>
         <p>
-          Read the full design on the <PageLink href="/dashboard/project-overview">Project Overview</PageLink>.
+          Read the full design on the{" "}
+          <PageLink href="/dashboard/project-overview">Project Overview</PageLink>.
         </p>
       </div>
     ),
@@ -87,8 +96,9 @@ const TOPICS: HelpTopic[] = [
       <div className={prose}>
         <ol className="list-decimal pl-5 space-y-1.5">
           <li>
-            <strong className="text-foreground">Mount the camera</strong> so it sees your whole face at normal
-            driving distance: a windshield, vent or dashboard mount works. Look down the road, not at the lens.
+            <strong className="text-foreground">Mount the camera</strong> so it sees your whole face
+            at normal driving distance: a windshield, vent or dashboard mount works. Look down the
+            road, not at the lens.
           </li>
           <li>
             <strong className="text-foreground">Calibrate</strong> on the{" "}
@@ -96,8 +106,9 @@ const TOPICS: HelpTopic[] = [
           </li>
           <li>
             <strong className="text-foreground">Start monitoring</strong> on{" "}
-            <PageLink href="/dashboard/live-monitor">Live Monitoring</PageLink>. A 5-point readiness check
-            (camera feed, face tracking, eye calibration, AI engine, alert audio) must pass first.
+            <PageLink href="/dashboard/live-monitor">Live Monitoring</PageLink>. A 5-point readiness
+            check (camera feed, face tracking, eye calibration, AI engine, alert audio) must pass
+            first.
           </li>
           <li>
             <strong className="text-foreground">Review</strong> the drive afterwards under{" "}
@@ -106,8 +117,8 @@ const TOPICS: HelpTopic[] = [
           </li>
         </ol>
         <p>
-          While monitoring runs, the browser keeps the screen awake. Low light, glare and a blurry lens are flagged
-          on the camera preview so you can fix the setup.
+          While monitoring runs, the browser keeps the screen awake. Low light, glare and a blurry
+          lens are flagged on the camera preview so you can fix the setup.
         </p>
       </div>
     ),
@@ -121,24 +132,37 @@ const TOPICS: HelpTopic[] = [
     content: (
       <div className={prose}>
         <p>
-          Turning your head changes how open your eyes look to the camera. A mirror check can make wide-awake eyes
-          look half closed, which is why a single fixed limit raises false alarms. Calibration records your eyes in
-          each position. Only steady, well-aligned frames count:
+          Turning your head changes how open your eyes look to the camera. A mirror check can make
+          wide-awake eyes look half closed, which is why a single fixed limit raises false alarms.
+          Calibration records your eyes in each position. Only steady, well-aligned frames count:
         </p>
         <ul className={list}>
-          <li><strong className="text-foreground">CENTER, 20 s:</strong> look down the road. Sets your main baseline and your natural blink pattern.</li>
-          <li><strong className="text-foreground">LEFT_MIRROR, 5 s:</strong> glance at the left mirror (at least 14° of head turn).</li>
-          <li><strong className="text-foreground">RIGHT_MIRROR, 5 s:</strong> glance at the right or rear-view mirror.</li>
-          <li><strong className="text-foreground">DASHBOARD, 5 s:</strong> glance down at the instrument cluster.</li>
+          <li>
+            <strong className="text-foreground">CENTER, 20 s:</strong> look down the road. Sets your
+            main baseline and your natural blink pattern.
+          </li>
+          <li>
+            <strong className="text-foreground">LEFT_MIRROR, 5 s:</strong> glance at the left mirror
+            (at least 14° of head turn).
+          </li>
+          <li>
+            <strong className="text-foreground">RIGHT_MIRROR, 5 s:</strong> glance at the right or
+            rear-view mirror.
+          </li>
+          <li>
+            <strong className="text-foreground">DASHBOARD, 5 s:</strong> glance down at the
+            instrument cluster.
+          </li>
         </ul>
         <p>
-          Each zone stores the median open-eye value and its spread (scaled median absolute deviation), so a few odd
-          frames can&apos;t skew it, and a personal &ldquo;eyes closed&rdquo; limit is derived from them. Blinks made
-          during the road step set your blink duration and rate; with fewer than 2 blinks, typical values are used.
+          Each zone stores the median open-eye value and its spread (scaled median absolute
+          deviation), so a few odd frames can&apos;t skew it, and a personal &ldquo;eyes
+          closed&rdquo; limit is derived from them. Blinks made during the road step set your blink
+          duration and rate; with fewer than 2 blinks, typical values are used.
         </p>
         <p>
-          Baselines don&apos;t change during a drive. Recalibrate if the lighting, your seat or the camera position
-          changes noticeably.
+          Baselines don&apos;t change during a drive. Recalibrate if the lighting, your seat or the
+          camera position changes noticeably.
         </p>
       </div>
     ),
@@ -152,9 +176,9 @@ const TOPICS: HelpTopic[] = [
     content: (
       <div className={prose}>
         <p>
-          Browser AI and Local Python AI see the camera differently, so each has its own calibration profile. One
-          never overwrites the other. The dashboard shows the status of both. If you switch engines, calibrate once
-          in the new one too.
+          Browser AI and Local Python AI see the camera differently, so each has its own calibration
+          profile. One never overwrites the other. The dashboard shows the status of both. If you
+          switch engines, calibrate once in the new one too.
         </p>
       </div>
     ),
@@ -164,23 +188,36 @@ const TOPICS: HelpTopic[] = [
     category: "alerts",
     title: "Alert levels and what triggers them",
     summary: "NORMAL, ATTENTION, WARNING and CRITICAL, with the Standard preset's limits.",
-    keywords: "critical warning attention normal microsleep perclos look away yawn sound mute sensitivity preset relaxed standard high",
+    keywords:
+      "critical warning attention normal microsleep perclos look away yawn sound mute sensitivity preset relaxed standard high",
     content: (
       <div className={prose}>
         <ul className={list}>
-          <li><strong className="text-foreground">NORMAL:</strong> no fatigue signs.</li>
-          <li><strong className="text-foreground">ATTENTION:</strong> early signs: PERCLOS above 8 %, eyes closed for 0.5 s, or a yawn (1.5–8 s of wide mouth opening).</li>
-          <li><strong className="text-foreground">WARNING:</strong> PERCLOS above 15 %, frequent yawning, or looking away from the road for more than 3.5 s (5 s while checking a mirror).</li>
-          <li><strong className="text-foreground">CRITICAL:</strong> eyes closed for 1.5 s or more (a microsleep), or PERCLOS above 30 %. The alarm repeats while it lasts.</li>
+          <li>
+            <strong className="text-foreground">NORMAL:</strong> no fatigue signs.
+          </li>
+          <li>
+            <strong className="text-foreground">ATTENTION:</strong> early signs: PERCLOS above 8 %,
+            eyes closed for 0.5 s, or a yawn (1.5–8 s of wide mouth opening).
+          </li>
+          <li>
+            <strong className="text-foreground">WARNING:</strong> PERCLOS above 15 %, frequent
+            yawning, or looking away from the road for more than 3.5 s (5 s while checking a
+            mirror).
+          </li>
+          <li>
+            <strong className="text-foreground">CRITICAL:</strong> eyes closed for 1.5 s or more (a
+            microsleep), or PERCLOS above 30 %. The alarm repeats while it lasts.
+          </li>
         </ul>
         <p>
-          The microsleep limit depends on the sensitivity preset in Settings: HIGH 1.20 s, STANDARD 1.50 s,
-          RELAXED 1.80 s. A level only drops back after the signs have stayed clear for a short recovery time, so
-          alerts don&apos;t flicker.
+          The microsleep limit depends on the sensitivity preset in Settings: HIGH 1.20 s, STANDARD
+          1.50 s, RELAXED 1.80 s. A level only drops back after the signs have stayed clear for a
+          short recovery time, so alerts don&apos;t flicker.
         </p>
         <p>
-          Sound can be muted from the monitor controls. Muting silences every level, including CRITICAL, so
-          keep sound on while driving.
+          Sound can be muted from the monitor controls. Muting silences every level, including
+          CRITICAL, so keep sound on while driving.
         </p>
       </div>
     ),
@@ -194,11 +231,27 @@ const TOPICS: HelpTopic[] = [
     content: (
       <div className={prose}>
         <ul className={list}>
-          <li><strong className="text-foreground">EAR (Eye Aspect Ratio):</strong> eyelid height divided by eye width. It falls as the eye closes; DriveGuard compares it with your own baseline, not a fixed number.</li>
-          <li><strong className="text-foreground">PERCLOS:</strong> the share of the last 60 seconds your eyes spent mostly closed.</li>
-          <li><strong className="text-foreground">Blinks:</strong> duration and how quickly the eye reopens. Slow, long blinks are an early fatigue sign.</li>
-          <li><strong className="text-foreground">Head pose:</strong> yaw (left/right) and pitch (up/down), used to pick the zone you are looking at.</li>
-          <li><strong className="text-foreground">Severity score:</strong> the alert level written as a number (NORMAL 0, ATTENTION 0.33, WARNING 0.67, CRITICAL 1). It is not a probability.</li>
+          <li>
+            <strong className="text-foreground">EAR (Eye Aspect Ratio):</strong> eyelid height
+            divided by eye width. It falls as the eye closes; DriveGuard compares it with your own
+            baseline, not a fixed number.
+          </li>
+          <li>
+            <strong className="text-foreground">PERCLOS:</strong> the share of the last 60 seconds
+            your eyes spent mostly closed.
+          </li>
+          <li>
+            <strong className="text-foreground">Blinks:</strong> duration and how quickly the eye
+            reopens. Slow, long blinks are an early fatigue sign.
+          </li>
+          <li>
+            <strong className="text-foreground">Head pose:</strong> yaw (left/right) and pitch
+            (up/down), used to pick the zone you are looking at.
+          </li>
+          <li>
+            <strong className="text-foreground">Severity score:</strong> the alert level written as
+            a number (NORMAL 0, ATTENTION 0.33, WARNING 0.67, CRITICAL 1). It is not a probability.
+          </li>
         </ul>
       </div>
     ),
@@ -213,25 +266,33 @@ const TOPICS: HelpTopic[] = [
       <div className={prose}>
         <ul className={list}>
           <li>
-            <strong className="text-foreground">Browser AI (default):</strong> runs MediaPipe in your browser.
-            Nothing to install, and it keeps working offline. Sessions made offline are queued and sync once
-            you&apos;re back online.
+            <strong className="text-foreground">Browser AI (default):</strong> runs MediaPipe in
+            your browser. Nothing to install, and it keeps working offline. Sessions made offline
+            are queued and sync once you&apos;re back online.
           </li>
           <li>
-            <strong className="text-foreground">Local Python AI:</strong> a FastAPI service on your own computer
-            that opens the camera itself (laptop webcam or an IP phone camera). From the repository root:
-            <pre className={pre}>LOCAL_CAMERA_API_ENABLED=true python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000</pre>
+            <strong className="text-foreground">Local Python AI:</strong> a FastAPI service on your
+            own computer that opens the camera itself (laptop webcam or an IP phone camera). From
+            the repository root:
+            <pre className={pre}>
+              LOCAL_CAMERA_API_ENABLED=true python -m uvicorn backend.app.main:app --host 127.0.0.1
+              --port 8000
+            </pre>
             <span className="block mt-1.5">On Windows PowerShell:</span>
-            <pre className={pre}>$env:LOCAL_CAMERA_API_ENABLED=&quot;true&quot;; .\.venv311\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000</pre>
+            <pre className={pre}>
+              $env:LOCAL_CAMERA_API_ENABLED=&quot;true&quot;; .\.venv311\Scripts\python.exe -m
+              uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+            </pre>
             <span className="block mt-1.5">
-              Then choose <strong className="text-foreground">Local Python AI</strong> in the Live Monitor. Only
-              the computer itself (127.0.0.1) can reach it.
+              Then choose <strong className="text-foreground">Local Python AI</strong> in the Live
+              Monitor. Only the computer itself (127.0.0.1) can reach it.
             </span>
           </li>
         </ul>
         <p>
-          Both engines apply the same calculations and rules, checked against each other by an automated parity
-          test. Switching engines releases the camera from one before the other opens it.
+          Both engines apply the same calculations and rules, checked against each other by an
+          automated parity test. Switching engines releases the camera from one before the other
+          opens it.
         </p>
       </div>
     ),
@@ -245,12 +306,13 @@ const TOPICS: HelpTopic[] = [
     content: (
       <div className={prose}>
         <p>
-          Camera frames are processed in memory on your device, in the browser or on your own computer, and are
-          never uploaded or saved to the database. The microphone isn&apos;t used.
+          Camera frames are processed in memory on your device, in the browser or on your own
+          computer, and are never uploaded or saved to the database. The microphone isn&apos;t used.
         </p>
         <p>
-          Your account stores only numbers: calibration baselines, session summaries and alert records. A telemetry
-          recording (<span className={code}>Export .jsonl</span>) stays in the browser until you download it yourself.
+          Your account stores only numbers: calibration baselines, session summaries and alert
+          records. A telemetry recording (<span className={code}>Export .jsonl</span>) stays in the
+          browser until you download it yourself.
         </p>
       </div>
     ),
@@ -259,27 +321,31 @@ const TOPICS: HelpTopic[] = [
     id: "research-pages",
     category: "research",
     title: "Research & System pages",
-    summary: "Project Overview, Frame-Rate Benchmark, the simulated hardware console and the Defense Companion.",
+    summary:
+      "Project Overview, Frame-Rate Benchmark, the simulated hardware console and the Defense Companion.",
     keywords: "benchmark fps frame rate hardware esp32 defense viva examiner overview",
     content: (
       <div className={prose}>
         <ul className={list}>
           <li>
-            <strong className="text-foreground">Project Overview:</strong> problem, design, alert rules and risks,
-            with your own usage figures. <PageLink href="/dashboard/project-overview">Open</PageLink>
+            <strong className="text-foreground">Project Overview:</strong> problem, design, alert
+            rules and risks, with your own usage figures.{" "}
+            <PageLink href="/dashboard/project-overview">Open</PageLink>
           </li>
           <li>
-            <strong className="text-foreground">Frame-Rate Benchmark:</strong> measures how fast Browser AI runs on
-            this device. <PageLink href="/dashboard/fps-benchmark">Open</PageLink>
+            <strong className="text-foreground">Frame-Rate Benchmark:</strong> measures how fast
+            Browser AI runs on this device.{" "}
+            <PageLink href="/dashboard/fps-benchmark">Open</PageLink>
           </li>
           <li>
-            <strong className="text-foreground">Hardware Co-Processor:</strong> a <em>simulated</em> console for
-            the planned ESP32 alert unit (vibration, small screen, buzzer). No real hardware is connected.{" "}
-            <PageLink href="/dashboard/hardware">Open</PageLink>
+            <strong className="text-foreground">Hardware Co-Processor:</strong> a <em>simulated</em>{" "}
+            console for the planned ESP32 alert unit (vibration, small screen, buzzer). No real
+            hardware is connected. <PageLink href="/dashboard/hardware">Open</PageLink>
           </li>
           <li>
-            <strong className="text-foreground">Defense Companion:</strong> the project&apos;s contributions and 10
-            likely examiner questions with answers. <PageLink href="/dashboard/defense-guide">Open</PageLink>
+            <strong className="text-foreground">Defense Companion:</strong> the project&apos;s
+            contributions and 10 likely examiner questions with answers.{" "}
+            <PageLink href="/dashboard/defense-guide">Open</PageLink>
           </li>
         </ul>
       </div>
@@ -294,9 +360,18 @@ const TOPICS: HelpTopic[] = [
     content: (
       <div className={prose}>
         <ul className={list}>
-          <li>Allow camera access when the browser asks. If you blocked it, allow it again from the lock icon in the address bar.</li>
-          <li>Close other apps or tabs using the camera. If Local Python AI is running, it holds the camera; switch back to Browser AI in the Live Monitor.</li>
-          <li>&ldquo;No face detected&rdquo;: move so your whole face is inside the frame, and add light in front of you rather than behind.</li>
+          <li>
+            Allow camera access when the browser asks. If you blocked it, allow it again from the
+            lock icon in the address bar.
+          </li>
+          <li>
+            Close other apps or tabs using the camera. If Local Python AI is running, it holds the
+            camera; switch back to Browser AI in the Live Monitor.
+          </li>
+          <li>
+            &ldquo;No face detected&rdquo;: move so your whole face is inside the frame, and add
+            light in front of you rather than behind.
+          </li>
           <li>Pick a different camera or switch front/rear with the buttons under the preview.</li>
         </ul>
       </div>
@@ -313,10 +388,13 @@ const TOPICS: HelpTopic[] = [
         <ul className={list}>
           <li>Make sure the uvicorn command above is still running and reports port 8000.</li>
           <li>
-            <span className={code}>LOCAL_CAMERA_API_ENABLED</span> must be <span className={code}>true</span>, or the
-            local camera routes stay switched off.
+            <span className={code}>LOCAL_CAMERA_API_ENABLED</span> must be{" "}
+            <span className={code}>true</span>, or the local camera routes stay switched off.
           </li>
-          <li>Open DriveGuard on the same computer (localhost). The local engine refuses other devices.</li>
+          <li>
+            Open DriveGuard on the same computer (localhost). The local engine refuses other
+            devices.
+          </li>
           <li>The service&apos;s API reference is at http://127.0.0.1:8000/docs while it runs.</li>
         </ul>
       </div>
@@ -332,9 +410,18 @@ const TOPICS: HelpTopic[] = [
       <div className={prose}>
         <ul className={list}>
           <li>Recalibrate after moving the camera, changing seats or a big change in lighting.</li>
-          <li>Glasses with strong reflections can hide the eyes; tilt the camera slightly or reduce glare.</li>
-          <li>Change the sensitivity preset in Settings: RELAXED gives fewer alerts, HIGH alerts sooner.</li>
-          <li>No sound? Tap the speaker button once: browsers only allow audio after you interact with the page.</li>
+          <li>
+            Glasses with strong reflections can hide the eyes; tilt the camera slightly or reduce
+            glare.
+          </li>
+          <li>
+            Change the sensitivity preset in Settings: RELAXED gives fewer alerts, HIGH alerts
+            sooner.
+          </li>
+          <li>
+            No sound? Tap the speaker button once: browsers only allow audio after you interact with
+            the page.
+          </li>
         </ul>
       </div>
     ),
@@ -347,8 +434,9 @@ const TOPICS: HelpTopic[] = [
     keywords: "disclaimer certified iso 26262 safety prototype",
     content: (
       <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-sm leading-relaxed text-amber-700 dark:text-amber-300">
-        DriveGuard is an academic Computer Engineering prototype. It is not a certified automotive safety system
-        (such as ISO 26262 or Euro NCAP). Never use it as a reason to keep driving while tired: stop and rest.
+        DriveGuard is an academic Computer Engineering prototype. It is not a certified automotive
+        safety system (such as ISO 26262 or Euro NCAP). Never use it as a reason to keep driving
+        while tired: stop and rest.
       </div>
     ),
   },
@@ -422,7 +510,9 @@ export default function HelpPage() {
         <Card className="p-8 text-center text-muted-foreground">
           <CircleHelp className="size-8 mx-auto mb-2 text-muted-foreground/60" aria-hidden="true" />
           <p className="text-sm font-medium">No topics match your search.</p>
-          <p className="text-xs mt-1">Try &quot;calibration&quot;, &quot;camera&quot; or &quot;PERCLOS&quot;.</p>
+          <p className="text-xs mt-1">
+            Try &quot;calibration&quot;, &quot;camera&quot; or &quot;PERCLOS&quot;.
+          </p>
         </Card>
       ) : (
         <Accordion type="single" collapsible className="space-y-3">
@@ -434,14 +524,23 @@ export default function HelpPage() {
             >
               <AccordionTrigger className="hover:no-underline py-3.5 gap-3">
                 <span className="flex flex-col gap-1 text-left min-w-0">
-                  <span className="font-semibold text-foreground text-sm text-pretty">{topic.title}</span>
-                  <span className="text-xs font-normal text-muted-foreground text-pretty">{topic.summary}</span>
+                  <span className="font-semibold text-foreground text-sm text-pretty">
+                    {topic.title}
+                  </span>
+                  <span className="text-xs font-normal text-muted-foreground text-pretty">
+                    {topic.summary}
+                  </span>
                 </span>
-                <Badge variant="outline" className="hidden md:inline-flex ml-auto shrink-0 text-[10px] font-normal">
+                <Badge
+                  variant="outline"
+                  className="hidden md:inline-flex ml-auto shrink-0 text-[10px] font-normal"
+                >
                   {categoryLabel(topic.category)}
                 </Badge>
               </AccordionTrigger>
-              <AccordionContent className="pt-3 pb-4 border-t border-border/40">{topic.content}</AccordionContent>
+              <AccordionContent className="pt-3 pb-4 border-t border-border/40">
+                {topic.content}
+              </AccordionContent>
             </AccordionItem>
           ))}
         </Accordion>
@@ -456,11 +555,17 @@ export default function HelpPage() {
             <div className="min-w-0">
               <div className="font-semibold text-foreground">Backend API reference</div>
               <div className="text-muted-foreground text-pretty">
-                Endpoints of the Local Python AI service. Opens only while it is running on this computer.
+                Endpoints of the Local Python AI service. Opens only while it is running on this
+                computer.
               </div>
             </div>
           </div>
-          <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-8 gap-1.5 shrink-0 self-start sm:self-auto">
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="min-h-11 sm:min-h-8 gap-1.5 shrink-0 self-start sm:self-auto"
+          >
             <a href="http://127.0.0.1:8000/docs" target="_blank" rel="noopener noreferrer">
               Open API docs <ExternalLink className="size-3.5" aria-hidden="true" />
             </a>

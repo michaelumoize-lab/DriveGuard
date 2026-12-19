@@ -16,9 +16,7 @@ export interface MonitorInlineCalibrationBarProps {
   onStartAllZones: () => void;
   onSkipZone: () => void;
   onCancelCalibration: () => void;
-  onRecalibrateSingleZone: (
-    zone: "CENTER" | "LEFT_MIRROR" | "RIGHT_MIRROR" | "DASHBOARD"
-  ) => void;
+  onRecalibrateSingleZone: (zone: "CENTER" | "LEFT_MIRROR" | "RIGHT_MIRROR" | "DASHBOARD") => void;
 }
 
 const SPATIAL_ZONES = ["CENTER", "LEFT_MIRROR", "RIGHT_MIRROR", "DASHBOARD"] as const;
@@ -54,8 +52,7 @@ export function MonitorInlineCalibrationBar({
         <div className="flex items-center gap-2">
           <Compass className="size-4 text-primary" aria-hidden="true" />
           <span className="text-xs font-semibold text-foreground">
-            4-Zone Eye Calibration (
-            {runtimeMode === "browser" ? "Browser AI" : "Python Local AI"})
+            4-Zone Eye Calibration ({runtimeMode === "browser" ? "Browser AI" : "Python Local AI"})
           </span>
           {activeCal && !activeCal.is_completed && (
             <Badge className="text-[11px] font-mono tabular-nums bg-primary text-primary-foreground">

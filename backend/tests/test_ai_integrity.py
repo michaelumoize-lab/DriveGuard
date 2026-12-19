@@ -11,9 +11,9 @@ Verifies:
 
 import numpy as np
 
+from backend.app.ai.legacy.gaze_attention import GazeAttentionTracker
 from backend.app.ai.legacy.geometry import PoseZone
 from backend.app.ai.legacy.landmarker import DriveGuardFaceLandmarker
-from backend.app.ai.legacy.gaze_attention import GazeAttentionTracker
 
 
 class TestLandmarkerIntegrityDG02:
@@ -106,8 +106,6 @@ def _make_calibrated_integrity_profile(driver_id: str = "driver_test"):
 
 class TestFaceLossGracePeriodAndRecoveryDG06:
     """DG-06: Verification of face-loss state machine, grace period, and recovery."""
-
-
 
     def test_gaze_dwell_freezes_during_grace_and_does_not_fire_false_distraction(self) -> None:
         """

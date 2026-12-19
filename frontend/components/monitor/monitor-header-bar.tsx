@@ -79,7 +79,12 @@ export const MonitorHeaderBar = React.memo(function MonitorHeaderBar({
   const audioReady = !audioMuted && audioStatus === "ready";
   const checks = [cameraActive, faceDetected, isCalibrated, engineReady, audioReady];
   const readyCount = checks.filter(Boolean).length;
-  const hasAttention = !isCalibrated || (cameraActive && !faceDetected) || isStale || connectionStatus === "error" || audioMuted;
+  const hasAttention =
+    !isCalibrated ||
+    (cameraActive && !faceDetected) ||
+    isStale ||
+    connectionStatus === "error" ||
+    audioMuted;
 
   return (
     <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-border/70">
@@ -101,9 +106,7 @@ export const MonitorHeaderBar = React.memo(function MonitorHeaderBar({
                       : "bg-muted-foreground/60"
                 }`}
               />
-              <span>
-                {runtimeMode === "browser" ? "On-device AI" : "Local Python AI"}
-              </span>
+              <span>{runtimeMode === "browser" ? "On-device AI" : "Local Python AI"}</span>
               {runtimeMode === "browser" && browserSyncStatus === "offline-buffer" && (
                 <span className="text-amber-500">· Offline buffer</span>
               )}
@@ -174,15 +177,19 @@ export const MonitorHeaderBar = React.memo(function MonitorHeaderBar({
               ) : hasAttention ? (
                 <AlertTriangle className="size-3.5 text-amber-500 shrink-0" aria-hidden="true" />
               ) : (
-                <CircleDashed className="size-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
+                <CircleDashed
+                  className="size-3.5 text-muted-foreground shrink-0"
+                  aria-hidden="true"
+                />
               )}
-              <span>
-                {readyCount === 5 ? "System Ready" : `Checklist ${readyCount}/5`}
-              </span>
+              <span>{readyCount === 5 ? "System Ready" : `Checklist ${readyCount}/5`}</span>
               <ChevronDown className="size-3 text-muted-foreground" aria-hidden="true" />
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-[min(22rem,calc(100vw-1.5rem))] sm:w-96 p-3.5 flex flex-col gap-3 overscroll-contain">
+          <PopoverContent
+            align="end"
+            className="w-[min(22rem,calc(100vw-1.5rem))] sm:w-96 p-3.5 flex flex-col gap-3 overscroll-contain"
+          >
             <PopoverHeader>
               <PopoverTitle className="text-sm font-semibold">
                 Pre-drive system checklist
@@ -236,7 +243,13 @@ export const MonitorHeaderBar = React.memo(function MonitorHeaderBar({
           className="min-h-11 sm:h-8 sm:min-h-0 rounded-xl gap-1.5 text-xs font-medium"
         >
           <Compass className="size-3.5" aria-hidden="true" />
-          <span>{showInlineCalibration ? "Hide Calibration" : isCalibrated ? "Recalibrate" : "Calibrate"}</span>
+          <span>
+            {showInlineCalibration
+              ? "Hide Calibration"
+              : isCalibrated
+                ? "Recalibrate"
+                : "Calibrate"}
+          </span>
         </Button>
 
         <ShortcutsDialog

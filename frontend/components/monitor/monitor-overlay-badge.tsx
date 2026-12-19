@@ -4,8 +4,8 @@ import React from "react";
 import { AlertTriangle, Compass, EyeOff, Flame, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
-  BackendProcessingStatus,
-  FrameTelemetry,
+  type BackendProcessingStatus,
+  type FrameTelemetry,
   resolveEffectiveDisplayState,
 } from "@/types/telemetry";
 import type { RuntimeMode } from "./monitor-types";

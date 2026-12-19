@@ -21,10 +21,15 @@ export default async function PublicHelpPage() {
       <header className="border-b border-border/60 bg-background/80 backdrop-blur-md sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <Link href="/" className="flex items-center gap-2 sm:gap-3 min-w-0 hover:opacity-90 transition-opacity">
+            <Link
+              href="/"
+              className="flex items-center gap-2 sm:gap-3 min-w-0 hover:opacity-90 transition-opacity"
+            >
               <Logo className="size-9 rounded-xl shrink-0" />
               <div className="min-w-0 hidden xs:block">
-                <span className="font-bold tracking-tight text-base block truncate text-foreground">DriveGuard</span>
+                <span className="font-bold tracking-tight text-base block truncate text-foreground">
+                  DriveGuard
+                </span>
                 <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider block truncate">
                   System Documentation
                 </span>
@@ -52,9 +57,13 @@ export default async function PublicHelpPage() {
 
       <footer className="border-t border-border/60 py-6 text-center text-xs text-muted-foreground">
         <div className="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>DriveGuard &copy; {new Date().getFullYear()} — Personalised Adaptive AI Driver Drowsiness Detection.</span>
+          <span>
+            DriveGuard &copy; {new Date().getFullYear()} — Personalised Adaptive AI Driver
+            Drowsiness Detection.
+          </span>
           <span className="inline-flex items-center gap-1 text-muted-foreground">
-            <ShieldCheck className="size-3.5 text-primary" /> Academic Research Prototype — Not a certified medical/ADAS device.
+            <ShieldCheck className="size-3.5 text-primary" /> Academic Research Prototype — Not a
+            certified medical/ADAS device.
           </span>
         </div>
       </footer>

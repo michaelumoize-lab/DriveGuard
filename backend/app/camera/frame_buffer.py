@@ -44,14 +44,12 @@ class FrameBuffer:
     def __init__(self, capacity: int = 1) -> None:
         """
         Initialize the bounded buffer.
-        
+
         Args:
             capacity: Maximum number of frames to retain (default: 1 for latest-frame strategy).
         """
         if capacity != 1:
-            raise ValueError(
-                f"DriveGuard latest-frame policy requires capacity=1, got {capacity}"
-            )
+            raise ValueError(f"DriveGuard latest-frame policy requires capacity=1, got {capacity}")
         self._capacity = capacity
         self._lock = threading.Lock()
         self._new_frame_event = threading.Event()
@@ -75,10 +73,10 @@ class FrameBuffer:
     def pop(self, timeout_sec: Optional[float] = None) -> Optional[FramePacket]:
         """
         Pop the latest frame packet from the buffer.
-        
+
         Args:
             timeout_sec: Maximum seconds to wait for a frame if currently empty.
-            
+
         Returns:
             The latest FramePacket, or None if timeout expired or buffer empty.
         """

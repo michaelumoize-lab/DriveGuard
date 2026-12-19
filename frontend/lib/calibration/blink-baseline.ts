@@ -34,9 +34,7 @@ export const POPULATION_BLINK_BASELINE = {
   blinkAmplitudeMedian: 0.14,
 } as const satisfies Record<BlinkBaselineField, number>;
 
-export const BLINK_BASELINE_FIELDS = Object.keys(
-  POPULATION_BLINK_BASELINE
-) as BlinkBaselineField[];
+export const BLINK_BASELINE_FIELDS = Object.keys(POPULATION_BLINK_BASELINE) as BlinkBaselineField[];
 
 export type BlinkBaselineSource = Partial<Record<BlinkBaselineField, number | null>> & {
   temporalBlinksSampled?: number | null;

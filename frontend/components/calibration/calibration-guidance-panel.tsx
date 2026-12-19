@@ -27,11 +27,7 @@ import {
 import type { CameraResolution, CameraState, OpticalFrameQuality } from "@/types/camera";
 import type { BackendProcessingStatus, CalibrationPhase } from "@/types/telemetry";
 import type { InitialDriverProfileData } from "@/components/monitor/monitor-types";
-import {
-  formatCalibrationRejection,
-  formatQualityWarning,
-  getZoneMeta,
-} from "./calibration-zones";
+import { formatCalibrationRejection, formatQualityWarning, getZoneMeta } from "./calibration-zones";
 
 interface CalibrationGuidancePanelProps {
   cameraState: CameraState;
@@ -63,11 +59,23 @@ interface CalibrationGuidancePanelProps {
 function ZoneDirectionIcon({ zone }: { zone?: string | null }) {
   switch (zone) {
     case "LEFT_MIRROR":
-      return <ArrowLeft className="size-6 text-sky-500 motion-safe:animate-pulse" aria-hidden="true" />;
+      return (
+        <ArrowLeft className="size-6 text-sky-500 motion-safe:animate-pulse" aria-hidden="true" />
+      );
     case "RIGHT_MIRROR":
-      return <ArrowRight className="size-6 text-amber-500 motion-safe:animate-pulse" aria-hidden="true" />;
+      return (
+        <ArrowRight
+          className="size-6 text-amber-500 motion-safe:animate-pulse"
+          aria-hidden="true"
+        />
+      );
     case "DASHBOARD":
-      return <ArrowDown className="size-6 text-purple-500 motion-safe:animate-pulse" aria-hidden="true" />;
+      return (
+        <ArrowDown
+          className="size-6 text-purple-500 motion-safe:animate-pulse"
+          aria-hidden="true"
+        />
+      );
     case "CENTER":
     default:
       return <Navigation className="size-6 text-emerald-500" aria-hidden="true" />;
@@ -117,8 +125,7 @@ export function CalibrationGuidancePanel({
     : null;
 
   const isLightingOptimal =
-    opticalQuality?.lightingCondition === "OPTIMAL" &&
-    opticalQuality?.blurCondition === "SHARP";
+    opticalQuality?.lightingCondition === "OPTIMAL" && opticalQuality?.blurCondition === "SHARP";
 
   const lightingLabel = !opticalQuality
     ? "Checking image…"
@@ -247,9 +254,7 @@ export function CalibrationGuidancePanel({
               <AlertTriangle className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="space-y-1">
                 <p className="font-semibold">{rejectionInfo.title}</p>
-                <p className="text-foreground/85 leading-relaxed">
-                  {rejectionInfo.description}
-                </p>
+                <p className="text-foreground/85 leading-relaxed">{rejectionInfo.description}</p>
               </div>
             </div>
             <Button
@@ -274,12 +279,12 @@ export function CalibrationGuidancePanel({
               </p>
               <ol className="space-y-2 text-muted-foreground list-decimal pl-4">
                 <li>
-                  <strong className="text-foreground">Positioning check:</strong> Turn on
-                  your camera, adjust lighting, and center your face at normal driving distance.
+                  <strong className="text-foreground">Positioning check:</strong> Turn on your
+                  camera, adjust lighting, and center your face at normal driving distance.
                 </li>
                 <li>
-                  <strong className="text-foreground">4-zone capture:</strong> Follow brief
-                  prompts for <strong className="text-foreground">Road Ahead</strong>,{" "}
+                  <strong className="text-foreground">4-zone capture:</strong> Follow brief prompts
+                  for <strong className="text-foreground">Road Ahead</strong>,{" "}
                   <strong className="text-foreground">Left Mirror</strong>,{" "}
                   <strong className="text-foreground">Right Mirror</strong>, and{" "}
                   <strong className="text-foreground">Dashboard</strong>.
@@ -305,7 +310,10 @@ export function CalibrationGuidancePanel({
             >
               {isCameraLoading ? (
                 <>
-                  <Loader2 className="size-4 mr-2 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  <Loader2
+                    className="size-4 mr-2 animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
                   Starting Camera…
                 </>
               ) : (
@@ -434,9 +442,7 @@ export function CalibrationGuidancePanel({
                     ? calState.stability_feedback
                     : activeZoneMeta.activePrompt}
                 </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {activeZoneMeta.hint}
-                </p>
+                <p className="text-[11px] text-muted-foreground">{activeZoneMeta.hint}</p>
               </div>
             </div>
 
@@ -522,12 +528,13 @@ export function CalibrationGuidancePanel({
         {/* STATE C2: Saving Profile */}
         {isSavingProfile && (
           <div className="p-4 rounded-xl border border-primary/30 bg-primary/5 flex items-center gap-3">
-            <Loader2 className="size-5 text-primary animate-spin motion-reduce:animate-none shrink-0" aria-hidden="true" />
+            <Loader2
+              className="size-5 text-primary animate-spin motion-reduce:animate-none shrink-0"
+              aria-hidden="true"
+            />
             <div>
               <p className="font-semibold text-foreground">Saving your personal baseline…</p>
-              <p className="text-muted-foreground">
-                Syncing your 4-zone calibration profile.
-              </p>
+              <p className="text-muted-foreground">Syncing your 4-zone calibration profile.</p>
             </div>
           </div>
         )}
@@ -540,11 +547,15 @@ export function CalibrationGuidancePanel({
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="size-5 shrink-0" aria-hidden="true" />
                   <span>
-                    4-Zone {calibrationEngine === "browser" ? "Browser AI" : "Python AI"} Profile Active
+                    4-Zone {calibrationEngine === "browser" ? "Browser AI" : "Python AI"} Profile
+                    Active
                   </span>
                 </div>
                 {calibrationEngine === "browser" && profileSyncStatus && (
-                  <Badge variant="outline" className="text-[10px] font-mono border-emerald-500/40 text-emerald-600 dark:text-emerald-400">
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] font-mono border-emerald-500/40 text-emerald-600 dark:text-emerald-400"
+                  >
                     {profileSyncStatus === "SYNCED"
                       ? "INDEXEDDB + DB SYNCED"
                       : profileSyncStatus === "PENDING_SYNC"

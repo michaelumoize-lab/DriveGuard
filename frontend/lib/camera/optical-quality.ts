@@ -7,10 +7,10 @@
  */
 
 import {
-  BlurCondition,
-  LightingCondition,
-  OpticalFrameQuality,
-  OpticalQualityStatus,
+  type BlurCondition,
+  type LightingCondition,
+  type OpticalFrameQuality,
+  type OpticalQualityStatus,
 } from "@/types/camera";
 
 export class OpticalQualityAnalyzer {

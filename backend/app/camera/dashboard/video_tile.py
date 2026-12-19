@@ -31,7 +31,12 @@ from backend.app.camera.dashboard.theme import (
 from backend.app.camera.hud.drawing import sanitize_ascii, truncate_middle
 from backend.app.camera.hud_text import cap_height, draw_text, text_width
 
-_CALIBRATION_CUES = {1: "LOOK STRAIGHT AHEAD", 2: "LOOK AT LEFT MIRROR", 3: "LOOK AT RIGHT MIRROR", 4: "LOOK AT DASHBOARD"}
+_CALIBRATION_CUES = {
+    1: "LOOK STRAIGHT AHEAD",
+    2: "LOOK AT LEFT MIRROR",
+    3: "LOOK AT RIGHT MIRROR",
+    4: "LOOK AT DASHBOARD",
+}
 
 
 @dataclass
@@ -90,8 +95,8 @@ def composite_overlay(dst: np.ndarray, x: int, y: int, overlay: Overlay) -> None
     inv, pre = overlay.blend_terms()
     roi = dst[y0:y1, x0:x1]
     # OpenCV arithmetic: about 5x faster than the equivalent numpy broadcast.
-    blended = cv2.multiply(roi, inv[y0 - y:y1 - y, x0 - x:x1 - x], dtype=cv2.CV_32F)
-    cv2.add(blended, pre[y0 - y:y1 - y, x0 - x:x1 - x], dst=blended)
+    blended = cv2.multiply(roi, inv[y0 - y : y1 - y, x0 - x : x1 - x], dtype=cv2.CV_32F)
+    cv2.add(blended, pre[y0 - y : y1 - y, x0 - x : x1 - x], dst=blended)
     roi[:] = blended.astype(np.uint8)
 
 
@@ -129,12 +134,25 @@ def place_frame(tile: np.ndarray, frame: np.ndarray, cover: bool) -> Tuple[int, 
     sx, sy = max(0, -ox), max(0, -oy)
     dx, dy = max(0, ox), max(0, oy)
     w, h = min(new_w - sx, tile_w - dx), min(new_h - sy, tile_h - dy)
-    tile[dy:dy + h, dx:dx + w] = scaled[sy:sy + h, sx:sx + w]
+    tile[dy : dy + h, dx : dx + w] = scaled[sy : sy + h, sx : sx + w]
     return ox, oy, new_w, new_h
 
 
-def draw_video_tile(canvas, g: CanvasGeometry, rect, video_layer, frame_res, service, source, options, state, card, guide,
-                     cover: bool = False, zone_band: bool = True) -> None:
+def draw_video_tile(
+    canvas,
+    g: CanvasGeometry,
+    rect,
+    video_layer,
+    frame_res,
+    service,
+    source,
+    options,
+    state,
+    card,
+    guide,
+    cover: bool = False,
+    zone_band: bool = True,
+) -> None:
     """
     Redrawn every frame. Overwrites the whole tile area, so it can draw into a reused canvas.
 
@@ -179,6 +197,7 @@ def draw_video_tile(canvas, g: CanvasGeometry, rect, video_layer, frame_res, ser
             right_w = text_width(right, "semibold", size)
             draw_text(img, left, x + g.n(10), base, size, BAND_TEXT, max_w=tile_w - x - right_w - g.n(40))
             draw_text(img, right, tile_w - g.n(14), base, size, TEXT, "semibold", "right")
+
         # Near-opaque: small text must stay readable over a bright scene (white wall, window).
         return make_overlay(band_h, tile_w, draw, base_alpha=TOP_BAND_ALPHA)
 
@@ -192,12 +211,17 @@ def draw_video_tile(canvas, g: CanvasGeometry, rect, video_layer, frame_res, ser
         if fx2 - fx1 > 8 and fy2 - fy1 > 8:
             arm = int(0.22 * min(fx2 - fx1, fy2 - fy1))
             thick = max(2, g.n(3))
-            for (cx, cy), (dx, dy) in (((fx1, fy1), (1, 1)), ((fx2, fy1), (-1, 1)),
-                                       ((fx1, fy2), (1, -1)), ((fx2, fy2), (-1, -1))):
+            for (cx, cy), (dx, dy) in (
+                ((fx1, fy1), (1, 1)),
+                ((fx2, fy1), (-1, 1)),
+                ((fx1, fy2), (1, -1)),
+                ((fx2, fy2), (-1, -1)),
+            ):
                 cv2.line(tile, (cx, cy), (cx + dx * arm, cy), tone_color, thick, cv2.LINE_AA)
                 cv2.line(tile, (cx, cy), (cx, cy + dy * arm), tone_color, thick, cv2.LINE_AA)
             tag_text = card.title.split()[0] if card.title else ""
             if tag_text:
+
                 def build_tag() -> Overlay:
                     size = g.font(12)
                     width = text_width(tag_text, "semibold", size) + g.n(16)
@@ -205,23 +229,33 @@ def draw_video_tile(canvas, g: CanvasGeometry, rect, video_layer, frame_res, ser
 
                     def draw(img):
                         draw_rounded_rect(img, 0, 0, width, height, g.n(5), fill=tone_color)
-                        draw_text(img, tag_text, g.n(8), (height + cap_height("semibold", size)) // 2, size, BG, "semibold")
+                        draw_text(
+                            img, tag_text, g.n(8), (height + cap_height("semibold", size)) // 2, size, BG, "semibold"
+                        )
+
                     return make_overlay(height, width, draw, base_alpha=0.0)
+
                 tag = cached_overlay(state, ("tag", g, tag_text, tone_color), build_tag)
                 composite_overlay(tile, fx1, fy1 - tag.image.shape[0] - g.n(6), tag)
 
     # Bottom band: the six engine zones, active one highlighted
     if zone_band:
+
         def build_zones() -> Overlay:
             def draw(img):
                 x = g.n(10)
                 for zone in ZONE_ORDER:
                     is_active = zone == active_zone
                     color = (GREEN if zone == "CENTER" else CYAN) if is_active else DIM
-                    x = draw_chip(img, g, x, (band_h - g.n(24)) // 2, zone.replace("_", " "), color, filled=is_active) + g.n(6)
+                    x = draw_chip(
+                        img, g, x, (band_h - g.n(24)) // 2, zone.replace("_", " "), color, filled=is_active
+                    ) + g.n(6)
+
             return make_overlay(band_h, tile_w, draw)
 
-        composite_overlay(tile, 0, tile_h - band_h, cached_overlay(state, ("zones", g, tile_w, active_zone), build_zones))
+        composite_overlay(
+            tile, 0, tile_h - band_h, cached_overlay(state, ("zones", g, tile_w, active_zone), build_zones)
+        )
 
     # Calibration step > status message > positioning guide hint
     calibration = frame_res.calibration_progress
@@ -239,14 +273,25 @@ def draw_video_tile(canvas, g: CanvasGeometry, rect, video_layer, frame_res, ser
                 x = draw_chip(img, g, g.n(12), g.n(8), f"STEP {step} / {total}", CYAN, filled=True) + g.n(10)
                 x = draw_chip(img, g, x, g.n(8), cue, accent) + g.n(12)
                 size = g.font(14)
-                draw_text(img, text, x, g.n(8) + (g.n(24) + cap_height("regular", size)) // 2, size, TEXT,
-                          max_w=tile_w - x - g.n(12))
-                draw_text(img, feedback_text, g.n(12), g.n(54), g.font(13), accent, "semibold",
-                          max_w=tile_w - g.n(24))
+                draw_text(
+                    img,
+                    text,
+                    x,
+                    g.n(8) + (g.n(24) + cap_height("regular", size)) // 2,
+                    size,
+                    TEXT,
+                    max_w=tile_w - x - g.n(12),
+                )
+                draw_text(img, feedback_text, g.n(12), g.n(54), g.font(13), accent, "semibold", max_w=tile_w - g.n(24))
+
             return make_overlay(height, tile_w, draw, base_alpha=0.72)
 
-        composite_overlay(tile, 0, above_y - height,
-                   cached_overlay(state, ("cal", g, tile_w, step, total, text, feedback_text, accent), build_cal))
+        composite_overlay(
+            tile,
+            0,
+            above_y - height,
+            cached_overlay(state, ("cal", g, tile_w, step, total, text, feedback_text, accent), build_cal),
+        )
         bar_y = y1 + above_y - g.n(9)
         draw_rounded_rect(canvas, x1 + g.n(12), bar_y, x2 - g.n(12), bar_y + g.n(5), g.n(2), fill=LINE)
         fill_x = x1 + g.n(12) + int((tile_w - g.n(24)) * max(0.0, min(1.0, float(ratio))))
@@ -260,7 +305,11 @@ def draw_video_tile(canvas, g: CanvasGeometry, rect, video_layer, frame_res, ser
         elif options.audio_feedback_banner:
             message = sanitize_ascii(options.audio_feedback_banner)
             upper = message.upper()
-            accent = AMBER if any(w in upper for w in ("MUTED", "NO AUDIO", "OFF", "RECALIBRATE", "NEEDS CALIBRATION")) else GREEN
+            accent = (
+                AMBER
+                if any(w in upper for w in ("MUTED", "NO AUDIO", "OFF", "RECALIBRATE", "NEEDS CALIBRATION"))
+                else GREEN
+            )
         elif options.show_position_guide and guide is not None and getattr(guide, "primary_instruction", ""):
             message = sanitize_ascii(guide.primary_instruction)
             accent = GREEN if guide.is_optimal else AMBER
@@ -271,8 +320,17 @@ def draw_video_tile(canvas, g: CanvasGeometry, rect, video_layer, frame_res, ser
                 def draw(img):
                     cv2.rectangle(img, (0, 0), (g.n(4), height), accent, -1)
                     size = g.font(14)
-                    draw_text(img, message, g.n(16), (height + cap_height("semibold", size)) // 2, size, TEXT,
-                              "semibold", max_w=tile_w - g.n(28))
+                    draw_text(
+                        img,
+                        message,
+                        g.n(16),
+                        (height + cap_height("semibold", size)) // 2,
+                        size,
+                        TEXT,
+                        "semibold",
+                        max_w=tile_w - g.n(28),
+                    )
+
                 return make_overlay(height, tile_w, draw, base_alpha=0.72)
 
             message_y = above_y - height if zone_band else band_h + g.n(8)
@@ -291,6 +349,7 @@ def draw_video_tile(canvas, g: CanvasGeometry, rect, video_layer, frame_res, ser
                 draw_rounded_rect(img, 0, 0, width, height, g.n(12), fill=PANEL, border=AMBER)
                 draw_text(img, title, width // 2, g.n(48), g.font(30), AMBER, "display", "center")
                 draw_text(img, f"tracking: {status}", width // 2, g.n(76), g.font(13), MUTED, "regular", "center")
+
             return make_overlay(height, width, draw, base_alpha=0.0)
 
         card_overlay = cached_overlay(state, ("noface", g, title, status), build_noface)
@@ -300,6 +359,7 @@ def draw_video_tile(canvas, g: CanvasGeometry, rect, video_layer, frame_res, ser
 
 def draw_help(canvas, g: CanvasGeometry, state: "DashboardState", hotkeys) -> None:
     """[H] panel listing every key, drawn over the whole view."""
+
     def build() -> Overlay:
         rows = len(hotkeys)
         width, height = g.n(460), g.n(84 + rows * 30)
@@ -314,9 +374,12 @@ def draw_help(canvas, g: CanvasGeometry, state: "DashboardState", hotkeys) -> No
             label_x = g.n(24) + cap_w + g.n(16)
             for index, (key, label, _primary) in enumerate(hotkeys):
                 y = g.n(78 + index * 30)
-                draw_rounded_rect(img, g.n(24), y - g.n(19), g.n(24) + cap_w, y + g.n(7), g.n(6), fill=PANEL_2, border=LINE)
+                draw_rounded_rect(
+                    img, g.n(24), y - g.n(19), g.n(24) + cap_w, y + g.n(7), g.n(6), fill=PANEL_2, border=LINE
+                )
                 draw_text(img, key, g.n(24) + cap_w // 2, y, key_size, CYAN, "semibold", "center")
                 draw_text(img, label, label_x, y, g.font(14), TEXT)
+
         return make_overlay(height, width, draw, base_alpha=0.0)
 
     overlay = cached_overlay(state, ("help", g, tuple(hotkeys)), build)

@@ -15,7 +15,6 @@ from backend.app.features.profile_validation import (
     compute_perclos_p80_threshold,
     estimate_closed_fraction,
 )
-
 from backend.tests.test_pdbp_pipeline_integration_phase7 import (
     build_synthetic_landmarks,
     make_landmark_result,
@@ -38,8 +37,8 @@ def test_p80_never_above_closure_threshold() -> None:
 def test_closed_fraction_uses_measured_amplitude_only_with_enough_blinks() -> None:
     assert estimate_closed_fraction(0.24, 6, 0.30) == pytest.approx(0.80)
     assert estimate_closed_fraction(0.24, 2, 0.30) == POPULATION_CLOSED_FRACTION
-    assert estimate_closed_fraction(0.05, 6, 0.30) == pytest.approx(0.55)   # clamped low
-    assert estimate_closed_fraction(0.40, 6, 0.30) == pytest.approx(0.90)   # clamped high
+    assert estimate_closed_fraction(0.05, 6, 0.30) == pytest.approx(0.55)  # clamped low
+    assert estimate_closed_fraction(0.40, 6, 0.30) == pytest.approx(0.90)  # clamped high
 
 
 def _run(ear_val: float, frames: int = 40, **profile_overrides):
@@ -60,7 +59,7 @@ def _run(ear_val: float, frames: int = 40, **profile_overrides):
 def test_half_closed_eye_counts_as_closure_but_not_perclos() -> None:
     ext, feats = _run(0.17)
     assert ext.current_perclos_threshold == pytest.approx(0.12, abs=0.005)
-    assert feats.ear.is_closed is True            # blink / microsleep path still sees closure
+    assert feats.ear.is_closed is True  # blink / microsleep path still sees closure
     assert feats.perclos.perclos_pct == pytest.approx(0.0, abs=0.01)
 
 

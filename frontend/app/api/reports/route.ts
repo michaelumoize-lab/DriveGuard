@@ -1,9 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "@/lib/get-session";
-import {
-  createOrGetSessionReport,
-  ReportSigningConfigError,
-} from "@/lib/reports";
+import { createOrGetSessionReport, ReportSigningConfigError } from "@/lib/reports";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,22 +16,15 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => null);
     const rawSessionId =
       body && typeof body === "object" ? (body as Record<string, unknown>).sessionId : undefined;
-    const sessionId =
-      typeof rawSessionId === "string" ? rawSessionId.trim() : "";
+    const sessionId = typeof rawSessionId === "string" ? rawSessionId.trim() : "";
 
     if (!sessionId || sessionId.length > 128) {
-      return NextResponse.json(
-        { error: "Valid sessionId is required" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Valid sessionId is required" }, { status: 400 });
     }
 
     const outcome = await createOrGetSessionReport(userId, sessionId);
     if (!outcome.ok) {
-      return NextResponse.json(
-        { error: outcome.error },
-        { status: outcome.status }
-      );
+      return NextResponse.json({ error: outcome.error }, { status: outcome.status });
     }
 
     return NextResponse.json(
@@ -54,9 +44,6 @@ export async function POST(req: NextRequest) {
       );
     }
     console.error("Failed to create verifiable session report:", error);
-    return NextResponse.json(
-      { error: "Internal Server Error" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

@@ -8,7 +8,8 @@ import type { PoseZone } from "@/lib/ai";
 /** Time the driver looks at each zone when Local Python AI calibrates. */
 const PYTHON_ZONE_SECONDS = 4.0;
 
-type CalibrationZone = `${PoseZone.CENTER | PoseZone.LEFT_MIRROR | PoseZone.RIGHT_MIRROR | PoseZone.DASHBOARD}`;
+type CalibrationZone =
+  `${PoseZone.CENTER | PoseZone.LEFT_MIRROR | PoseZone.RIGHT_MIRROR | PoseZone.DASHBOARD}`;
 
 interface InlineCalibrationOptions {
   runtimeMode: RuntimeMode;

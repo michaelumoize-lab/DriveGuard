@@ -8,18 +8,17 @@ and acute drowsiness episodes.
 
 from __future__ import annotations
 
+import math
 from collections import deque
 from dataclasses import dataclass
-import math
+from typing import Deque, Optional, Tuple
 
 import numpy as np
-from typing import Deque, Optional, Tuple
 
 from backend.app.features.blink_detector import BlinkClassification, BlinkEvent, BlinkState
 from backend.app.features.feature_extractor import DriverFeatures
 from backend.app.features.head_pose import PoseZone
 from backend.app.features.mar import YawnEvent
-
 
 # Frame-rate check: median of the last 5 frame intervals, once at least 3 are known.
 FRAME_RATE_WINDOW_FRAMES = 5
@@ -31,13 +30,14 @@ class TemporalMetrics:
     """
     Consolidated temporal indicators across all observation windows.
     """
+
     timestamp_ms: float
     active_closure_duration_ms: float
     active_off_road_dwell_ms: float
     is_mirror_check_context: bool
     is_dashboard_check_context: bool
     is_nodding_microsleep: bool
-    
+
     # 60-Second & 30-Second Rolling Blink Kinematics
     blink_count_60s: int
     blink_count_30s: int
@@ -429,9 +429,7 @@ class TemporalAnalyzer:
         # ------------------------------------------------------------------
         zone = features.head_pose.zone
         is_off_road = (
-            features.has_face
-            and features.head_pose.is_valid
-            and zone not in (PoseZone.CENTER, PoseZone.UNKNOWN)
+            features.has_face and features.head_pose.is_valid and zone not in (PoseZone.CENTER, PoseZone.UNKNOWN)
         )
 
         if is_camera_freeze:
@@ -452,14 +450,8 @@ class TemporalAnalyzer:
                 active_off_road_ms = 0.0
 
         # Euro NCAP / SAE J941 Mirror Glance Context
-        is_mirror_check = (
-            zone in (PoseZone.LEFT_MIRROR, PoseZone.RIGHT_MIRROR)
-            and active_off_road_ms <= 3000.0
-        )
-        is_dashboard_check = (
-            zone == PoseZone.DASHBOARD
-            and active_off_road_ms <= 2000.0
-        )
+        is_mirror_check = zone in (PoseZone.LEFT_MIRROR, PoseZone.RIGHT_MIRROR) and active_off_road_ms <= 3000.0
+        is_dashboard_check = zone == PoseZone.DASHBOARD and active_off_road_ms <= 2000.0
 
         # ------------------------------------------------------------------
         # 3b. Downward Head Posture Dwell Tracking
@@ -499,7 +491,9 @@ class TemporalAnalyzer:
         # Pitch history is cleared on camera freezes, face loss,
         # or invalid/UNKNOWN head pose. Ocular tracking gaps (e.g. unmeasurable EAR)
         # or overall confidence degradation do NOT clear valid head-pose pitch history.
-        is_pose_invalid = not features.has_face or not features.head_pose.is_valid or features.head_pose.zone == PoseZone.UNKNOWN
+        is_pose_invalid = (
+            not features.has_face or not features.head_pose.is_valid or features.head_pose.zone == PoseZone.UNKNOWN
+        )
         if is_camera_freeze or is_pose_invalid:
             self._pitch_history.clear()
 
@@ -519,10 +513,7 @@ class TemporalAnalyzer:
                 self._pitch_history.popleft()
 
             # Nodding condition 1: Sustained closure + downward slump
-            if (
-                active_closure_ms >= self.nodding_min_closure_ms
-                and rel_pitch <= self.nodding_pitch_drop_deg
-            ):
+            if active_closure_ms >= self.nodding_min_closure_ms and rel_pitch <= self.nodding_pitch_drop_deg:
                 is_nodding_microsleep = True
 
             # Nodding condition 2: Sudden downward pitch drop of > 16° while eyes are closed
@@ -536,10 +527,7 @@ class TemporalAnalyzer:
         # ------------------------------------------------------------------
         completed_blink = features.blink.completed_blink
         new_completed_blink: Optional[BlinkEvent] = None
-        if (
-            completed_blink is not None
-            and completed_blink.end_ts_ms != self._last_processed_blink_end_ts
-        ):
+        if completed_blink is not None and completed_blink.end_ts_ms != self._last_processed_blink_end_ts:
             self._blinks.append(completed_blink)
             self._last_processed_blink_end_ts = completed_blink.end_ts_ms
             new_completed_blink = completed_blink
@@ -554,12 +542,10 @@ class TemporalAnalyzer:
         # Only valid binocular blinks contribute to rolling binocular fatigue statistics.
         # Unilateral events are preserved in self._blinks for diagnostics but excluded here.
         binocular_blinks_60s = [
-            b for b in self._blinks
-            if b.is_binocular and b.classification != BlinkClassification.UNCERTAIN
+            b for b in self._blinks if b.is_binocular and b.classification != BlinkClassification.UNCERTAIN
         ]
         binocular_blinks_30s = [
-            b for b in blinks_30s
-            if b.is_binocular and b.classification != BlinkClassification.UNCERTAIN
+            b for b in blinks_30s if b.is_binocular and b.classification != BlinkClassification.UNCERTAIN
         ]
 
         blink_count_60s = len(binocular_blinks_60s)
@@ -569,8 +555,10 @@ class TemporalAnalyzer:
             durations = [b.duration_ms for b in binocular_blinks_60s]
             mean_dur_60s = float(sum(durations) / blink_count_60s)
             prolonged_count_60s = sum(
-                1 for b in binocular_blinks_60s
-                if b.classification in (
+                1
+                for b in binocular_blinks_60s
+                if b.classification
+                in (
                     BlinkClassification.PROLONGED,
                     BlinkClassification.MICROSLEEP_CANDIDATE,
                 )
@@ -579,15 +567,15 @@ class TemporalAnalyzer:
                 1 for b in binocular_blinks_60s if b.classification == BlinkClassification.PROLONGED
             )
             short_durs = [
-                b.duration_ms for b in binocular_blinks_60s
+                b.duration_ms
+                for b in binocular_blinks_60s
                 if b.classification != BlinkClassification.MICROSLEEP_CANDIDATE
             ]
             short_count_60s = len(short_durs)
             short_mean_60s = float(sum(short_durs) / short_count_60s) if short_durs else 0.0
             severe_count_60s = sum(1 for d in durations if d >= 500.0)
             reliable_rcrs = [
-                b.rcr for b in binocular_blinks_60s
-                if getattr(b, "is_kinematics_reliable", True) and b.rcr > 0.0
+                b.rcr for b in binocular_blinks_60s if getattr(b, "is_kinematics_reliable", True) and b.rcr > 0.0
             ]
             mean_rcr_60s = float(sum(reliable_rcrs) / len(reliable_rcrs)) if reliable_rcrs else 1.0
         else:
@@ -603,10 +591,7 @@ class TemporalAnalyzer:
         # 6. Yawn History Accumulation
         # ------------------------------------------------------------------
         completed_yawn = features.mar.completed_yawn
-        if (
-            completed_yawn is not None
-            and completed_yawn.end_ts_ms != self._last_processed_yawn_end_ts
-        ):
+        if completed_yawn is not None and completed_yawn.end_ts_ms != self._last_processed_yawn_end_ts:
             self._yawns.append(completed_yawn)
             self._last_processed_yawn_end_ts = completed_yawn.end_ts_ms
 

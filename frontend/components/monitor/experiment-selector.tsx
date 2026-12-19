@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ExperimentMode } from "@/types/telemetry";
+import { type ExperimentMode } from "@/types/telemetry";
 import { Sparkles, Cpu, Eye } from "lucide-react";
 
 interface ExperimentSelectorProps {
@@ -87,18 +87,14 @@ export function ExperimentSelector({
                     {exp.tag}
                   </span>
                 </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  {exp.desc}
-                </p>
+                <p className="text-[11px] text-muted-foreground leading-snug">{exp.desc}</p>
               </div>
             </div>
 
             <div className="shrink-0 mt-0.5">
               <div
                 className={`size-4 rounded-full border flex items-center justify-center transition-colors ${
-                  isSelected
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border"
+                  isSelected ? "border-primary bg-primary text-primary-foreground" : "border-border"
                 }`}
               >
                 {isSelected && <span className="size-1.5 rounded-full bg-white" />}

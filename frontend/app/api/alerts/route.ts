@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "@/lib/get-session";
 
@@ -38,9 +38,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (error) {
     console.error("Failed to fetch drowsiness alerts:", error);
-    return NextResponse.json(
-      { error: "Internal server error fetching alerts" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal server error fetching alerts" }, { status: 500 });
   }
 }

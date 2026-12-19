@@ -159,9 +159,7 @@ export function useMonitorSessionActions({
     if (runtimeMode === "browser" && activeSessionCodeRef.current) {
       activeSessionCodeRef.current = null;
       setHasActiveSession(false);
-      queueSessionEnd(
-        Math.max(1, Math.round((Date.now() - sessionStartWallMsRef.current) / 1000))
-      );
+      queueSessionEnd(Math.max(1, Math.round((Date.now() - sessionStartWallMsRef.current) / 1000)));
     }
 
     clearSessionData();

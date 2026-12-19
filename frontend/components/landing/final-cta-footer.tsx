@@ -45,7 +45,8 @@ export function FinalCtaFooter({ isAuthenticated }: FinalCtaFooterProps) {
               </h2>
 
               <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-xl mx-auto">
-                Calibrate your 4-zone baseline in seconds and experience real-time, personalized drowsiness protection.
+                Calibrate your 4-zone baseline in seconds and experience real-time, personalized
+                drowsiness protection.
               </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 pt-2">
@@ -87,7 +88,10 @@ export function FinalCtaFooter({ isAuthenticated }: FinalCtaFooterProps) {
               </div>
             </div>
 
-            <nav aria-label="Footer Navigation" className="flex flex-wrap items-center gap-6 text-xs font-medium text-muted-foreground">
+            <nav
+              aria-label="Footer Navigation"
+              className="flex flex-wrap items-center gap-6 text-xs font-medium text-muted-foreground"
+            >
               <a
                 href="#vision"
                 onClick={(e) => scrollToSection(e, "#vision")}
@@ -121,14 +125,18 @@ export function FinalCtaFooter({ isAuthenticated }: FinalCtaFooterProps) {
 
           <div className="pt-6 border-t border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[11px] text-muted-foreground/80">
             <span>
-              DriveGuard &copy; {new Date().getFullYear()} · Ephemeral in-memory video processing. Academic research prototype, not an ISO 26262 certified ADAS device.
+              DriveGuard &copy; {new Date().getFullYear()} · Ephemeral in-memory video processing.
+              Academic research prototype, not an ISO 26262 certified ADAS device.
             </span>
 
             <div className="flex flex-wrap items-center gap-4">
               <Link href="/dashboard/hardware" className="hover:text-foreground transition-colors">
                 Hardware Co-Processor
               </Link>
-              <Link href="/dashboard/defense-guide" className="hover:text-foreground transition-colors">
+              <Link
+                href="/dashboard/defense-guide"
+                className="hover:text-foreground transition-colors"
+              >
                 Defense Guide
               </Link>
             </div>

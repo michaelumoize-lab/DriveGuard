@@ -95,8 +95,7 @@ function getStatusPresentation(status: VerificationStatus): StatusPresentation {
       return {
         label: "Revoked",
         headline: "Verification Code Revoked",
-        summary:
-          "The driver who created this session report has revoked its verification link.",
+        summary: "The driver who created this session report has revoked its verification link.",
         badgeVariant: "destructive",
         Icon: Ban,
         iconClassName: "text-destructive",
@@ -187,7 +186,8 @@ export default async function VerifyReportPage({ params }: VerifyPageProps) {
                 </CardTitle>
               </div>
               <CardDescription>
-                Server verification keys are not configured for this environment. Please contact the system administrator.
+                Server verification keys are not configured for this environment. Please contact the
+                system administrator.
               </CardDescription>
             </CardHeader>
             <CardFooter className="text-xs text-muted-foreground">
@@ -257,7 +257,9 @@ export default async function VerifyReportPage({ params }: VerifyPageProps) {
                   </dl>
 
                   <p className="text-xs text-muted-foreground">
-                    To protect driver privacy, this public verification page displays only minimal summary metadata and never exposes personal details, event timelines, or alert reasons.
+                    To protect driver privacy, this public verification page displays only minimal
+                    summary metadata and never exposes personal details, event timelines, or alert
+                    reasons.
                   </p>
                 </CardContent>
               </>

@@ -26,16 +26,16 @@ import numpy as np
 import pytest
 
 from backend.app.ai.eye_shadow_observer import (
+    IMAGENET_MEAN,
+    IMAGENET_STD,
     EyeCNNInvocationPolicy,
     EyeCNNShadowWorker,
     preprocess_crop_for_mobilenetv3,
-    IMAGENET_MEAN,
-    IMAGENET_STD,
 )
 from backend.app.ai.legacy.geometry import (
-    EyeCropQuality,
     LEFT_EYE_INDICES,
     RIGHT_EYE_INDICES,
+    EyeCropQuality,
 )
 from backend.app.alerts.alert_state_manager import AlertStateManager
 from backend.app.camera.frame_quality import (
@@ -44,8 +44,8 @@ from backend.app.camera.frame_quality import (
     LightingCondition,
     QualityStatus,
 )
-from backend.tests.test_drowsiness_engine import make_driver_features
 from backend.app.intelligence.drowsiness_engine import DrowsinessEngine
+from backend.tests.test_drowsiness_engine import make_driver_features
 
 
 def _create_synthetic_crop(val: int = 120) -> EyeCropQuality:
@@ -96,9 +96,7 @@ class TestEyeCNNShadowPhaseB1:
             # Mock the net forward return: batch of 2 where sample 0 has [10.0, -10.0] (OPEN)
             # and sample 1 has [-10.0, 10.0] (CLOSED)
             worker.cv2_net = MagicMock()
-            worker.cv2_net.forward.return_value = np.array(
-                [[10.0, -10.0], [-10.0, 10.0]], dtype=np.float32
-            )
+            worker.cv2_net.forward.return_value = np.array([[10.0, -10.0], [-10.0, 10.0]], dtype=np.float32)
 
             worker.submit_crops(
                 left_crop=_create_synthetic_crop(120),
@@ -228,6 +226,7 @@ class TestEyeCNNShadowPhaseB1:
         worker = EyeCNNShadowWorker(policy=EyeCNNInvocationPolicy(enabled=True))
         worker.is_available = True
         worker.cv2_net = MagicMock()
+
         # Make forward pass sleep to simulate high workload
         def _slow_forward(*args, **kwargs):
             time.sleep(0.05)
@@ -553,5 +552,3 @@ class TestEyeCNNShadowPhaseB1:
             assert diag["queries_stale"] == 1
         finally:
             worker.stop()
-
-

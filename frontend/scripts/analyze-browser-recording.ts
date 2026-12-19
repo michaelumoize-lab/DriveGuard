@@ -28,15 +28,15 @@ import path from "node:path";
 
 import { AlertStateManager } from "../lib/ai/alert-state-manager";
 import { BlinkKinematicsDetector } from "../lib/ai/blink-detector";
-import { ConfidenceAssessment, DecisionEngine } from "../lib/ai/decision-engine";
+import { type ConfidenceAssessment, DecisionEngine } from "../lib/ai/decision-engine";
 import { isBinocularClosed } from "../lib/ai/ear";
 import { classifyPoseZone } from "../lib/ai/head-pose";
 import { YawnDetector } from "../lib/ai/mar";
 import { PerclosCalculator } from "../lib/ai/perclos";
 import { TemporalAnalyzer } from "../lib/ai/temporal-analyzer";
 import {
-  DriverFeatures,
-  NormalizedLandmark,
+  type DriverFeatures,
+  type NormalizedLandmark,
   PoseZone,
   ReasonCode,
 } from "../lib/ai/types";
@@ -304,7 +304,8 @@ export function auditTelemetryRows(rows: TelemetryRecord[]): AnomalyEvent[] {
         category: "KINEMATIC_VELOCITY_SPIKE",
         severity: "MEDIUM",
         description: `Head pose snapped by ${maxDelta.toFixed(1)}° in ${dtMs.toFixed(0)}ms (${vel.toFixed(0)} deg/s).`,
-        recommendation: "Inspect landmark tracking stability or 3D facial transform matrix validity.",
+        recommendation:
+          "Inspect landmark tracking stability or 3D facial transform matrix validity.",
       });
     }
   }
@@ -355,7 +356,8 @@ export function auditTelemetryRows(rows: TelemetryRecord[]): AnomalyEvent[] {
           category: "MIRROR_GLANCE_FALSE_ALARM",
           severity: "HIGH",
           description: `Triggered ${r.drowsiness_state} (PERSISTENT_DISTRACTION) after only ${(dwell / 1000).toFixed(2)}s in ${r.pose_zone} (< 3.0s grace).`,
-          recommendation: "Verify mirrorCheckMaxMs=3000ms and mirrorSuppressionEnabled in DecisionEngine.",
+          recommendation:
+            "Verify mirrorCheckMaxMs=3000ms and mirrorSuppressionEnabled in DecisionEngine.",
         });
       }
     } else {
@@ -417,7 +419,8 @@ export function auditTelemetryRows(rows: TelemetryRecord[]): AnomalyEvent[] {
       category: "COOLDOWN_REASON_CONTRADICTION",
       severity: "LOW",
       description: `${contradictionCount} frame(s) emitted nominal/contextual primary_reason '${reasonCodeFromString(firstContradictionRow.primary_reason)}' while state was '${firstContradictionRow.drowsiness_state}'.`,
-      recommendation: "Ensure DecisionEngine retains last elevated reason over ALERT_NORMAL / MIRROR_CHECK_CONTEXT / DASHBOARD_CHECK_CONTEXT during cooldown.",
+      recommendation:
+        "Ensure DecisionEngine retains last elevated reason over ALERT_NORMAL / MIRROR_CHECK_CONTEXT / DASHBOARD_CHECK_CONTEXT during cooldown.",
     });
   }
 
@@ -473,7 +476,10 @@ export function replayThroughFrontendEngine(rows: TelemetryRecord[]): ReplayPari
   const perclosCalc = new PerclosCalculator(60.0, 50.0, 0.25);
   const yawnDetector = new YawnDetector();
   const temporalAnalyzer = new TemporalAnalyzer();
-  const decisionEngine = new DecisionEngine({ sensitivityLevel: "STANDARD", mirrorSuppressionEnabled: true });
+  const decisionEngine = new DecisionEngine({
+    sensitivityLevel: "STANDARD",
+    mirrorSuppressionEnabled: true,
+  });
   const alertManager = new AlertStateManager();
 
   const tsReplayedRows: TelemetryRecord[] = [];
@@ -499,9 +505,13 @@ export function replayThroughFrontendEngine(rows: TelemetryRecord[]): ReplayPari
     const thr = r.ear_closure_threshold ?? 0.2;
     // Recordings since the evaluation tooling carry the live reopen threshold and P80 line.
     const reopen =
-      typeof r.ear_reopen_threshold === "number" && r.ear_reopen_threshold > thr ? r.ear_reopen_threshold : thr + 0.035;
+      typeof r.ear_reopen_threshold === "number" && r.ear_reopen_threshold > thr
+        ? r.ear_reopen_threshold
+        : thr + 0.035;
     const perclosLine =
-      typeof r.perclos_threshold === "number" && r.perclos_threshold > 0 ? Math.min(thr, r.perclos_threshold) : thr;
+      typeof r.perclos_threshold === "number" && r.perclos_threshold > 0
+        ? Math.min(thr, r.perclos_threshold)
+        : thr;
     blinkDetector.updateThresholds(thr, reopen);
 
     const earL = r.ear_left ?? 0;
@@ -544,7 +554,8 @@ export function replayThroughFrontendEngine(rows: TelemetryRecord[]): ReplayPari
 
     // 3. PERCLOS 60s (matches DriverFeatureExtractor after G1: binocular closure with the reopen
     //    threshold; PERCLOS counts frames below the P80 line)
-    const earBinocularClosed = hasFace && isGeomValid ? isBinocularClosed(earL, earR, earW, thr, reopen) : false;
+    const earBinocularClosed =
+      hasFace && isGeomValid ? isBinocularClosed(earL, earR, earW, thr, reopen) : false;
     const isClosedForPerclos = hasFace && isGeomValid ? earW < perclosLine : false;
     const perclosRes = perclosCalc.update(
       ts,
@@ -665,10 +676,14 @@ export function replayThroughFrontendEngine(rows: TelemetryRecord[]): ReplayPari
     tsAnomalies,
     zoneMatchPct: zoneTotal > 0 ? (100 * zoneMatches) / zoneTotal : 100,
     stateMatchAllPct: rows.length > 0 ? (100 * stateMatchAll) / rows.length : 100,
-    stateMatchPostWarmupPct: postWarmupTotal > 0 ? (100 * stateMatchPostWarmup) / postWarmupTotal : null,
-    alertMatchPostWarmupPct: postWarmupTotal > 0 ? (100 * alertMatchPostWarmup) / postWarmupTotal : null,
-    perclosMaxDiffPostWarmup: perclosDiffsPostWarmup.length > 0 ? Math.max(...perclosDiffsPostWarmup) : null,
-    perclosMedianDiffPostWarmup: perclosDiffsPostWarmup.length > 0 ? median(perclosDiffsPostWarmup) : null,
+    stateMatchPostWarmupPct:
+      postWarmupTotal > 0 ? (100 * stateMatchPostWarmup) / postWarmupTotal : null,
+    alertMatchPostWarmupPct:
+      postWarmupTotal > 0 ? (100 * alertMatchPostWarmup) / postWarmupTotal : null,
+    perclosMaxDiffPostWarmup:
+      perclosDiffsPostWarmup.length > 0 ? Math.max(...perclosDiffsPostWarmup) : null,
+    perclosMedianDiffPostWarmup:
+      perclosDiffsPostWarmup.length > 0 ? median(perclosDiffsPostWarmup) : null,
     tsTotalBlinks: lastTs?.total_blinks ?? 0,
     recordedDeltaBlinks:
       typeof lastRec?.total_blinks === "number" && typeof firstRec?.total_blinks === "number"
@@ -740,7 +755,9 @@ function buildMarkdownReport(params: {
     );
     for (const a of recordedAnomalies) {
       const relS = ((a.timestamp_ms - t0) / 1000).toFixed(2);
-      lines.push(`| \`${a.frame_id}\` | ${relS}s | **${a.severity}** | \`${a.category}\` | ${a.description} |`);
+      lines.push(
+        `| \`${a.frame_id}\` | ${relS}s | **${a.severity}** | \`${a.category}\` | ${a.description} |`
+      );
     }
     lines.push(``);
   }
@@ -776,7 +793,9 @@ function buildMarkdownReport(params: {
       );
       for (const a of replay.tsAnomalies) {
         const relS = ((a.timestamp_ms - t0) / 1000).toFixed(2);
-        lines.push(`| \`${a.frame_id}\` | ${relS}s | **${a.severity}** | \`${a.category}\` | ${a.description} |`);
+        lines.push(
+          `| \`${a.frame_id}\` | ${relS}s | **${a.severity}** | \`${a.category}\` | ${a.description} |`
+        );
       }
       lines.push(``);
     }
@@ -860,8 +879,12 @@ if (require.main === module) {
     main();
   } catch (err) {
     console.error(`[ERROR] ${(err as Error).message}`);
-    console.error("        Record a session first (launcher --record / r key, or Browser AI Export .jsonl),");
-    console.error("        or pass one explicitly: npm run analyze:frontend -- --input <file-or-session-folder>");
+    console.error(
+      "        Record a session first (launcher --record / r key, or Browser AI Export .jsonl),"
+    );
+    console.error(
+      "        or pass one explicitly: npm run analyze:frontend -- --input <file-or-session-folder>"
+    );
     process.exit(1);
   }
 }

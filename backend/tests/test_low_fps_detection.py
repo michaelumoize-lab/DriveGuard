@@ -92,9 +92,7 @@ def test_low_frame_rate_is_degraded_not_normal() -> None:
 
 
 def test_head_down_with_open_eyes_is_not_called_a_slump_when_blink_timing_fails() -> None:
-    confidence = dataclasses.replace(
-        make_test_confidence(), is_ocular_available=False, is_head_pose_available=True
-    )
+    confidence = dataclasses.replace(make_test_confidence(), is_ocular_available=False, is_head_pose_available=True)
     looking_down = dataclasses.replace(make_test_metrics(3000.0), downward_dwell_ms=2500.0)
     open_eyes = dataclasses.replace(looking_down, is_eye_closed=False)
     unseen_eyes = dataclasses.replace(looking_down, is_eye_closed=None)

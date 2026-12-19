@@ -3,15 +3,15 @@
  */
 
 import {
-  AlertState,
-  AuthoritativeAlertState,
-  AuthoritativeDrowsinessState,
-  FrameTelemetry,
-  MonitoringStatus,
-  OperationalState as TelemetryOperationalState,
+  type AlertState,
+  type AuthoritativeAlertState,
+  type AuthoritativeDrowsinessState,
+  type FrameTelemetry,
+  type MonitoringStatus,
+  type OperationalState as TelemetryOperationalState,
 } from "@/types/telemetry";
 import { resolveMonitoringState } from "./monitoring-state";
-import { DetectionTelemetry, OperationalState } from "./types";
+import { type DetectionTelemetry, OperationalState } from "./types";
 import { severityScoreForState } from "./severity";
 
 export function convertBrowserTelemetryToFrameTelemetry(
@@ -43,7 +43,7 @@ export function convertBrowserTelemetryToFrameTelemetry(
   // CRITICAL 1.0), not a risk probability. Same scale as backend/app/ai/severity.py.
   const riskScore = authAlertState === null ? 0.0 : severityScoreForState(authAlertState);
 
-  const closureThreshold = t.earClosureThreshold ?? 0.20;
+  const closureThreshold = t.earClosureThreshold ?? 0.2;
   const blinkRatePerMin = t.blinkCount60s ?? 0;
   const totalBlinkCount = t.totalBlinkCount ?? t.blinkCount;
   const perclosCoveragePct = t.perclosCoveragePct ?? 0.0;
@@ -116,13 +116,9 @@ export function convertBrowserTelemetryToFrameTelemetry(
       fixed_false_alarm: false,
       personalised_zone: t.poseZone,
       personalised_threshold: closureThreshold,
-      is_mirror_check_suppressed:
-        t.reasons.includes("MIRROR_CHECK_CONTEXT"),
+      is_mirror_check_suppressed: t.reasons.includes("MIRROR_CHECK_CONTEXT"),
     },
-    engine_mode:
-      operationalState === OperationalState.CALIBRATING
-        ? "CALIBRATING"
-        : "MONITORING",
+    engine_mode: operationalState === OperationalState.CALIBRATING ? "CALIBRATING" : "MONITORING",
     runtime_mode: "browser",
     runtimeMode: "browser",
     inference_latency_ms: t.inferenceLatencyMs,

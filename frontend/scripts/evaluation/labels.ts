@@ -19,7 +19,12 @@
 import fs from "node:fs";
 
 /** Situations where NO drowsiness alert should occur. Alerts here are false alarms. */
-export const NEGATIVE_LABELS = ["NORMAL_DRIVING", "MIRROR_CHECK", "DASHBOARD_GLANCE", "TALKING"] as const;
+export const NEGATIVE_LABELS = [
+  "NORMAL_DRIVING",
+  "MIRROR_CHECK",
+  "DASHBOARD_GLANCE",
+  "TALKING",
+] as const;
 /** Events the system should respond to. */
 export const POSITIVE_LABELS = ["EYE_CLOSURE", "HEAD_NOD", "LOOK_AWAY", "YAWN"] as const;
 /** Whole-segment driver condition (public datasets such as UTA-RLDD); scored per state. */
@@ -30,7 +35,8 @@ export const IGNORED_LABELS = ["SYNC_RIGHT_MIRROR", "EXCLUDE"] as const;
 export type NegativeLabel = (typeof NEGATIVE_LABELS)[number];
 export type PositiveLabel = (typeof POSITIVE_LABELS)[number];
 export type StateLabel = (typeof STATE_LABELS)[number];
-export type LabelName = NegativeLabel | PositiveLabel | StateLabel | (typeof IGNORED_LABELS)[number];
+export type LabelName =
+  NegativeLabel | PositiveLabel | StateLabel | (typeof IGNORED_LABELS)[number];
 
 export interface LabelSegment {
   startS: number;
@@ -39,7 +45,12 @@ export interface LabelSegment {
   note: string;
 }
 
-const ALL_LABELS = new Set<string>([...NEGATIVE_LABELS, ...POSITIVE_LABELS, ...STATE_LABELS, ...IGNORED_LABELS]);
+const ALL_LABELS = new Set<string>([
+  ...NEGATIVE_LABELS,
+  ...POSITIVE_LABELS,
+  ...STATE_LABELS,
+  ...IGNORED_LABELS,
+]);
 
 export function isNegative(l: LabelName): l is NegativeLabel {
   return (NEGATIVE_LABELS as readonly string[]).includes(l);
@@ -54,9 +65,15 @@ export function isState(l: LabelName): l is StateLabel {
 }
 
 export function parseLabelsCsv(text: string, sourceName = "labels.csv"): LabelSegment[] {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0 && !l.startsWith("#"));
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0 && !l.startsWith("#"));
   if (lines.length === 0) throw new Error(`${sourceName}: empty labels file`);
-  const header = lines[0].toLowerCase().split(",").map((h) => h.trim());
+  const header = lines[0]
+    .toLowerCase()
+    .split(",")
+    .map((h) => h.trim());
   const iStart = header.indexOf("start_s");
   const iEnd = header.indexOf("end_s");
   const iLabel = header.indexOf("label");
@@ -69,7 +86,9 @@ export function parseLabelsCsv(text: string, sourceName = "labels.csv"): LabelSe
     const cols = lines[i].split(",");
     const startS = Number(cols[iStart]);
     const endS = Number(cols[iEnd]);
-    const label = String(cols[iLabel] ?? "").trim().toUpperCase();
+    const label = String(cols[iLabel] ?? "")
+      .trim()
+      .toUpperCase();
     if (!Number.isFinite(startS) || !Number.isFinite(endS) || endS <= startS) {
       throw new Error(`${sourceName} line ${i + 1}: invalid times "${lines[i]}"`);
     }
@@ -116,7 +135,11 @@ export interface SyncResult {
 export function computeSync(rows: SyncRow[], labels: LabelSegment[], minHoldS = 1.5): SyncResult {
   const cue = labels.find((l) => l.label === "SYNC_RIGHT_MIRROR");
   if (!cue || rows.length === 0) {
-    return { offsetS: 0, method: "none", detail: "no SYNC_RIGHT_MIRROR label; label times used as written" };
+    return {
+      offsetS: 0,
+      method: "none",
+      detail: "no SYNC_RIGHT_MIRROR label; label times used as written",
+    };
   }
   const t0 = rows[0].timestamp_ms;
   let runStart: number | null = null;

@@ -89,10 +89,7 @@ export function DashboardPreviewSection() {
   const hasRealScreenshot = Boolean(LANDING_MEDIA[activeSlot].src);
 
   return (
-    <section
-      id="dashboard-preview"
-      className="py-20 md:py-28 border-t border-border scroll-mt-24"
-    >
+    <section id="dashboard-preview" className="py-20 md:py-28 border-t border-border scroll-mt-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         {/* Section Heading */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
@@ -105,7 +102,8 @@ export function DashboardPreviewSection() {
               Complete visibility across every journey.
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-              Review monitoring session history, drowsiness events, attention trends, and your personalized 4-zone calibration profile in one unified cockpit.
+              Review monitoring session history, drowsiness events, attention trends, and your
+              personalized 4-zone calibration profile in one unified cockpit.
             </p>
           </div>
 
@@ -313,7 +311,9 @@ export function DashboardPreviewSection() {
                           <Compass className="size-3.5 text-primary-accent" />
                           4-Zone Calibration Profile
                         </span>
-                        <span className="text-[10px] font-mono text-safe font-semibold">VERIFIED</span>
+                        <span className="text-[10px] font-mono text-safe font-semibold">
+                          VERIFIED
+                        </span>
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         {CALIBRATION_ZONES.map((z) => (
@@ -387,14 +387,17 @@ export function DashboardPreviewSection() {
                       </code>
                     </p>
                     <p className="text-xs text-[#9EA39B]">
-                      Update <code className="font-mono">lib/landing-media.ts</code> to display your live application screenshot here.
+                      Update <code className="font-mono">lib/landing-media.ts</code> to display your
+                      live application screenshot here.
                     </p>
                   </div>
                 </LandingMediaSlot>
               )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border text-[11px] font-mono text-muted-foreground">
-                <span>Illustrative application preview · Replace anytime via lib/landing-media.ts</span>
+                <span>
+                  Illustrative application preview · Replace anytime via lib/landing-media.ts
+                </span>
                 <span>Target slot: media/{LANDING_MEDIA[activeSlot].placeholderFilename}</span>
               </div>
             </div>

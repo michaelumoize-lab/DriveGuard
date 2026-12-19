@@ -23,7 +23,7 @@ export type MonitorPhase = "ready" | "starting" | "live" | "paused" | "lost";
 export function resolveMonitorPhase(
   cameraState: CameraState,
   hasTelemetry: boolean,
-  isMonitoringLost: boolean,
+  isMonitoringLost: boolean
 ): MonitorPhase {
   if (isMonitoringLost) return "lost";
   switch (cameraState) {
@@ -48,7 +48,7 @@ export interface CalibrationStep {
 /** The step to show while calibrating, from whichever engine is running. Null when not calibrating. */
 export function resolveCalibrationStep(
   browser: CalibrationProgress | null,
-  python: CalibrationPhase | null = null,
+  python: CalibrationPhase | null = null
 ): CalibrationStep | null {
   if (browser) {
     return browser.isCompleted
@@ -123,7 +123,7 @@ function simple(
   title: string,
   cause: string,
   tone: MonitorTone,
-  detail: string | null = null,
+  detail: string | null = null
 ): MonitorStatus {
   return { title, cause, tone, detail, isAlerting: false, causeCode: null };
 }
@@ -135,7 +135,7 @@ function simple(
 export function resolveMonitorStatus(
   phase: MonitorPhase,
   telemetry: FrameTelemetry | null,
-  calibration: CalibrationStep | null = null,
+  calibration: CalibrationStep | null = null
 ): MonitorStatus {
   if (phase === "lost") {
     return simple("Camera lost", "Drowsiness can't be detected", "critical");
@@ -152,7 +152,7 @@ export function resolveMonitorStatus(
     return simple(
       calibration ? `Calibrating ${calibration.step} / ${calibration.total}` : "Calibrating",
       calibration?.instruction || "Follow the steps on screen",
-      "info",
+      "info"
     );
   }
   if (op === "CALIBRATION_REQUIRED") {
@@ -160,7 +160,7 @@ export function resolveMonitorStatus(
       "Calibration required",
       "Calibrate to turn on alerts",
       "info",
-      "Alerts need your personal eye profile.",
+      "Alerts need your personal eye profile."
     );
   }
 
@@ -193,7 +193,7 @@ export function resolveMonitorStatus(
             ? "eyes not measurable"
             : isLowFrameRate
               ? "frame rate too low"
-              : "camera input unreliable",
+              : "camera input unreliable"
       );
     }
     return {
@@ -262,7 +262,7 @@ const UNKNOWN_VALUE = "--";
 
 export function perclosTone(
   pct: number,
-  limits: { attention: number; warning: number },
+  limits: { attention: number; warning: number }
 ): MonitorTone {
   if (pct >= limits.warning) return "critical";
   return pct >= limits.attention ? "attention" : "safe";
@@ -299,7 +299,7 @@ export function buildGaugeRows(telemetry: FrameTelemetry | null): GaugeRow[] {
     label: string,
     valueMs: number | undefined,
     limitMs: number | undefined,
-    note: "" | "mirror" | "nodding" = "",
+    note: "" | "mirror" | "nodding" = ""
   ): GaugeRow => {
     if (valueMs === undefined || !limitMs) {
       return { id, label, value: UNKNOWN_VALUE, caption: "", ratio: 0, tone: "neutral" };
@@ -326,14 +326,14 @@ export function buildGaugeRows(telemetry: FrameTelemetry | null): GaugeRow[] {
       "Off-road",
       display?.off_road_ms,
       limits?.off_road_ms,
-      display?.in_mirror_zone ? "mirror" : "",
+      display?.in_mirror_zone ? "mirror" : ""
     ),
     timer(
       "head-down",
       "Head down",
       display?.head_down_ms,
       limits?.head_down_ms,
-      display?.is_nodding ? "nodding" : "",
+      display?.is_nodding ? "nodding" : ""
     ),
   ];
 }

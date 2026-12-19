@@ -63,7 +63,7 @@ from backend.app.intelligence.reason_codes import OperationalState, ReasonCode
 # Design-grid rectangles (1600x900)
 D_PILL = (440, 12, 1160, 72)
 D_VIDEO = (16, 84, 1584, 852)
-D_GAUGE_Y1, D_GAUGE_Y2 = 700, 832          # gauges sit over the bottom of the camera
+D_GAUGE_Y1, D_GAUGE_Y2 = 700, 832  # gauges sit over the bottom of the camera
 D_GAUGE_X1, D_GAUGE_W, D_GAUGE_GAP = 40, 368, 16
 GAUGE_BODY_ALPHA = 0.78
 
@@ -136,7 +136,9 @@ def driver_cause_text(card: StatusCard, operational_state: Any, cause_code: Opti
     return "No fatigue indicators"
 
 
-def _gauge_rows(frame_res: Any, limits: Optional[PresetLimits]) -> List[Tuple[str, str, str, float, Tuple[int, int, int]]]:
+def _gauge_rows(
+    frame_res: Any, limits: Optional[PresetLimits]
+) -> List[Tuple[str, str, str, float, Tuple[int, int, int]]]:
     """(label, value text, limit caption, fill ratio, color) for the four gauges."""
     metrics = frame_res.assessment.temporal_metrics
     rows = []
@@ -149,8 +151,15 @@ def _gauge_rows(frame_res: Any, limits: Optional[PresetLimits]) -> List[Tuple[st
             color = AMBER
         else:
             color = TEXT
-        rows.append(("PERCLOS  ·  60 s", f"{value:.1f}%", f"of {warn:.0f}%" if warn else "", value / warn if warn else 0.0,
-                     color))
+        rows.append(
+            (
+                "PERCLOS  ·  60 s",
+                f"{value:.1f}%",
+                f"of {warn:.0f}%" if warn else "",
+                value / warn if warn else 0.0,
+                color,
+            )
+        )
     else:
         rows.append(("PERCLOS  ·  60 s", "--", f"warming up {metrics.perclos_coverage_pct:.0f}%", 0.0, MUTED))
     for label, value_ms, limit_ms, caption, forced in timer_values(frame_res, limits):
@@ -159,8 +168,14 @@ def _gauge_rows(frame_res: Any, limits: Optional[PresetLimits]) -> List[Tuple[st
     return rows
 
 
-def _build_gauges(g: CanvasGeometry, state: DashboardState, frame_res: Any, limits: Optional[PresetLimits],
-                  card: StatusCard, cause_code: Optional[ReasonCode]) -> list:
+def _build_gauges(
+    g: CanvasGeometry,
+    state: DashboardState,
+    frame_res: Any,
+    limits: Optional[PresetLimits],
+    card: StatusCard,
+    cause_code: Optional[ReasonCode],
+) -> list:
     """Gauge overlays (rebuilt at the panel refresh rate, composited over the camera every frame)."""
     alerting = card.tone in ("attention", "warning", "critical")
     lit_index = _CAUSE_GAUGE.get(cause_code) if alerting else None
@@ -173,24 +188,45 @@ def _build_gauges(g: CanvasGeometry, state: DashboardState, frame_res: Any, limi
         value_color = accent or color
         key = ("gauge", g, index, label, value, caption, round(ratio, 2), value_color, lit)
 
-        def build(label=label, value=value, caption=caption, ratio=ratio, lit=lit, accent=accent,
-                  value_color=value_color):
+        def build(
+            label=label, value=value, caption=caption, ratio=ratio, lit=lit, accent=accent, value_color=value_color
+        ):
             fill = mix_colors(BG, accent, 0.22) if lit else PANEL
 
             def draw(img):
-                draw_rounded_rect(img, 0, 0, width, height, g.n(14), fill=fill, border=accent if lit else LINE,
-                         thickness=g.n(2) if lit else 1)
-                draw_text(img, label, g.n(20), g.n(34), g.font(14), accent if lit else MUTED,
-                          "semibold" if lit else "regular")
+                draw_rounded_rect(
+                    img,
+                    0,
+                    0,
+                    width,
+                    height,
+                    g.n(14),
+                    fill=fill,
+                    border=accent if lit else LINE,
+                    thickness=g.n(2) if lit else 1,
+                )
+                draw_text(
+                    img, label, g.n(20), g.n(34), g.font(14), accent if lit else MUTED, "semibold" if lit else "regular"
+                )
                 draw_text(img, value, g.n(20), g.n(86), g.font(40), value_color, "display")
-                draw_text(img, caption, width - g.n(20), g.n(86), g.font(14), accent if lit else MUTED, "regular", "right")
+                draw_text(
+                    img, caption, width - g.n(20), g.n(86), g.font(14), accent if lit else MUTED, "regular", "right"
+                )
                 bx1, by1, bx2, by2 = g.n(20), g.n(102), width - g.n(20), g.n(110)
                 draw_rounded_rect(img, bx1, by1, bx2, by2, (by2 - by1) // 2, fill=LINE)
                 filled = max(0.0, min(1.0, ratio))
                 if filled > 0:
                     bar_color = accent or GREEN
-                    draw_rounded_rect(img, bx1, by1, bx1 + max(by2 - by1, int((bx2 - bx1) * filled)), by2, (by2 - by1) // 2,
-                             fill=bar_color)
+                    draw_rounded_rect(
+                        img,
+                        bx1,
+                        by1,
+                        bx1 + max(by2 - by1, int((bx2 - bx1) * filled)),
+                        by2,
+                        (by2 - by1) // 2,
+                        fill=bar_color,
+                    )
+
             overlay = make_overlay(height, width, draw, base_alpha=0.0)
             # The card body stays see-through so the camera shows behind the gauges.
             body = (overlay.image == np.asarray(fill, dtype=np.uint8)).all(axis=2)
@@ -208,8 +244,16 @@ def _build_gauges(g: CanvasGeometry, state: DashboardState, frame_res: Any, limi
     return gauges
 
 
-def _draw_driver_panels(g: CanvasGeometry, frame_res: Any, service: Any, options: Any, state: DashboardState,
-                        card: StatusCard, limits: Optional[PresetLimits], cause: str) -> np.ndarray:
+def _draw_driver_panels(
+    g: CanvasGeometry,
+    frame_res: Any,
+    service: Any,
+    options: Any,
+    state: DashboardState,
+    card: StatusCard,
+    limits: Optional[PresetLimits],
+    cause: str,
+) -> np.ndarray:
     hotkeys = getattr(options, "hotkeys", None) or LIVE_HOTKEYS
     base_key = (g, "driver", tuple(hotkeys))
     if state._base_canvas is None or state._base_key != base_key:
@@ -236,15 +280,29 @@ def _draw_driver_panels(g: CanvasGeometry, frame_res: Any, service: Any, options
         title_size = fit_text_size(card.title, "display", g, (36, 30, 24), title_w)
         baseline = y1 + (y2 - y1 + cap_height("display", title_size)) // 2
         draw_text(canvas, card.title, x1 + g.n(32), baseline, title_size, color, "display", max_w=title_w)
-        draw_text(canvas, cause, x2 - g.n(32), y1 + (y2 - y1 + cap_height("semibold", cause_size)) // 2,
-                  cause_size, TEXT, "semibold", "right", max_w=cause_w)
+        draw_text(
+            canvas,
+            cause,
+            x2 - g.n(32),
+            y1 + (y2 - y1 + cap_height("semibold", cause_size)) // 2,
+            cause_size,
+            TEXT,
+            "semibold",
+            "right",
+            max_w=cause_w,
+        )
 
-    draw_cached_patch(state, canvas, ("pill", g, card, cause), (x1 - pad, max(0, y1 - pad), x2 + pad, y2 + pad), draw_pill)
+    draw_cached_patch(
+        state, canvas, ("pill", g, card, cause), (x1 - pad, max(0, y1 - pad), x2 + pad, y2 + pad), draw_pill
+    )
 
     # Right of the pill: clock and the status facts, kept short
     draw_label(canvas, g, format_mmss(state.session_clock_s()), 1584, 56, 32, TEXT, "display", align="right")
-    chips = [chip for chip in build_status_chips(frame_res, service, options, limits)
-             if chip[0] in ("MUTED", "AUDIO N/A", "NOT CALIBRATED", "GUIDE") or chip[0].startswith("REC")]
+    chips = [
+        chip
+        for chip in build_status_chips(frame_res, service, options, limits)
+        if chip[0] in ("MUTED", "AUDIO N/A", "NOT CALIBRATED", "GUIDE") or chip[0].startswith("REC")
+    ]
     if chips:
         clock_w = text_width(format_mmss(state.session_clock_s()), "display", g.font(32))
         right_edge = g.x(1584) - clock_w - g.n(24)
@@ -284,8 +342,21 @@ def render_driver_frame(
         state._panels_ts_ms = state.last_ts_ms or 0.0
 
     canvas = state._panels_canvas
-    draw_video_tile(canvas, geo, D_VIDEO, video_layer, frame_res, service, source, options, state, card, guide,
-                     cover=True, zone_band=False)
+    draw_video_tile(
+        canvas,
+        geo,
+        D_VIDEO,
+        video_layer,
+        frame_res,
+        service,
+        source,
+        options,
+        state,
+        card,
+        guide,
+        cover=True,
+        zone_band=False,
+    )
     # Gauges are hidden while calibrating (the calibration steps use the bottom of the camera).
     if frame_res.calibration_progress is None and frame_res.operational_state != OperationalState.CALIBRATING:
         for x, y, overlay in state._gauges:

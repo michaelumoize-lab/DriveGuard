@@ -3,22 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { OpticalFrameQuality } from "@/types/camera";
 import {
-  AlertTransition,
+  type AlertTransition,
   BrowserDetectionEngine,
   browserProfileStore,
-  BrowserProfileStorageMode,
-  BrowserProfileSyncState,
-  CalibrationProgress,
-  DecisionResult,
-  DetectionTelemetry,
-  DriverBehaviourProfileData,
-  EngineStatus,
+  type BrowserProfileStorageMode,
+  type BrowserProfileSyncState,
+  type CalibrationProgress,
+  type DecisionResult,
+  type DetectionTelemetry,
+  type DriverBehaviourProfileData,
+  type EngineStatus,
   normalizeDriverProfile,
   OperationalState,
-  PersistenceSyncStatus,
-  PoseZone,
-  ProcessingHealth,
-  ProfileSyncOutcome,
+  type PersistenceSyncStatus,
+  type PoseZone,
+  type ProcessingHealth,
+  type ProfileSyncOutcome,
 } from "@/lib/ai";
 
 export interface UseBrowserDetectionOptions {
@@ -69,8 +69,7 @@ export function useBrowserDetection(options: UseBrowserDetectionOptions = {}) {
   const [calibration, setCalibration] = useState<CalibrationProgress | null>(null);
   const [sessionCode, setSessionCode] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<PersistenceSyncStatus>("synced");
-  const [profileSyncStatus, setProfileSyncStatus] =
-    useState<BrowserProfileSyncState>("LOCAL_ONLY");
+  const [profileSyncStatus, setProfileSyncStatus] = useState<BrowserProfileSyncState>("LOCAL_ONLY");
   // Same initial value on server and client (avoids a hydration mismatch); the profile
   // hydration effect below replaces it with profileStore.storageMode after mount.
   const [storageMode, setStorageMode] = useState<BrowserProfileStorageMode>("INDEXED_DB");
@@ -407,12 +406,12 @@ export function useBrowserDetection(options: UseBrowserDetectionOptions = {}) {
     engineStatus === "error" ||
     (engineStatus === "running" && processingHealth === "PERSISTENT_FAILURE")
       ? OperationalState.ERROR
-      : telemetry?.operationalState ??
+      : (telemetry?.operationalState ??
         (calibration && !calibration.isCompleted
           ? OperationalState.CALIBRATING
           : isCalibrated
             ? OperationalState.MONITORING_ACTIVE
-            : OperationalState.CALIBRATION_REQUIRED);
+            : OperationalState.CALIBRATION_REQUIRED));
 
   return {
     engineStatus,

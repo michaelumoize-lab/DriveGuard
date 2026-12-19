@@ -101,14 +101,16 @@ export function OnboardingWizard({
   const [emergencyPhone, setEmergencyPhone] = useState(initialProfile.emergencyContactPhone || "");
 
   const [sensitivityLevel, setSensitivityLevel] = useState<"RELAXED" | "STANDARD" | "HIGH">(
-    (initialProfile.sensitivityLevel === "RELAXED" ||
-    initialProfile.sensitivityLevel === "STANDARD" ||
-    initialProfile.sensitivityLevel === "HIGH"
+    initialProfile.sensitivityLevel === "RELAXED" ||
+      initialProfile.sensitivityLevel === "STANDARD" ||
+      initialProfile.sensitivityLevel === "HIGH"
       ? initialProfile.sensitivityLevel
-      : "STANDARD")
+      : "STANDARD"
   );
   const [audioAlerts, setAudioAlerts] = useState(initialProfile.audioAlertsEnabled ?? true);
-  const [mirrorSuppression, setMirrorSuppression] = useState(initialProfile.mirrorSuppression ?? true);
+  const [mirrorSuppression, setMirrorSuppression] = useState(
+    initialProfile.mirrorSuppression ?? true
+  );
   const [wearsGlasses, setWearsGlasses] = useState(initialProfile.wearsGlasses ?? false);
 
   const stepsList = [
@@ -212,7 +214,9 @@ export function OnboardingWizard({
                 {stepsList[currentStep - 1]?.title}
               </span>
             </span>
-            <span className="shrink-0 tabular-nums">{Math.round(progressPercentage)}% completed</span>
+            <span className="shrink-0 tabular-nums">
+              {Math.round(progressPercentage)}% completed
+            </span>
           </div>
           <Progress value={progressPercentage} className="h-1.5" />
 
@@ -233,8 +237,8 @@ export function OnboardingWizard({
                     isActive
                       ? "border-primary bg-primary/10 text-primary font-medium"
                       : isDone
-                      ? "border-border/80 bg-muted/40 text-muted-foreground"
-                      : "border-transparent text-muted-foreground/60"
+                        ? "border-border/80 bg-muted/40 text-muted-foreground"
+                        : "border-transparent text-muted-foreground/60"
                   }`}
                 >
                   <Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -462,9 +466,7 @@ export function OnboardingWizard({
                     type="button"
                     role="radio"
                     aria-checked={sensitivityLevel === s.level}
-                    onClick={() =>
-                      setSensitivityLevel(s.level as "RELAXED" | "STANDARD" | "HIGH")
-                    }
+                    onClick={() => setSensitivityLevel(s.level as "RELAXED" | "STANDARD" | "HIGH")}
                     className={`cursor-pointer rounded-lg border p-3.5 transition-all text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       sensitivityLevel === s.level
                         ? "border-primary bg-primary/10 shadow-sm"
@@ -509,8 +511,7 @@ export function OnboardingWizard({
               <div className="flex items-center justify-between p-3 rounded-lg border border-border">
                 <div className="space-y-0.5">
                   <div className="text-sm font-medium flex items-center gap-2">
-                    <Glasses className="size-4 text-primary" />
-                    I Wear Eyeglasses
+                    <Glasses className="size-4 text-primary" />I Wear Eyeglasses
                   </div>
                   <div className="text-xs text-muted-foreground">
                     Accounts for eyewear framing and lens reflection when evaluating eye openness.
@@ -593,9 +594,7 @@ export function OnboardingWizard({
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg border border-border bg-background">
-                  <span className="text-[10px] text-muted-foreground block">
-                    RESTING PERCLOS
-                  </span>
+                  <span className="text-[10px] text-muted-foreground block">RESTING PERCLOS</span>
                   <span className="text-sm font-bold text-emerald-500">
                     {formatMeasured(blinkBaseline?.baselinePerclosPct, 1, "%")}
                   </span>
@@ -664,9 +663,7 @@ export function OnboardingWizard({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() =>
-                currentStep === 4 ? saveStepData(4, false) : saveStepData(5, true)
-              }
+              onClick={() => (currentStep === 4 ? saveStepData(4, false) : saveStepData(5, true))}
               disabled={isSubmitting}
               className="min-h-11 sm:h-8 sm:min-h-0 text-xs text-muted-foreground hover:text-foreground"
             >
@@ -686,7 +683,10 @@ export function OnboardingWizard({
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="size-4 mr-1.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                <Loader2
+                  className="size-4 mr-1.5 animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
                 Saving...
               </>
             ) : (
@@ -709,7 +709,10 @@ export function OnboardingWizard({
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="size-4 mr-1.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                <Loader2
+                  className="size-4 mr-1.5 animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
                 Activating...
               </>
             ) : (

@@ -21,12 +21,20 @@ import {
 } from "../lib/ai/browser-detection-engine";
 import type { VideoDetectionOutcome } from "../lib/ai/mediapipe-service";
 import { DecisionEngine, type ConfidenceAssessment } from "../lib/ai/decision-engine";
-import { DrowsinessState, OperationalState, ReasonCode, type TemporalMetrics } from "../lib/ai/types";
+import {
+  DrowsinessState,
+  OperationalState,
+  ReasonCode,
+  type TemporalMetrics,
+} from "../lib/ai/types";
 import { resolveMonitoringState } from "../lib/ai/monitoring-state";
 import { resolveMonitorStatus } from "../lib/monitor/monitor-view-model";
 import { isBrowserMonitoringLost } from "../lib/monitor/monitor-safety";
 import { buildSavedProfileRecord } from "../lib/calibration/profile-record";
-import { parseCalibrationSavePayload, UNMEASURED_TEMPORAL_DEFAULTS } from "../lib/calibration/save-payload";
+import {
+  parseCalibrationSavePayload,
+  UNMEASURED_TEMPORAL_DEFAULTS,
+} from "../lib/calibration/save-payload";
 
 const tests: { name: string; fn: () => void | Promise<void> }[] = [];
 const test = (name: string, fn: () => void | Promise<void>) => tests.push({ name, fn });
@@ -82,9 +90,14 @@ test("C1: repeated failures become PERSISTENT with exactly one error notificatio
   const health: ProcessingHealth[] = [];
   const errors: Error[] = [];
   const { engine, internals } = makeRunningEngine(health, errors);
-  for (let i = 0; i < PERSISTENT_FAILURE_FRAME_COUNT + 20; i++) internals._processCurrentFrame(1000 + i * 80);
+  for (let i = 0; i < PERSISTENT_FAILURE_FRAME_COUNT + 20; i++)
+    internals._processCurrentFrame(1000 + i * 80);
   assert.equal(engine.processingHealth, "PERSISTENT_FAILURE");
-  assert.deepEqual(health, ["TRANSIENT_FAILURE", "PERSISTENT_FAILURE"], "health changes are reported once each");
+  assert.deepEqual(
+    health,
+    ["TRANSIENT_FAILURE", "PERSISTENT_FAILURE"],
+    "health changes are reported once each"
+  );
   assert.equal(errors.length, 1, "no per-frame error storm");
   assert.match(errors[0].message, /WASM graph aborted/);
 });
@@ -108,10 +121,14 @@ test("C1: a MediaPipe failure is NOT fed into the pipeline as 'no face'", () => 
 test("C1: a good frame after a persistent failure restores OK", () => {
   const health: ProcessingHealth[] = [];
   const { engine, internals, setNext } = makeRunningEngine(health, []);
-  for (let i = 0; i < PERSISTENT_FAILURE_FRAME_COUNT; i++) internals._processCurrentFrame(1000 + i * 80);
+  for (let i = 0; i < PERSISTENT_FAILURE_FRAME_COUNT; i++)
+    internals._processCurrentFrame(1000 + i * 80);
   assert.equal(engine.processingHealth, "PERSISTENT_FAILURE");
   // A successful detection with no face is still a successfully processed frame.
-  setNext({ status: "ok", result: { faceLandmarks: [], faceBlendshapes: [], facialTransformationMatrixes: [] } as never });
+  setNext({
+    status: "ok",
+    result: { faceLandmarks: [], faceBlendshapes: [], facialTransformationMatrixes: [] } as never,
+  });
   internals._processCurrentFrame(5000);
   assert.equal(engine.processingHealth, "OK");
   assert.equal(health[health.length - 1], "OK");
@@ -120,7 +137,10 @@ test("C1: a good frame after a persistent failure restores OK", () => {
 test("C1: exceptions thrown later in the pipeline follow the same escalation", () => {
   const errors: Error[] = [];
   const { engine, internals, setNext } = makeRunningEngine([], errors);
-  setNext({ status: "ok", result: { faceLandmarks: [], faceBlendshapes: [], facialTransformationMatrixes: [] } as never });
+  setNext({
+    status: "ok",
+    result: { faceLandmarks: [], faceBlendshapes: [], facialTransformationMatrixes: [] } as never,
+  });
   (engine as unknown as { evaluateFrameLandmarks: () => never }).evaluateFrameLandmarks = () => {
     throw new Error("feature math blew up");
   };
@@ -148,7 +168,8 @@ test("C1: not-ready video frames are neither failures nor successes", () => {
 
 test("C1: pause/stop clear a failure episode", () => {
   const { engine, internals } = makeRunningEngine([], []);
-  for (let i = 0; i < PERSISTENT_FAILURE_FRAME_COUNT; i++) internals._processCurrentFrame(1000 + i * 80);
+  for (let i = 0; i < PERSISTENT_FAILURE_FRAME_COUNT; i++)
+    internals._processCurrentFrame(1000 + i * 80);
   engine.pause();
   assert.equal(engine.processingHealth, "OK");
 });
@@ -167,21 +188,44 @@ test("C1/D2: the shared rule treats a persistent failure as lost monitoring", ()
   assert.equal(isBrowserMonitoringLost({ ...base, cameraState: "connection-error" }), true);
   assert.equal(isBrowserMonitoringLost({ ...base, isFeedStalled: true }), true);
   // Engine stopped: stale processing health no longer counts, but a camera error still does.
-  assert.equal(isBrowserMonitoringLost({ ...base, engineRunning: false, processingHealth: "PERSISTENT_FAILURE" }), false);
-  assert.equal(isBrowserMonitoringLost({ ...base, engineRunning: false, cameraState: "connection-error" }), true);
+  assert.equal(
+    isBrowserMonitoringLost({
+      ...base,
+      engineRunning: false,
+      processingHealth: "PERSISTENT_FAILURE",
+    }),
+    false
+  );
+  assert.equal(
+    isBrowserMonitoringLost({ ...base, engineRunning: false, cameraState: "connection-error" }),
+    true
+  );
   // No session: never "lost".
-  assert.equal(isBrowserMonitoringLost({ ...base, sessionActive: false, cameraState: "connection-error" }), false);
+  assert.equal(
+    isBrowserMonitoringLost({ ...base, sessionActive: false, cameraState: "connection-error" }),
+    false
+  );
 
-  for (const rel of ["../components/monitor/unified-live-monitor.tsx", "../components/pwa/local-monitor-shell.tsx"]) {
+  for (const rel of [
+    "../components/monitor/unified-live-monitor.tsx",
+    "../components/pwa/local-monitor-shell.tsx",
+  ]) {
     const src = fs.readFileSync(path.resolve(__dirname, rel), "utf8");
-    assert.match(src, /isBrowserMonitoringLost\(\{[\s\S]{0,240}processingHealth: browserProcessingHealth/, `${rel} uses the shared rule`);
+    assert.match(
+      src,
+      /isBrowserMonitoringLost\(\{[\s\S]{0,240}processingHealth: browserProcessingHealth/,
+      `${rel} uses the shared rule`
+    );
     assert.match(src, /useMonitorSafetyState\(\{/, `${rel} uses the shared safety hook`);
   }
-  const hook = fs.readFileSync(path.resolve(__dirname, "../hooks/use-browser-detection.ts"), "utf8");
+  const hook = fs.readFileSync(
+    path.resolve(__dirname, "../hooks/use-browser-detection.ts"),
+    "utf8"
+  );
   assert.doesNotMatch(
     hook,
     /onError: \(err\) => \{\s*setEngineStatus\("error"\)/,
-    "a per-frame error must not latch the hook into 'error'",
+    "a per-frame error must not latch the hook into 'error'"
   );
 });
 
@@ -221,31 +265,59 @@ test("C2: the paused screen says monitoring stopped because the tab was hidden",
   const { createElement } = await import("react");
   const { renderToStaticMarkup } = await import("react-dom/server");
   const { PausedScreen } = await import("../components/monitor/standby-screens");
-  const bg = renderToStaticMarkup(createElement(PausedScreen, { clockS: 12, onResume: () => {}, reason: "background" }));
+  const bg = renderToStaticMarkup(
+    createElement(PausedScreen, { clockS: 12, onResume: () => {}, reason: "background" })
+  );
   assert.match(bg, /tab was hidden/);
   assert.match(bg, /role="alert"/);
   assert.match(bg, /Resume monitoring/);
-  const manual = renderToStaticMarkup(createElement(PausedScreen, { clockS: 12, onResume: () => {} }));
+  const manual = renderToStaticMarkup(
+    createElement(PausedScreen, { clockS: 12, onResume: () => {} })
+  );
   assert.doesNotMatch(manual, /tab was hidden/);
 });
 
 test("C2/D2: both monitors pause Browser AI on visibilitychange through the shared hook", () => {
-  const hook = fs.readFileSync(path.resolve(__dirname, "../hooks/use-monitor-safety-state.ts"), "utf8");
+  const hook = fs.readFileSync(
+    path.resolve(__dirname, "../hooks/use-monitor-safety-state.ts"),
+    "utf8"
+  );
   assert.match(hook, /addEventListener\("visibilitychange"/);
   assert.match(hook, /if \(document\.hidden\) onBackgroundPauseRef\.current\(\)/);
   assert.match(hook, /removeEventListener\("visibilitychange"/);
-  assert.match(hook, /setMonitoringLost\(isMonitoringLost && Boolean\(isMonitoringAudioAllowedRef\.current\)\)/);
+  assert.match(
+    hook,
+    /setMonitoringLost\(\s*isMonitoringLost && Boolean\(isMonitoringAudioAllowedRef\.current\)\s*\)/
+  );
   // Resume stays the driver's choice: nothing resumes automatically on visibility.
   assert.doesNotMatch(hook, /!document\.hidden/);
 
-  for (const rel of ["../components/monitor/unified-live-monitor.tsx", "../components/pwa/local-monitor-shell.tsx"]) {
+  for (const rel of [
+    "../components/monitor/unified-live-monitor.tsx",
+    "../components/pwa/local-monitor-shell.tsx",
+  ]) {
     const src = fs.readFileSync(path.resolve(__dirname, rel), "utf8");
     assert.match(src, /isActive: cameraState === "active"/, `${rel} pauses only active monitoring`);
-    assert.match(src, /onBackgroundPause: \(\) => \{\s*handlePauseCamera\(\);\s*setBackgroundSuspended\(true\);/, `${rel} pauses like the Pause button`);
-    assert.doesNotMatch(src, /addEventListener\("visibilitychange"/, `${rel} has no second, drifting copy`);
+    assert.match(
+      src,
+      /onBackgroundPause: \(\) => \{\s*handlePauseCamera\(\);\s*setBackgroundSuspended\(true\);/,
+      `${rel} pauses like the Pause button`
+    );
+    assert.doesNotMatch(
+      src,
+      /addEventListener\("visibilitychange"/,
+      `${rel} has no second, drifting copy`
+    );
   }
-  const unified = fs.readFileSync(path.resolve(__dirname, "../components/monitor/unified-live-monitor.tsx"), "utf8");
-  assert.match(unified, /pauseWhenHidden: runtimeMode === "browser"/, "Local Python AI keeps running in the background");
+  const unified = fs.readFileSync(
+    path.resolve(__dirname, "../components/monitor/unified-live-monitor.tsx"),
+    "utf8"
+  );
+  assert.match(
+    unified,
+    /pauseWhenHidden: runtimeMode === "browser"/,
+    "Local Python AI keeps running in the background"
+  );
 });
 
 // ---------------------------------------------------------------- C3
@@ -264,7 +336,7 @@ const c3Conf = (ocular = false, calibrated = true): ConfidenceAssessment => ({
 
 const c3Metrics = (
   ts: number,
-  opts: { eyeClosed: boolean | null; hasFace?: boolean; offRoadMs?: number },
+  opts: { eyeClosed: boolean | null; hasFace?: boolean; offRoadMs?: number }
 ): TemporalMetrics => ({
   timestampMs: ts,
   activeClosureDurationMs: 0,
@@ -311,7 +383,8 @@ test("C3 parity: unmeasurable eyes never emit ALERT_NORMAL and degrade after the
 
 test("C3 parity: measurable eyes restore normal and reset the timer", () => {
   const engine = new DecisionEngine();
-  for (let ts = 0; ts < 1200; ts += 100) engine.evaluate(c3Metrics(ts, { eyeClosed: null }), c3Conf());
+  for (let ts = 0; ts < 1200; ts += 100)
+    engine.evaluate(c3Metrics(ts, { eyeClosed: null }), c3Conf());
   let res = engine.evaluate(c3Metrics(1200, { eyeClosed: false }), c3Conf(true));
   assert.equal(res.primaryReason?.code, ReasonCode.ALERT_NORMAL);
   assert.equal(res.operationalState, OperationalState.MONITORING_ACTIVE);
@@ -331,7 +404,10 @@ test("C3 parity: an elevated head-pose reason stays primary", () => {
 });
 
 test("C3 parity: face lost and uncalibrated do not report OCULAR_UNAVAILABLE", () => {
-  let res = new DecisionEngine().evaluate(c3Metrics(0, { eyeClosed: null, hasFace: false }), c3Conf());
+  let res = new DecisionEngine().evaluate(
+    c3Metrics(0, { eyeClosed: null, hasFace: false }),
+    c3Conf()
+  );
   assert.ok(!codesOf(res).includes(ReasonCode.OCULAR_UNAVAILABLE));
   res = new DecisionEngine().evaluate(c3Metrics(0, { eyeClosed: null }), c3Conf(false, false));
   assert.ok(!codesOf(res).includes(ReasonCode.OCULAR_UNAVAILABLE));
@@ -340,7 +416,8 @@ test("C3 parity: face lost and uncalibrated do not report OCULAR_UNAVAILABLE", (
 
 test("C3 parity: reset clears the ocular-unavailable timer", () => {
   const engine = new DecisionEngine();
-  for (let ts = 0; ts < 1200; ts += 100) engine.evaluate(c3Metrics(ts, { eyeClosed: null }), c3Conf());
+  for (let ts = 0; ts < 1200; ts += 100)
+    engine.evaluate(c3Metrics(ts, { eyeClosed: null }), c3Conf());
   engine.reset();
   const res = engine.evaluate(c3Metrics(5000, { eyeClosed: null }), c3Conf());
   assert.equal(res.operationalState, OperationalState.MONITORING_ACTIVE);
@@ -398,7 +475,11 @@ test("One status per frame: alerts outrank sensor trouble, Normal needs a full s
     [undefined, undefined, "MONITORING_UNAVAILABLE"],
   ] as const;
   for (const [operational, drowsiness, expected] of cases) {
-    assert.equal(resolveMonitoringState(operational, drowsiness), expected, `${operational}/${drowsiness}`);
+    assert.equal(
+      resolveMonitoringState(operational, drowsiness),
+      expected,
+      `${operational}/${drowsiness}`
+    );
   }
 });
 
@@ -426,7 +507,11 @@ const browserPayload = () => ({
   sensitivityLevel: "STANDARD",
   neutralPitchDeg: -3,
   neutralYawDeg: 1.5,
-  neutralRotMat: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+  neutralRotMat: [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ],
   calibrationIsMirrored: false,
   calibrationReliability: 0.9,
   zoneBaselines: { CENTER: { ear_median: 0.29 } },
@@ -482,7 +567,10 @@ test("C6: wrong types, NaN and implausible values are rejected, not coerced", ()
   }
   assert.equal(parseCalibrationSavePayload(null).ok, false);
   // JSON cannot carry NaN; a NaN produced in code is still rejected.
-  assert.equal(parseCalibrationSavePayload({ ...browserPayload(), blinkRcrMedian: Number.NaN }).ok, false);
+  assert.equal(
+    parseCalibrationSavePayload({ ...browserPayload(), blinkRcrMedian: Number.NaN }).ok,
+    false
+  );
 });
 
 test("C6: omitted temporal fields are defaulted AND recorded as defaulted", () => {
@@ -493,8 +581,15 @@ test("C6: omitted temporal fields are defaulted AND recorded as defaulted", () =
   const r = parseCalibrationSavePayload(p);
   assert.ok(r.ok);
   if (!r.ok) return;
-  assert.deepEqual([...r.value.defaultedFields].sort(), ["baselinePerclosPct", "blinkDurationMadMs", "blinkFreqMedianPerMin"]);
-  assert.equal(r.value.temporal.blinkFreqMedianPerMin, UNMEASURED_TEMPORAL_DEFAULTS.blinkFreqMedianPerMin);
+  assert.deepEqual([...r.value.defaultedFields].sort(), [
+    "baselinePerclosPct",
+    "blinkDurationMadMs",
+    "blinkFreqMedianPerMin",
+  ]);
+  assert.equal(
+    r.value.temporal.blinkFreqMedianPerMin,
+    UNMEASURED_TEMPORAL_DEFAULTS.blinkFreqMedianPerMin
+  );
   assert.equal(r.value.temporal.blinkDurationMedianMs, 210, "sent values are kept");
 });
 
@@ -510,14 +605,21 @@ test("C6: sampled blinks without a measured amplitude are rejected", () => {
 });
 
 test("C6: the save route uses the typed contract and the record stores defaultedFields", () => {
-  const src = fs.readFileSync(path.resolve(__dirname, "../app/api/calibration/save/route.ts"), "utf8");
+  const src = fs.readFileSync(
+    path.resolve(__dirname, "../app/api/calibration/save/route.ts"),
+    "utf8"
+  );
   assert.match(src, /parseCalibrationSavePayload\(body\)/);
   const parsed = parseCalibrationSavePayload({ ...browserPayload(), blinkFreqMadPerMin: null });
   assert.ok(parsed.ok);
   const record = buildSavedProfileRecord(parsed.value, new Date(0));
   const zones = record.fields.zoneBaselines as { _temporalBaseline: Record<string, unknown> };
   assert.deepEqual(zones._temporalBaseline.defaultedFields, ["blinkFreqMadPerMin"]);
-  assert.equal(record.fields.blinkFreqMadPerMin, null, "an omitted value is stored as not measured");
+  assert.equal(
+    record.fields.blinkFreqMadPerMin,
+    null,
+    "an omitted value is stored as not measured"
+  );
   assert.doesNotMatch(src, /Legacy payloads omitting engineType default to PYTHON/);
 });
 
@@ -527,13 +629,24 @@ test("E1: informational profile fields are not read by the live Browser AI decis
   // Twin of the Python guard in backend/tests/test_ocular_unavailable_state.py. If a live module
   // starts reading one of these, update docs/LIMITATIONS_AND_FUTURE_WORK.md (row E1) and parity.
   const live = [
-    "alert-state-manager", "blink-detector", "browser-detection-engine", "confidence", "decision-engine",
-    "ear", "feature-extractor", "head-pose", "mar", "perclos", "severity", "telemetry-adapter", "temporal-analyzer",
+    "alert-state-manager",
+    "blink-detector",
+    "browser-detection-engine",
+    "confidence",
+    "decision-engine",
+    "ear",
+    "feature-extractor",
+    "head-pose",
+    "mar",
+    "perclos",
+    "severity",
+    "telemetry-adapter",
+    "temporal-analyzer",
   ];
   const pattern =
     /\b(blinkDurationMedianMs|blinkDurationMadMs|blinkRcrMedian|blinkRcrMad|blinkFreqMedianPerMin|blinkFreqMadPerMin|baselinePerclosPct)\b/;
   const offenders = live.filter((m) =>
-    pattern.test(fs.readFileSync(path.resolve(__dirname, `../lib/ai/${m}.ts`), "utf8")),
+    pattern.test(fs.readFileSync(path.resolve(__dirname, `../lib/ai/${m}.ts`), "utf8"))
   );
   assert.deepEqual(offenders, []);
 });

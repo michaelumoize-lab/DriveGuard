@@ -17,8 +17,7 @@ if (process.env.IMAGEKIT_URL_ENDPOINT) {
     const parsed = new URL(process.env.IMAGEKIT_URL_ENDPOINT);
     if (parsed.hostname && parsed.hostname !== "ik.imagekit.io") {
       remotePatterns.push({
-        protocol:
-          (parsed.protocol.replace(":", "") as "http" | "https") || "https",
+        protocol: (parsed.protocol.replace(":", "") as "http" | "https") || "https",
         hostname: parsed.hostname,
         pathname: "/**",
       });

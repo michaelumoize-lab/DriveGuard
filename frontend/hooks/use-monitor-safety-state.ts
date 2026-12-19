@@ -41,7 +41,9 @@ export function useMonitorSafetyState({
 }: MonitorSafetyOptions): void {
   // Repeat a warning tone for as long as monitoring is lost.
   useEffect(() => {
-    audioEngine?.setMonitoringLost(isMonitoringLost && Boolean(isMonitoringAudioAllowedRef.current));
+    audioEngine?.setMonitoringLost(
+      isMonitoringLost && Boolean(isMonitoringAudioAllowedRef.current)
+    );
   }, [isMonitoringLost, audioEngine, isMonitoringAudioAllowedRef]);
 
   // Latest callback, so the listener is not re-attached on every render.

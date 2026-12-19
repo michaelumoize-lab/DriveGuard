@@ -28,9 +28,9 @@ from backend.app.alerts import AlertState, map_drowsiness_state_to_alert_state
 from backend.app.camera.frame_quality import FrameQualityResult
 from backend.app.camera.hud.drawing import (
     blend_rect,
-    draw_progress_bar,
     blend_rounded_rect,
     draw_pill,
+    draw_progress_bar,
     put_fitted_text,
     sanitize_ascii,
     wrap_text_lines,
@@ -149,14 +149,35 @@ def _draw_calibration_wizard_card(
         (pw, _), _ = cv2.getTextSize(pill_txt, FONT, 0.35, 1)
         if sx + pw + 18 <= stepper_max_x:
             _, _, nx2, _ = draw_pill(
-                canvas, pill_txt, sx, stepper_y, z_fg, z_bg, border_color=z_bd, scale=0.35, pad_x=7, pad_y=4, align="left"
+                canvas,
+                pill_txt,
+                sx,
+                stepper_y,
+                z_fg,
+                z_bg,
+                border_color=z_bd,
+                scale=0.35,
+                pad_x=7,
+                pad_y=4,
+                align="left",
             )
             sx = nx2 + 6
 
     # Row 2: Directional Gaze Cue Pill + Wrapped Instruction (1-2 lines)
     cue_y = box_y + 52
     _, _, cx2, _ = draw_pill(
-        canvas, cue_txt, x1 + 14, cue_y, TEXT_WHITE, accent_bg, border_color=accent, scale=0.38, thickness=1, pad_x=9, pad_y=5, align="left"
+        canvas,
+        cue_txt,
+        x1 + 14,
+        cue_y,
+        TEXT_WHITE,
+        accent_bg,
+        border_color=accent,
+        scale=0.38,
+        thickness=1,
+        pad_x=9,
+        pad_y=5,
+        align="left",
     )
     inst_y = cue_y + 4
     for line in inst_lines:
@@ -201,7 +222,9 @@ def _draw_toast_banner(
     y1 = height - box_h - 14
     y2 = y1 + box_h
 
-    blend_rounded_rect(canvas, x1, y1, x2, y2, bg_color, alpha=0.92, radius=12, border_color=accent_color, border_thickness=2)
+    blend_rounded_rect(
+        canvas, x1, y1, x2, y2, bg_color, alpha=0.92, radius=12, border_color=accent_color, border_thickness=2
+    )
 
     start_y = y1 + 24 if len(lines) > 1 else y1 + (box_h + 10) // 2
     for idx, line in enumerate(lines):

@@ -94,8 +94,12 @@ def draw_rounded_rect(canvas, x1, y1, x2, y2, radius, fill=None, border=None, th
         cv2.line(canvas, (x1 + r, y2), (x2 - r, y2), border, thickness, cv2.LINE_AA)
         cv2.line(canvas, (x1, y1 + r), (x1, y2 - r), border, thickness, cv2.LINE_AA)
         cv2.line(canvas, (x2, y1 + r), (x2, y2 - r), border, thickness, cv2.LINE_AA)
-        for (cx, cy), start in (((x1 + r, y1 + r), 180), ((x2 - r, y1 + r), 270),
-                                ((x1 + r, y2 - r), 90), ((x2 - r, y2 - r), 0)):
+        for (cx, cy), start in (
+            ((x1 + r, y1 + r), 180),
+            ((x2 - r, y1 + r), 270),
+            ((x1 + r, y2 - r), 90),
+            ((x2 - r, y2 - r), 0),
+        ):
             cv2.ellipse(canvas, (cx, cy), (r, r), start, 0, 90, border, thickness, cv2.LINE_AA)
 
 
@@ -122,10 +126,17 @@ def draw_glow_frame(canvas, g: CanvasGeometry, rect_px, color, radius, strength=
     x1, y1, x2, y2 = rect_px
     pad = g.n(22)
     add_glow(
-        canvas, x1, y1, x2, y2, pad,
-        lambda layer, ox, oy: draw_rounded_rect(layer, x1 - ox, y1 - oy, x2 - ox, y2 - oy, radius,
-                                       border=color, thickness=g.n(5)),
-        sigma=g.n(8), strength=strength,
+        canvas,
+        x1,
+        y1,
+        x2,
+        y2,
+        pad,
+        lambda layer, ox, oy: draw_rounded_rect(
+            layer, x1 - ox, y1 - oy, x2 - ox, y2 - oy, radius, border=color, thickness=g.n(5)
+        ),
+        sigma=g.n(8),
+        strength=strength,
     )
     draw_rounded_rect(canvas, x1, y1, x2, y2, radius, border=color, thickness=max(1, g.n(1.5)))
 
@@ -136,11 +147,14 @@ def mix_colors(color_a, color_b, t: float) -> Tuple[int, int, int]:
 
 def draw_label(canvas, g: CanvasGeometry, text, x, y, size, color, role="regular", align="left", max_w=None) -> int:
     """Text at a design-grid baseline point."""
-    return draw_text(canvas, text, g.x(x), g.y(y), g.font(size), color, role, align,
-                     None if max_w is None else g.n(max_w))
+    return draw_text(
+        canvas, text, g.x(x), g.y(y), g.font(size), color, role, align, None if max_w is None else g.n(max_w)
+    )
 
 
-def draw_label_px(canvas, g: CanvasGeometry, text, x_px, y_px, size, color, role="regular", align="left", max_w_px=None) -> int:
+def draw_label_px(
+    canvas, g: CanvasGeometry, text, x_px, y_px, size, color, role="regular", align="left", max_w_px=None
+) -> int:
     """Text at a pixel baseline point (design-grid font size)."""
     return draw_text(canvas, text, x_px, y_px, g.font(size), color, role, align, max_w_px)
 
@@ -173,8 +187,15 @@ def draw_chip(canvas, g: CanvasGeometry, x_px, y_px, text, color, filled=False) 
     height = g.n(24)
     fill = mix_colors(PANEL, color, 0.16) if not filled else color
     draw_rounded_rect(canvas, x_px, y_px, x_px + width, y_px + height, height // 2, fill=fill, border=color)
-    draw_text(canvas, text, x_px + g.n(10), y_px + (height + cap_height("semibold", size)) // 2, size,
-              BG if filled else color, "semibold")
+    draw_text(
+        canvas,
+        text,
+        x_px + g.n(10),
+        y_px + (height + cap_height("semibold", size)) // 2,
+        size,
+        BG if filled else color,
+        "semibold",
+    )
     return x_px + width
 
 
@@ -220,18 +241,34 @@ def draw_card(canvas, g: CanvasGeometry, rect, label=None, label_color=MUTED) ->
     x1, y1, x2, y2 = g.r(rect)
     draw_rounded_rect(canvas, x1, y1, x2, y2, g.n(12), fill=PANEL, border=LINE)
     if label:
-        draw_label(canvas, g, label, rect[0] + 16, rect[1] + 28, 13, label_color, "semibold", max_w=rect[2] - rect[0] - 32)
+        draw_label(
+            canvas, g, label, rect[0] + 16, rect[1] + 28, 13, label_color, "semibold", max_w=rect[2] - rect[0] - 32
+        )
 
 
-def draw_row(canvas, g: CanvasGeometry, rect, y, label, value, value_color=TEXT, value_role="semibold", size=15) -> None:
+def draw_row(
+    canvas, g: CanvasGeometry, rect, y, label, value, value_color=TEXT, value_role="semibold", size=15
+) -> None:
     """Label left / value right inside a card, at a design-grid baseline."""
     draw_label(canvas, g, label, rect[0] + 16, y, size, MUTED)
     label_w = text_width(label, "regular", g.font(size))
-    draw_label(canvas, g, value, rect[2] - 16, y, size, value_color, value_role, align="right",
-       max_w=rect[2] - rect[0] - 40 - label_w / max(g.scale, 0.01))
+    draw_label(
+        canvas,
+        g,
+        value,
+        rect[2] - 16,
+        y,
+        size,
+        value_color,
+        value_role,
+        align="right",
+        max_w=rect[2] - rect[0] - 40 - label_w / max(g.scale, 0.01),
+    )
 
 
-def draw_hotkey_footer(canvas, g: CanvasGeometry, hotkeys, x_design: float, y_design: float, align: str = "center") -> None:
+def draw_hotkey_footer(
+    canvas, g: CanvasGeometry, hotkeys, x_design: float, y_design: float, align: str = "center"
+) -> None:
     segments = []
     for key, label, primary in hotkeys:
         if primary:
@@ -258,7 +295,9 @@ def build_status_chips(frame_res, service, options, limits) -> List[Tuple[str, T
     if limits is not None:
         chips.append((limits.sensitivity, MUTED, False))
     profile_id = frame_res.calibrated_profile_id
-    chips.append((truncate_middle(str(profile_id), 18), TEXT, False) if profile_id else ("NOT CALIBRATED", AMBER, False))
+    chips.append(
+        (truncate_middle(str(profile_id), 18), TEXT, False) if profile_id else ("NOT CALIBRATED", AMBER, False)
+    )
     dispatcher = getattr(service, "alert_dispatcher", None)
     audio_ok = bool(getattr(service, "audio_available", False)) if dispatcher is not None else False
     if not audio_ok:
@@ -280,15 +319,22 @@ def draw_chip_row(canvas, g: CanvasGeometry, chips, center_x_px: int, top_px: in
     gap = g.n(8)
     widths = [text_width(text, "semibold", size) + g.n(22) for text, _, _ in chips]
     while chips and sum(widths) + gap * (len(widths) - 1) > max_w_px:
-        chips, widths = chips[:-1], widths[:-1]   # never overflow: drop the least important chip
+        chips, widths = chips[:-1], widths[:-1]  # never overflow: drop the least important chip
     total = sum(widths) + gap * (len(widths) - 1)
     x = center_x_px - total // 2
     height = g.n(28)
     for (text, color, filled), width in zip(chips, widths):
         fill = color if filled else mix_colors(PANEL, color, 0.12)
         draw_rounded_rect(canvas, x, top_px, x + width, top_px + height, height // 2, fill=fill, border=color)
-        draw_text(canvas, text, x + g.n(11), top_px + (height + cap_height("semibold", size)) // 2, size,
-                  BG if filled else color, "semibold")
+        draw_text(
+            canvas,
+            text,
+            x + g.n(11),
+            top_px + (height + cap_height("semibold", size)) // 2,
+            size,
+            BG if filled else color,
+            "semibold",
+        )
         x += width + gap
 
 

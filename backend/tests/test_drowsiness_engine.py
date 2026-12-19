@@ -29,7 +29,6 @@ Covers:
 
 from __future__ import annotations
 
-
 from backend.app.camera.frame_quality import (
     BlurCondition,
     FrameQualityResult,
@@ -60,10 +59,10 @@ from backend.app.intelligence.reason_codes import (
 )
 from backend.app.vision.face_landmarker import FaceLandmarkStatus
 
-
 # ==============================================================================
 # Synthetic Feature Helpers
 # ==============================================================================
+
 
 def make_driver_features(
     timestamp_ms: float,
@@ -159,6 +158,7 @@ def make_driver_features(
 # ==============================================================================
 # Unit Tests
 # ==============================================================================
+
 
 def test_default_alert_normal() -> None:
     """Verifies that an alert driver with nominal indicators produces NORMAL state."""
@@ -388,9 +388,7 @@ def test_persistent_off_road_distraction_warning() -> None:
         engine.evaluate(make_driver_features(timestamp_ms=float(t), zone=PoseZone.OUT_OF_BOUNDS))
 
     t_4s = t_start + 4000.0
-    assessment = engine.evaluate(
-        make_driver_features(timestamp_ms=t_4s, zone=PoseZone.OUT_OF_BOUNDS)
-    )
+    assessment = engine.evaluate(make_driver_features(timestamp_ms=t_4s, zone=PoseZone.OUT_OF_BOUNDS))
 
     assert assessment.state == DrowsinessState.DROWSINESS_WARNING
     assert any(r.code == ReasonCode.PERSISTENT_DISTRACTION for r in assessment.decision.reasons)

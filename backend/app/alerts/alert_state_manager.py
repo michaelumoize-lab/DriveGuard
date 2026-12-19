@@ -155,14 +155,9 @@ class AlertStateManager:
                 self._is_recovering = bool(assessment.is_alert_recovering)
             else:
                 eye_closed = (
-                    assessment.temporal_metrics.is_eye_closed
-                    if assessment.temporal_metrics is not None
-                    else None
+                    assessment.temporal_metrics.is_eye_closed if assessment.temporal_metrics is not None else None
                 )
-                self._is_recovering = (
-                    candidate_alert == AlertState.NORMAL
-                    and eye_closed is not True
-                )
+                self._is_recovering = candidate_alert == AlertState.NORMAL and eye_closed is not True
 
             # Update historical/active reason
             if assessment.primary_reason is not None and candidate_alert.severity >= target_state.severity:
@@ -189,7 +184,7 @@ class AlertStateManager:
                 elif candidate_alert.severity > prev_state.severity:
                     # Escalation to Attention
                     self._is_recovering = False
-                
+
                 target_state = candidate_alert
                 self._last_reason = assessment.primary_reason
 

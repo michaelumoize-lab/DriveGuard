@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { AlertToneName } from "@/lib/audio/audio-engine";
 import { ExplainableRiskPanel } from "./explainable-risk-panel";
-import { LiveTelemetryChart, TelemetryHistoryPoint } from "./live-telemetry-chart";
+import { LiveTelemetryChart, type TelemetryHistoryPoint } from "./live-telemetry-chart";
 import { CameraSelector } from "@/components/camera/camera-selector";
 import { KinematicsOscilloscope } from "@/components/engineering/kinematics-oscilloscope";
 import { EulerHeadGyro } from "@/components/engineering/euler-head-gyro";

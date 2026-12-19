@@ -12,7 +12,7 @@
 
 import type { OpticalFrameQuality } from "@/types/camera";
 import type { ConfidenceAssessment } from "./decision-engine";
-import { BlinkState, DriverFeatures, PoseZone } from "./types";
+import { BlinkState, type DriverFeatures, PoseZone } from "./types";
 
 export enum ConfidenceTier {
   HIGH = "HIGH",
@@ -41,7 +41,7 @@ export class SignalConfidenceEvaluator {
   public readonly minViableBlurVariance: number;
 
   constructor(options: ConfidenceEvaluatorOptions = {}) {
-    this.minReliableConfidence = options.minReliableConfidence ?? 0.50;
+    this.minReliableConfidence = options.minReliableConfidence ?? 0.5;
     this.minViableLuminance = options.minViableLuminance ?? 22.0;
     this.maxViableLuminance = options.maxViableLuminance ?? 242.0;
     this.minViableBlurVariance = options.minViableBlurVariance ?? 15.0;
@@ -89,7 +89,7 @@ export class SignalConfidenceEvaluator {
       if (options.landmarkVisibility < 0.45) {
         score *= 0.45;
         reasons.push(`Low landmark visibility (${options.landmarkVisibility.toFixed(2)})`);
-      } else if (options.landmarkVisibility < 0.70) {
+      } else if (options.landmarkVisibility < 0.7) {
         score *= 0.75;
         reasons.push(`Marginal landmark visibility (${options.landmarkVisibility.toFixed(2)})`);
       }
@@ -98,12 +98,12 @@ export class SignalConfidenceEvaluator {
     // 2. Geometric validity checks
     const earGeomValid = Boolean(features.ear.isGeometricValid ?? features.ear.isValid);
     if (!earGeomValid) {
-      score *= 0.60;
+      score *= 0.6;
       reasons.push("Eye landmarks degenerate or occluded");
     }
 
     if (!features.headPose.isValid || features.headPose.zone === PoseZone.UNKNOWN) {
-      score *= 0.70;
+      score *= 0.7;
       reasons.push("Head pose estimation did not converge");
     }
 
@@ -122,11 +122,11 @@ export class SignalConfidenceEvaluator {
           reasons.push(`Suboptimal illumination: ${quality.lightingCondition}`);
         }
         if (quality.blurCondition === "BLURRY") {
-          score *= 0.70;
+          score *= 0.7;
           reasons.push(`Motion blur detected (var=${quality.blurVarianceScore.toFixed(1)})`);
         }
         if (quality.overallQuality === "POOR") {
-          score *= 0.80;
+          score *= 0.8;
           reasons.push("Poor overall optical quality");
         }
       }
@@ -135,9 +135,9 @@ export class SignalConfidenceEvaluator {
     score = Math.max(0.0, Math.min(1.0, score));
 
     let tier: ConfidenceTier;
-    if (score >= 0.80) {
+    if (score >= 0.8) {
       tier = ConfidenceTier.HIGH;
-    } else if (score >= 0.50) {
+    } else if (score >= 0.5) {
       tier = ConfidenceTier.ACCEPTABLE;
     } else if (score >= 0.25) {
       tier = ConfidenceTier.DEGRADED;
@@ -159,16 +159,9 @@ export class SignalConfidenceEvaluator {
       features.blink.state === BlinkState.UNCERTAIN_GAP;
 
     const ocularViable =
-      features.hasFace &&
-      isOpticalViable &&
-      features.ear.isValid &&
-      isCalibrated &&
-      !blinkGap;
+      features.hasFace && isOpticalViable && features.ear.isValid && isCalibrated && !blinkGap;
 
-    const yawnViable =
-      features.hasFace &&
-      isOpticalViable &&
-      features.mar.isValid;
+    const yawnViable = features.hasFace && isOpticalViable && features.mar.isValid;
 
     return {
       overallConfidence: Number(score.toFixed(3)),

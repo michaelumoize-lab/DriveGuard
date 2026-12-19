@@ -12,7 +12,7 @@ import {
   Settings,
   CircleHelp,
   LogOut,
-  LucideIcon,
+  type LucideIcon,
   Loader2,
   ChevronDown,
   ChevronRight,
@@ -46,11 +46,7 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -275,8 +271,7 @@ export function Sidebar({ user, className, ...props }: SidebarProps) {
                         {item.subItems?.map((subItem) => {
                           const SubIcon = subItem.icon;
                           const isSubActive =
-                            pathname === subItem.href ||
-                            pathname.startsWith(subItem.href + "/");
+                            pathname === subItem.href || pathname.startsWith(subItem.href + "/");
                           return (
                             <SidebarMenuSubItem key={subItem.href}>
                               <SidebarMenuSubButton asChild isActive={isSubActive}>
@@ -337,9 +332,7 @@ export function Sidebar({ user, className, ...props }: SidebarProps) {
                     <span className="truncate font-semibold text-xs text-foreground">
                       {user.name || user.email}
                     </span>
-                    <span className="truncate text-[10px] text-muted-foreground">
-                      {user.email}
-                    </span>
+                    <span className="truncate text-[10px] text-muted-foreground">{user.email}</span>
                     <span className="mt-0.5 truncate text-[10px] font-medium text-muted-foreground/70">
                       {user.role
                         ? user.role.charAt(0) + user.role.slice(1).toLowerCase()

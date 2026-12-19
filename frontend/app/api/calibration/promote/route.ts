@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { promoteConflict, type PromoteOutcome } from "@/lib/calibration/promote-conflict";
 import { parsePromoteRequest } from "@/lib/calibration/promote-payload";
 import { getServerSession } from "@/lib/get-session";
@@ -42,7 +42,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: request.error }, { status: 400 });
     }
 
-    return toResponse(await prisma.$transaction((tx) => promoteConflict(tx, userId, request.value)));
+    return toResponse(
+      await prisma.$transaction((tx) => promoteConflict(tx, userId, request.value))
+    );
   } catch (error) {
     console.error("Failed to promote calibration conflict:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

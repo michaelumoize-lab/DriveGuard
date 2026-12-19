@@ -1,13 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -49,7 +43,9 @@ export default function HardwareConsolePage() {
   const simulateDriverAck = () => {
     const measuredTime = Math.floor(Math.random() * 400) + 320;
     setReactionTimerMs(measuredTime);
-    toast.success(`HITL Button Pressed: Driver Reaction Time t = ${measuredTime} ms [ALERT SILENCED]`);
+    toast.success(
+      `HITL Button Pressed: Driver Reaction Time t = ${measuredTime} ms [ALERT SILENCED]`
+    );
   };
 
   return (
@@ -65,13 +61,17 @@ export default function HardwareConsolePage() {
             Cyber-Physical Co-Processor &amp; Hardware HMI Console
           </h1>
           <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-            Simulated microcontroller supervision protocol (ESP32/STM32) over an emulated UART serial link.
-            Demonstrates deterministic tri-modal actuation and closed-loop Human-in-the-Loop (HITL) reaction chronometry for capstone viva review.
+            Simulated microcontroller supervision protocol (ESP32/STM32) over an emulated UART
+            serial link. Demonstrates deterministic tri-modal actuation and closed-loop
+            Human-in-the-Loop (HITL) reaction chronometry for capstone viva review.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
-          <Badge variant="outline" className="text-xs font-mono text-amber-500 border-amber-500/40 bg-amber-500/10">
+          <Badge
+            variant="outline"
+            className="text-xs font-mono text-amber-500 border-amber-500/40 bg-amber-500/10"
+          >
             SIMULATED HARDWARE CONSOLE
           </Badge>
         </div>
@@ -85,7 +85,10 @@ export default function HardwareConsolePage() {
             Simulated Hardware Console — No Physical Microcontroller Connected
           </p>
           <p className="text-muted-foreground leading-relaxed">
-            No physical ESP32/STM32 serial device is attached to this session. All UART binary packets, watchdog countdowns, DRV2605L haptic surges, SSD1306 OLED renders, HITL reaction timings, and INA219 current/power gauges below are browser-simulated for academic protocol demonstration and do not read from or actuate physical hardware.
+            No physical ESP32/STM32 serial device is attached to this session. All UART binary
+            packets, watchdog countdowns, DRV2605L haptic surges, SSD1306 OLED renders, HITL
+            reaction timings, and INA219 current/power gauges below are browser-simulated for
+            academic protocol demonstration and do not read from or actuate physical hardware.
           </p>
         </div>
       </div>
@@ -129,7 +132,8 @@ export default function HardwareConsolePage() {
               <Zap className="size-4 text-amber-500" />
             </div>
             <div className="text-2xl font-black text-amber-500 font-mono">
-              {busCurrentMa.toFixed(1)} <span className="text-sm font-semibold text-foreground">mA</span>
+              {busCurrentMa.toFixed(1)}{" "}
+              <span className="text-sm font-semibold text-foreground">mA</span>
             </div>
             <p className="text-[11px] text-muted-foreground">
               I2C sensor address 0x40 (V_bus = 3.3V, P = {(3.3 * busCurrentMa).toFixed(0)} mW).
@@ -172,7 +176,8 @@ export default function HardwareConsolePage() {
                 </Badge>
               </div>
               <CardDescription className="text-xs">
-                Guarantees deterministic sub-millisecond telemetry transmission without JSON serialization overhead.
+                Guarantees deterministic sub-millisecond telemetry transmission without JSON
+                serialization overhead.
               </CardDescription>
             </CardHeader>
             <CardContent className="p-4 space-y-3 font-mono text-xs">
@@ -187,7 +192,9 @@ export default function HardwareConsolePage() {
                 </div>
                 <div className="p-2 rounded bg-muted/40 border border-border">
                   <span className="text-[9px] text-muted-foreground block">FRAME ID</span>
-                  <span className="font-bold text-foreground">0x{simulatedFrameId.toString(16).toUpperCase()}</span>
+                  <span className="font-bold text-foreground">
+                    0x{simulatedFrameId.toString(16).toUpperCase()}
+                  </span>
                 </div>
                 <div className="p-2 rounded bg-muted/40 border border-border">
                   <span className="text-[9px] text-muted-foreground block">ZONE</span>
@@ -226,7 +233,10 @@ export default function HardwareConsolePage() {
                     SSD1306 0.96&quot; Monochrome OLED HUD Simulator (I2C: 0x3C)
                   </CardTitle>
                 </div>
-                <Badge variant="outline" className="text-[10px] font-mono text-zinc-400 border-zinc-700">
+                <Badge
+                  variant="outline"
+                  className="text-[10px] font-mono text-zinc-400 border-zinc-700"
+                >
                   128 x 64 PIXELS
                 </Badge>
               </div>
@@ -250,7 +260,9 @@ export default function HardwareConsolePage() {
 
               <div className="space-y-2 text-xs text-muted-foreground">
                 <p>
-                  Line-of-sight windshield micro-display powered via hardware SPI/I2C. Displays glanceable warnings even if the in-cabin infotainment head unit experiences an OS failure.
+                  Line-of-sight windshield micro-display powered via hardware SPI/I2C. Displays
+                  glanceable warnings even if the in-cabin infotainment head unit experiences an OS
+                  failure.
                 </p>
               </div>
             </CardContent>
@@ -292,7 +304,9 @@ export default function HardwareConsolePage() {
                 size="sm"
                 onClick={triggerHapticTest}
                 className={`w-full font-mono text-xs ${
-                  isHapticActive ? "bg-amber-500 text-black animate-pulse" : "bg-primary text-primary-foreground"
+                  isHapticActive
+                    ? "bg-amber-500 text-black animate-pulse"
+                    : "bg-primary text-primary-foreground"
                 }`}
               >
                 <Zap className="size-3.5 mr-1.5" />
@@ -313,12 +327,15 @@ export default function HardwareConsolePage() {
             </CardHeader>
             <CardContent className="p-4 space-y-3 text-xs">
               <p className="text-muted-foreground">
-                When a warning sounds, the driver touches the steering acknowledgment button. Microsecond reaction time is measured to evaluate cognitive impairment:
+                When a warning sounds, the driver touches the steering acknowledgment button.
+                Microsecond reaction time is measured to evaluate cognitive impairment:
               </p>
 
               <div className="p-3 rounded-xl border border-sky-500/30 bg-sky-500/5 font-mono flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="text-[10px] text-muted-foreground block">LAST REACTION TIME</span>
+                  <span className="text-[10px] text-muted-foreground block">
+                    LAST REACTION TIME
+                  </span>
                   <span className="text-xl font-bold text-sky-400">{reactionTimerMs} ms</span>
                 </div>
                 <Badge variant="outline" className="text-xs text-emerald-500 border-emerald-500/30">

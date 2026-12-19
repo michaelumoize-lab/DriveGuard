@@ -1,11 +1,4 @@
-import {
-  Camera,
-  CircleCheck,
-  Info,
-  Siren,
-  TriangleAlert,
-  type LucideIcon,
-} from "lucide-react";
+import { Camera, CircleCheck, Info, Siren, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { MonitorTone } from "@/lib/monitor/monitor-view-model";
 
 /** One look per state, so the status pill, gauges, timeline and alert list always agree. */

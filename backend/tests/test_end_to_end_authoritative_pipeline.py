@@ -36,8 +36,8 @@ from backend.app.features.blink_detector import BlinkState
 from backend.app.features.feature_extractor import DriverFeatureExtractor
 from backend.app.features.head_pose import (
     CANONICAL_3D_FACE_POINTS,
-    PoseZone,
     SOLVEPNP_LANDMARK_INDICES,
+    PoseZone,
 )
 from backend.app.intelligence.drowsiness_engine import DrowsinessEngine
 from backend.app.intelligence.reason_codes import DrowsinessState, ReasonCode
@@ -52,10 +52,10 @@ from scripts.run_camera_test import (
     compute_calibration_geometric_reliability,
 )
 
-
 # ---------------------------------------------------------------------------
 # Synthetic Frame & 3D/2D Landmark Generators (Physics-Consistent)
 # ---------------------------------------------------------------------------
+
 
 def _make_rot_mat(yaw_deg: float, pitch_deg: float, roll_deg: float, is_mirrored: bool = True) -> np.ndarray:
     cam_yaw = yaw_deg if is_mirrored else -yaw_deg
@@ -326,6 +326,7 @@ class _PipelineHarness:
 # End-to-End Integration Scenarios (1 through 15)
 # ---------------------------------------------------------------------------
 
+
 def test_e2e_01_uncalibrated_startup_disables_ocular_keeps_pose_and_yawn(tmp_path: Path) -> None:
     h = _PipelineHarness(tmp_path)
     try:
@@ -413,9 +414,7 @@ def test_e2e_05_sustained_closure_under_head_pose_failure_and_mild_blur_triggers
         q_last = None
         for _ in range(55):
             t += 33.0
-            q_last, _, feats, assessment, _ = h.step(
-                t, ear=0.11, frame=h.blur_frame, corrupt_pose=True
-            )
+            q_last, _, feats, assessment, _ = h.step(t, ear=0.11, frame=h.blur_frame, corrupt_pose=True)
 
         assert q_last is not None and q_last.is_viable_for_inference is True
         assert feats.head_pose.is_valid is False
@@ -594,6 +593,7 @@ def test_e2e_13_recalibration_during_active_blink_defers_and_promotes_safely(tmp
         # Build a second distinct valid profile and commit mid-blink -> must queue as PENDING
         prof2 = DriverBehaviourProfile.load_json if False else prof1
         import copy
+
         prof2 = copy.deepcopy(prof1)
         prof2.driver_id = "driver_v2"
         prof2.center_ear_median = 0.32

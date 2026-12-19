@@ -41,7 +41,9 @@ export function EulerHeadGyro({
   }, [hasTelemetry, zone]);
 
   return (
-    <div className={`p-4 rounded-2xl bg-card border border-border/80 shadow-xs space-y-3 ${className}`}>
+    <div
+      className={`p-4 rounded-2xl bg-card border border-border/80 shadow-xs space-y-3 ${className}`}
+    >
       <div className="flex items-center justify-between border-b border-border/60 pb-2 gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Compass className="size-4 text-primary shrink-0" aria-hidden="true" />
@@ -94,7 +96,11 @@ export function EulerHeadGyro({
                 hasTelemetry && Math.abs(yawDeg) > 20 ? "text-sky-400" : "text-foreground"
               }`}
             >
-              {!hasTelemetry ? "—" : yawDeg > 0 ? `+${yawDeg.toFixed(1)}°` : `${yawDeg.toFixed(1)}°`}
+              {!hasTelemetry
+                ? "—"
+                : yawDeg > 0
+                  ? `+${yawDeg.toFixed(1)}°`
+                  : `${yawDeg.toFixed(1)}°`}
             </span>
           </div>
 
@@ -105,14 +111,22 @@ export function EulerHeadGyro({
                 hasTelemetry && pitchDeg < -12 ? "text-amber-400" : "text-foreground"
               }`}
             >
-              {!hasTelemetry ? "—" : pitchDeg > 0 ? `+${pitchDeg.toFixed(1)}°` : `${pitchDeg.toFixed(1)}°`}
+              {!hasTelemetry
+                ? "—"
+                : pitchDeg > 0
+                  ? `+${pitchDeg.toFixed(1)}°`
+                  : `${pitchDeg.toFixed(1)}°`}
             </span>
           </div>
 
           <div className="p-2 rounded-lg bg-muted/25 border border-border/60 flex items-center justify-between gap-2">
             <span className="text-[11px] text-muted-foreground">Roll (tilt)</span>
             <span className="font-mono font-bold tabular-nums text-foreground">
-              {!hasTelemetry ? "—" : rollDeg > 0 ? `+${rollDeg.toFixed(1)}°` : `${rollDeg.toFixed(1)}°`}
+              {!hasTelemetry
+                ? "—"
+                : rollDeg > 0
+                  ? `+${rollDeg.toFixed(1)}°`
+                  : `${rollDeg.toFixed(1)}°`}
             </span>
           </div>
         </div>

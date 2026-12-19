@@ -2,13 +2,7 @@
 
 import React, { useRef } from "react";
 import Link from "next/link";
-import {
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-  useTransform,
-} from "motion/react";
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
 import { ArrowRight, Eye, ShieldCheck, Sparkles } from "lucide-react";
 import { LandingMediaSlot } from "@/components/landing/landing-media-slot";
 import { scrollToSection } from "@/lib/smooth-scroll";
@@ -17,11 +11,7 @@ interface HeroSectionProps {
   isAuthenticated: boolean;
 }
 
-const TRUST_INDICATORS = [
-  "Real-time monitoring",
-  "Personalized calibration",
-  "Intelligent alerts",
-];
+const TRUST_INDICATORS = ["Real-time monitoring", "Personalized calibration", "Intelligent alerts"];
 
 const HERO_LANDMARKS = [
   { x: 185, y: 122 },
@@ -89,11 +79,12 @@ export function HeroSection({ isAuthenticated }: HeroSectionProps) {
 
             <div className="space-y-4">
               <h1 className="font-display text-4xl sm:text-5xl xl:text-[3.75rem] font-bold tracking-[-0.03em] text-foreground leading-[1.06] text-balance">
-                Stay Alert.{" "}
-                <span className="text-foreground/65">Arrive Safe.</span>
+                Stay Alert. <span className="text-foreground/65">Arrive Safe.</span>
               </h1>
               <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-xl text-pretty">
-                DriveGuard pairs 478-point facial kinematics with personalized 4-zone baseline calibration to detect early drowsiness, prolonged eye closure, and diverted attention—without false alarms during mirror checks.
+                DriveGuard pairs 478-point facial kinematics with personalized 4-zone baseline
+                calibration to detect early drowsiness, prolonged eye closure, and diverted
+                attention—without false alarms during mirror checks.
               </p>
             </div>
 
@@ -153,7 +144,9 @@ export function HeroSection({ isAuthenticated }: HeroSectionProps) {
               <div className="flex items-center justify-between px-3 py-2 border-b border-border/80 mb-2.5 text-[11px] font-mono text-muted-foreground">
                 <div className="flex items-center gap-2">
                   <span className="size-2 rounded-full bg-safe" />
-                  <span className="text-foreground/90 tracking-wider">DG-OPTICAL // CABIN CAM 01</span>
+                  <span className="text-foreground/90 tracking-wider">
+                    DG-OPTICAL // CABIN CAM 01
+                  </span>
                 </div>
                 <span className="text-muted-foreground/85">60 FPS · 478 LANDMARKS</span>
               </div>
@@ -238,9 +231,7 @@ export function HeroSection({ isAuthenticated }: HeroSectionProps) {
                       fill="#F5F3EC"
                       initial={{ opacity: 0.45 }}
                       animate={
-                        prefersReducedMotion
-                          ? { opacity: 0.75 }
-                          : { opacity: [0.4, 0.95, 0.4] }
+                        prefersReducedMotion ? { opacity: 0.75 } : { opacity: [0.4, 0.95, 0.4] }
                       }
                       transition={
                         prefersReducedMotion
@@ -271,9 +262,7 @@ export function HeroSection({ isAuthenticated }: HeroSectionProps) {
                   <div className="flex items-center gap-2">
                     <motion.span
                       className="size-2 rounded-full bg-[#79B99A]"
-                      animate={
-                        prefersReducedMotion ? undefined : { opacity: [1, 0.45, 1] }
-                      }
+                      animate={prefersReducedMotion ? undefined : { opacity: [1, 0.45, 1] }}
                       transition={
                         prefersReducedMotion
                           ? undefined

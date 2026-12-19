@@ -1,4 +1,4 @@
-import { CapturedFrame, FrameCaptureOptions } from "@/types/camera";
+import { type CapturedFrame, type FrameCaptureOptions } from "@/types/camera";
 
 /**
  * Captures an individual frame from an active HTMLVideoElement using an offscreen HTMLCanvasElement.

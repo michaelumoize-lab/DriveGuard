@@ -1,7 +1,7 @@
 import {
-  CalibrationProgress,
+  type CalibrationProgress,
   computeZoneThresholds,
-  DriverBehaviourProfileData,
+  type DriverBehaviourProfileData,
 } from "@/lib/ai";
 import { keepMeasuredBlinkBaseline } from "@/lib/calibration/blink-baseline";
 import type { CalibratedProfilePayload, CalibrationPhase } from "@/types/telemetry";
@@ -86,9 +86,7 @@ export function pythonProfilePayloadToInitialData(
     calibrationMode: payload.calibration_mode || "FOUR_ZONE",
     centerEarMedian: payload.center_ear_median,
     centerEarMadScaled:
-      payload.center_ear_mad_scaled ??
-      payload.zone_baselines?.CENTER?.ear_mad_scaled ??
-      0.018,
+      payload.center_ear_mad_scaled ?? payload.zone_baselines?.CENTER?.ear_mad_scaled ?? 0.018,
     blinkBaseline: keepMeasuredBlinkBaseline({
       blinkDurationMedianMs: payload.blink_duration_median_ms,
       blinkDurationMadMs: payload.blink_duration_mad_ms,

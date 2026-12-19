@@ -32,7 +32,7 @@ export function LocalExportCard({
             <p className="text-muted-foreground">
               {isCalibrated && activeProfile
                 ? `Calibrated baseline EAR ${activeProfile.centerEarMedian.toFixed(
-                    3,
+                    3
                   )} stored locally for ${activeSlotLabel}.`
                 : `No 4-zone calibration saved yet for ${activeSlotLabel}.`}
             </p>

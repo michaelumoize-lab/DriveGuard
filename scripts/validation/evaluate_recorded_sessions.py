@@ -76,9 +76,7 @@ def evaluate_session(
                     in_fp_episode = False
 
     attentive_hours = attentive_duration_ms / 3_600_000.0
-    false_alerts_per_hour = (
-        round(false_positive_events / attentive_hours, 2) if attentive_hours > 0 else 0.0
-    )
+    false_alerts_per_hour = round(false_positive_events / attentive_hours, 2) if attentive_hours > 0 else 0.0
 
     # 3. Pose-zone accuracy
     zone_intervals = ground_truth.get("zone_intervals", [])
@@ -97,11 +95,7 @@ def evaluate_session(
     zone_accuracy = (zone_correct / zone_total) if zone_total > 0 else None
 
     # 4. Runtime inference latency & face tracking coverage
-    infer_latencies = [
-        float(fr["inference_latency_ms"])
-        for fr in frames
-        if fr.get("inference_latency_ms") is not None
-    ]
+    infer_latencies = [float(fr["inference_latency_ms"]) for fr in frames if fr.get("inference_latency_ms") is not None]
     face_detected_frames = sum(1 for fr in frames if fr.get("face_detected"))
 
     return {
@@ -126,11 +120,46 @@ def evaluate_session(
 
 def _run_self_test() -> None:
     synthetic_frames = [
-        {"timestamp_ms": 1000, "state": "NORMAL", "drowsiness_state": "NORMAL", "pose_zone": "CENTER", "face_detected": True, "inference_latency_ms": 22.0},
-        {"timestamp_ms": 2000, "state": "NORMAL", "drowsiness_state": "NORMAL", "pose_zone": "LEFT_MIRROR", "face_detected": True, "inference_latency_ms": 24.0},
-        {"timestamp_ms": 15000, "state": "WARNING", "drowsiness_state": "DROWSINESS_WARNING", "pose_zone": "CENTER", "face_detected": True, "inference_latency_ms": 25.0},
-        {"timestamp_ms": 15180, "state": "CRITICAL", "drowsiness_state": "CRITICAL_WARNING", "pose_zone": "CENTER", "face_detected": True, "inference_latency_ms": 26.0},
-        {"timestamp_ms": 18000, "state": "NORMAL", "drowsiness_state": "NORMAL", "pose_zone": "CENTER", "face_detected": True, "inference_latency_ms": 21.0},
+        {
+            "timestamp_ms": 1000,
+            "state": "NORMAL",
+            "drowsiness_state": "NORMAL",
+            "pose_zone": "CENTER",
+            "face_detected": True,
+            "inference_latency_ms": 22.0,
+        },
+        {
+            "timestamp_ms": 2000,
+            "state": "NORMAL",
+            "drowsiness_state": "NORMAL",
+            "pose_zone": "LEFT_MIRROR",
+            "face_detected": True,
+            "inference_latency_ms": 24.0,
+        },
+        {
+            "timestamp_ms": 15000,
+            "state": "WARNING",
+            "drowsiness_state": "DROWSINESS_WARNING",
+            "pose_zone": "CENTER",
+            "face_detected": True,
+            "inference_latency_ms": 25.0,
+        },
+        {
+            "timestamp_ms": 15180,
+            "state": "CRITICAL",
+            "drowsiness_state": "CRITICAL_WARNING",
+            "pose_zone": "CENTER",
+            "face_detected": True,
+            "inference_latency_ms": 26.0,
+        },
+        {
+            "timestamp_ms": 18000,
+            "state": "NORMAL",
+            "drowsiness_state": "NORMAL",
+            "pose_zone": "CENTER",
+            "face_detected": True,
+            "inference_latency_ms": 21.0,
+        },
     ]
     gt = {
         "session_id": "self_test_trial",
@@ -166,9 +195,7 @@ def main() -> None:
         parser.error("--telemetry and --ground-truth are required unless --self-test is passed.")
 
     frames = [
-        json.loads(line)
-        for line in Path(args.telemetry).read_text(encoding="utf-8").splitlines()
-        if line.strip()
+        json.loads(line) for line in Path(args.telemetry).read_text(encoding="utf-8").splitlines() if line.strip()
     ]
     gt = json.loads(Path(args.ground_truth).read_text(encoding="utf-8"))
     report = evaluate_session(frames, gt)

@@ -3,7 +3,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function DashboardLoading() {
   return (
-    <div className="p-4 sm:p-6 md:p-8 space-y-6 max-w-7xl mx-auto" aria-busy="true" aria-label="Loading DriveGuard workspace">
+    <div
+      className="p-4 sm:p-6 md:p-8 space-y-6 max-w-7xl mx-auto"
+      aria-busy="true"
+      aria-label="Loading DriveGuard workspace"
+    >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-2">
           <Skeleton className="h-8 w-64" />

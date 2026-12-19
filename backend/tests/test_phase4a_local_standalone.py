@@ -250,9 +250,7 @@ def test_mandatory_test_b_standalone_python_local_monitoring_e2e(
             headers={"Host": "127.0.0.1:8000", "Origin": "http://localhost:3000"},
         ) as ws:
             deadline = time.monotonic() + 8.0
-            while time.monotonic() < deadline and (
-                len(received_telemetry) < 10 or len(received_safety_events) == 0
-            ):
+            while time.monotonic() < deadline and (len(received_telemetry) < 10 or len(received_safety_events) == 0):
                 msg = ws.receive_json()
                 if msg.get("type") == "TELEMETRY":
                     received_telemetry.append(msg)
@@ -329,6 +327,7 @@ def test_local_camera_controller_calibration_payload_scale_zone_and_completion(t
     on the final calibration frame instead of swallowing it behind calibration_progress.
     """
     from unittest.mock import MagicMock
+
     from backend.app.ai.pdbp_calibration import DriverBehaviourProfile, ZoneBaseline
 
     db = LocalDB(db_path=tmp_path / "cal_payload.db")

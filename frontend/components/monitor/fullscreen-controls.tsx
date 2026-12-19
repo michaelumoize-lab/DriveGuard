@@ -29,11 +29,7 @@ export function FullscreenControls({
   return (
     <>
       {isRunning ? (
-        <Button
-          variant="secondary"
-          onClick={onStop}
-          className="min-h-11 px-4"
-        >
+        <Button variant="secondary" onClick={onStop} className="min-h-11 px-4">
           Stop
         </Button>
       ) : (
@@ -58,21 +54,13 @@ export function FullscreenControls({
             onClick={onToggleMute}
             className="size-11"
             title={
-              isMuted
-                ? "Unmute alert audio"
-                : "Mute alert audio (the critical alarm still sounds)"
+              isMuted ? "Unmute alert audio" : "Mute alert audio (the critical alarm still sounds)"
             }
             aria-label={
-              isMuted
-                ? "Unmute alert audio"
-                : "Mute alert audio (the critical alarm still sounds)"
+              isMuted ? "Unmute alert audio" : "Mute alert audio (the critical alarm still sounds)"
             }
           >
-            {isMuted ? (
-              <VolumeX aria-hidden="true" />
-            ) : (
-              <Volume2 aria-hidden="true" />
-            )}
+            {isMuted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
           </Button>
         )}
         <Button
@@ -80,12 +68,8 @@ export function FullscreenControls({
           variant="secondary"
           onClick={onToggleFraming}
           className="size-11"
-          title={
-            framingMode === "cover" ? "Show the whole picture" : "Fill the screen"
-          }
-          aria-label={
-            framingMode === "cover" ? "Show the whole picture" : "Fill the screen"
-          }
+          title={framingMode === "cover" ? "Show the whole picture" : "Fill the screen"}
+          aria-label={framingMode === "cover" ? "Show the whole picture" : "Fill the screen"}
         >
           <Crop aria-hidden="true" />
         </Button>

@@ -14,7 +14,7 @@ import {
   normalizeSensitivityLevel,
   DrowsinessState,
   ReasonCode,
-  NormalizedLandmark,
+  type NormalizedLandmark,
 } from "../lib/ai";
 import { loadParityFixtures } from "./helpers/parity-fixtures";
 
@@ -48,7 +48,9 @@ test("1. useCamera throttles diagnostics to 1 Hz (<= 2 Hz), uses requestVideoFra
   );
   // Ensure opticalQuality is NOT in the diagnostics useEffect dependency array
   assert.equal(
-    /\[cameraState,\s*idealFps,\s*idealHeight,\s*idealWidth,\s*facingMode,\s*resolution,\s*opticalQuality\]/.test(src),
+    /\[cameraState,\s*idealFps,\s*idealHeight,\s*idealWidth,\s*facingMode,\s*resolution,\s*opticalQuality\]/.test(
+      src
+    ),
     false,
     "useCamera diagnostics useEffect must NOT depend on opticalQuality"
   );
@@ -137,8 +139,15 @@ test("5. SENSITIVITY_PRESETS monotonicity, bounds, and BrowserDetectionEngine fe
 
   assert.deepEqual(featureSnapshots.HIGH, featureSnapshots.STANDARD);
   assert.deepEqual(featureSnapshots.STANDARD, featureSnapshots.RELAXED);
-  assert.ok(firstCriticalMs.HIGH !== null && firstCriticalMs.STANDARD !== null && firstCriticalMs.RELAXED !== null);
-  assert.ok(firstCriticalMs.HIGH! < firstCriticalMs.STANDARD! && firstCriticalMs.STANDARD! < firstCriticalMs.RELAXED!);
+  assert.ok(
+    firstCriticalMs.HIGH !== null &&
+      firstCriticalMs.STANDARD !== null &&
+      firstCriticalMs.RELAXED !== null
+  );
+  assert.ok(
+    firstCriticalMs.HIGH! < firstCriticalMs.STANDARD! &&
+      firstCriticalMs.STANDARD! < firstCriticalMs.RELAXED!
+  );
 
   // Verify DecisionEngine mirrorSuppression toggle directly
   const decOff = new DecisionEngine({ sensitivityLevel: "HIGH", mirrorSuppressionEnabled: false });
@@ -175,7 +184,7 @@ test("5. SENSITIVITY_PRESETS monotonicity, bounds, and BrowserDetectionEngine fe
 
 test("6. UnifiedLiveMonitor unmount flush useEffect has empty deps (never ends session at 1s when streamDurationSec ticks)", () => {
   const src = readFrontend("hooks/use-session-flush.ts");
-  const idx = src.indexOf("window.addEventListener(\"pagehide\", flushActiveSession)");
+  const idx = src.indexOf('window.addEventListener("pagehide", flushActiveSession)');
   assert.ok(idx !== -1, "Expected pagehide flushActiveSession listener in use-session-flush.ts");
   // The first dependency list after the listener is the one of the effect that adds it.
   const snippet = src.slice(idx).match(/^[\s\S]*?\}, \[[^\]]*\]\);/)?.[0] ?? "";
@@ -204,7 +213,9 @@ for (const t of tests) {
   }
 }
 
-console.log(`\nPhase 6 Performance & Security Summary: ${passed}/${tests.length} passed, ${failed} failed.`);
+console.log(
+  `\nPhase 6 Performance & Security Summary: ${passed}/${tests.length} passed, ${failed} failed.`
+);
 if (failed > 0) {
   process.exit(1);
 }

@@ -24,8 +24,8 @@ export function LocalForegroundNotice({
       <div className="space-y-0.5">
         {isSuspended ? (
           <p className="font-semibold text-foreground">
-            Monitoring paused when DriveGuard left the foreground. Mobile browsers suspend
-            camera feeds when backgrounded or locked—tap Resume to continue.
+            Monitoring paused when DriveGuard left the foreground. Mobile browsers suspend camera
+            feeds when backgrounded or locked—tap Resume to continue.
           </p>
         ) : (
           <p>

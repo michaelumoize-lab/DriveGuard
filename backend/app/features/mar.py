@@ -47,9 +47,9 @@ DriveGuard — Mouth Aspect Ratio (MAR) & Yawn Detection Module (Phase 5).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import logging
 import math
+from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple, Union
 
 import numpy as np
@@ -66,21 +66,23 @@ MOUTH_OUTER_CORNERS = (61, 291)
 MOUTH_VERTICAL_PAIRS = ((13, 14), (81, 178), (311, 402))
 
 # Default Hysteresis Thresholds
-DEFAULT_MAR_OPEN_THRESHOLD: float = 0.55        # Mouth opening onset trigger threshold
-DEFAULT_MAR_HOLD_THRESHOLD: float = 0.45        # Sustained opening floor threshold (hysteresis)
+DEFAULT_MAR_OPEN_THRESHOLD: float = 0.55  # Mouth opening onset trigger threshold
+DEFAULT_MAR_HOLD_THRESHOLD: float = 0.45  # Sustained opening floor threshold (hysteresis)
 
 # Default Duration Criteria
-DEFAULT_MIN_YAWN_DURATION_MS: float = 1500.0    # Baseline minimum duration for candidate yawn event
-DEFAULT_MAX_YAWN_DURATION_MS: float = 8000.0    # Maximum realistic single yawn duration (8s)
+DEFAULT_MIN_YAWN_DURATION_MS: float = 1500.0  # Baseline minimum duration for candidate yawn event
+DEFAULT_MAX_YAWN_DURATION_MS: float = 8000.0  # Maximum realistic single yawn duration (8s)
 
 # Tracking Gap & Dropout Thresholds
-DEFAULT_DROPOUT_GRACE_MS: float = 200.0         # Maximum tolerance for transient landmark loss
-DEFAULT_MAX_SAMPLING_GAP_MS: float = 1500.0     # Longer gaps are camera freezes and reset a yawn; shorter ones are a slow camera
+DEFAULT_DROPOUT_GRACE_MS: float = 200.0  # Maximum tolerance for transient landmark loss
+DEFAULT_MAX_SAMPLING_GAP_MS: float = (
+    1500.0  # Longer gaps are camera freezes and reset a yawn; shorter ones are a slow camera
+)
 
 # Baseline Parameters
 DEFAULT_CLOSED_BASELINE_THRESHOLD: float = 0.28  # Maximum MAR to qualify as closed for baseline update
-DEFAULT_RESTING_BASELINE_MAR: float = 0.15      # Default nominal resting baseline MAR
-DEFAULT_BASELINE_ALPHA: float = 0.02            # Exponential smoothing factor for baseline tracking
+DEFAULT_RESTING_BASELINE_MAR: float = 0.15  # Default nominal resting baseline MAR
+DEFAULT_BASELINE_ALPHA: float = 0.02  # Exponential smoothing factor for baseline tracking
 
 
 @dataclass(frozen=True)
@@ -89,6 +91,7 @@ class YawnEvent:
     Record of a completed candidate mouth opening (yawn candidate event).
     Preserves all existing fields and positional order for backward compatibility.
     """
+
     start_ts_ms: float
     end_ts_ms: float
     duration_ms: float
@@ -105,6 +108,7 @@ class MouthAspectRatioResult:
     Per-frame structured evaluation of mouth opening and candidate yawn state.
     Preserves all existing fields and positional order for backward compatibility.
     """
+
     mar: float
     is_mouth_open: bool
     is_yawn_in_progress: bool
@@ -410,10 +414,7 @@ class YawnDetector:
                 # Closed/stable mouth: update resting baseline
                 # Exclude active head turns if is_looking_away is provided
                 if mar <= self.closed_baseline_threshold and is_looking_away is not True:
-                    self._baseline_mar = (
-                        (1.0 - self.baseline_alpha) * self._baseline_mar
-                        + self.baseline_alpha * mar
-                    )
+                    self._baseline_mar = (1.0 - self.baseline_alpha) * self._baseline_mar + self.baseline_alpha * mar
                     self._baseline_mar = max(0.05, min(0.35, self._baseline_mar))
         else:
             # Opening is in flight: evaluate sustained hold floor (hold threshold: 0.45)
@@ -485,12 +486,7 @@ class YawnDetector:
         completed_yawn: Optional[YawnEvent] = None,
     ) -> MouthAspectRatioResult:
         """Construct structured MouthAspectRatioResult maintaining field order."""
-        if (
-            is_valid
-            and self._is_opening
-            and not self._opening_exceeded_max
-            and self._opening_start_ts is not None
-        ):
+        if is_valid and self._is_opening and not self._opening_exceeded_max and self._opening_start_ts is not None:
             wall_clock_duration = current_ts - self._opening_start_ts
             observed_duration = self._observed_open_ms
         else:
@@ -503,12 +499,8 @@ class YawnDetector:
             and not self._opening_exceeded_max
             and observed_duration <= self.max_yawn_duration_ms
         )
-        is_yawn_in_progress = bool(
-            active_within_bounds and (observed_duration >= (self.min_yawn_duration_ms * 0.5))
-        )
-        is_authentic_yawn = bool(
-            active_within_bounds and (observed_duration >= self.min_yawn_duration_ms)
-        )
+        is_yawn_in_progress = bool(active_within_bounds and (observed_duration >= (self.min_yawn_duration_ms * 0.5)))
+        is_authentic_yawn = bool(active_within_bounds and (observed_duration >= self.min_yawn_duration_ms))
         opening_ratio = mar / max(self._baseline_mar, 1e-6)
 
         return MouthAspectRatioResult(

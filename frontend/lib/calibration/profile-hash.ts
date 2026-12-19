@@ -140,7 +140,11 @@ export function validateCalibrationBiometrics(
     }
   }
 
-  if (input.zoneBaselines && typeof input.zoneBaselines === "object" && !Array.isArray(input.zoneBaselines)) {
+  if (
+    input.zoneBaselines &&
+    typeof input.zoneBaselines === "object" &&
+    !Array.isArray(input.zoneBaselines)
+  ) {
     for (const [key, rawVal] of Object.entries(input.zoneBaselines)) {
       if (key.startsWith("_")) continue;
       if (!rawVal || typeof rawVal !== "object" || Array.isArray(rawVal)) {
@@ -197,8 +201,5 @@ export function computeCanonicalProfileHash(input: CanonicalProfileInput): strin
     zoneBaselines: canonicalizeSpatialZones(input.zoneBaselines),
   };
 
-  return crypto
-    .createHash("sha256")
-    .update(JSON.stringify(canonicalPayload))
-    .digest("hex");
+  return crypto.createHash("sha256").update(JSON.stringify(canonicalPayload)).digest("hex");
 }

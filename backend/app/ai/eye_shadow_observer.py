@@ -28,31 +28,29 @@ Architecture & Invariants:
 
 from __future__ import annotations
 
-from collections import deque
 import dataclasses
-from dataclasses import dataclass
 import logging
-from pathlib import Path
 import queue
 import threading
 import time
+from collections import deque
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Deque, Dict, Optional, Tuple
 
 import cv2
 import numpy as np
 
 from backend.app.ai.legacy.geometry import (
-    EyeCropQuality,
     LEFT_EYE_INDICES,
     RIGHT_EYE_INDICES,
+    EyeCropQuality,
     extract_eye_crop_with_quality,
 )
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MOBILENETV3_WEIGHTS = (
-    Path(__file__).resolve().parents[2] / "weights" / "mobilenetv3_eye.onnx"
-)
+DEFAULT_MOBILENETV3_WEIGHTS = Path(__file__).resolve().parents[2] / "weights" / "mobilenetv3_eye.onnx"
 
 # Verified ImageNet normalization parameters from training
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
@@ -151,7 +149,7 @@ class EyeCNNInvocationPolicy:
 def preprocess_crop_for_mobilenetv3(crop_rgb: np.ndarray) -> np.ndarray:
     """
     Apply verified MobileNetV3 preprocessing to a single RGB eye crop.
-    
+
     Steps:
       1. Ensure 64x64 resolution.
       2. Convert RGB to grayscale (luminance).
@@ -499,16 +497,8 @@ class EyeCNNShadowWorker:
 
         # 2. Check crop validity and reliability thresholds
         min_q = self.policy.min_crop_quality
-        l_valid = (
-            left_crop is not None
-            and left_crop.crop_rgb is not None
-            and left_crop.overall_reliability >= min_q
-        )
-        r_valid = (
-            right_crop is not None
-            and right_crop.crop_rgb is not None
-            and right_crop.overall_reliability >= min_q
-        )
+        l_valid = left_crop is not None and left_crop.crop_rgb is not None and left_crop.overall_reliability >= min_q
+        r_valid = right_crop is not None and right_crop.crop_rgb is not None and right_crop.overall_reliability >= min_q
 
         left_telemetry = SingleEyeShadowTelemetry(
             eye_label="left",
@@ -627,7 +617,7 @@ class EyeCNNShadowWorker:
                 left_telemetry.inference_latency_ms = infer_ms
                 left_telemetry.cnn_availability = "AVAILABLE"
                 if geom_left_str in ("OPEN", "CLOSED"):
-                    left_telemetry.is_agreement = (geom_left_str == pred_class)
+                    left_telemetry.is_agreement = geom_left_str == pred_class
             else:
                 right_telemetry.cnn_open_prob = open_p
                 right_telemetry.cnn_closed_prob = closed_p
@@ -635,7 +625,7 @@ class EyeCNNShadowWorker:
                 right_telemetry.inference_latency_ms = infer_ms
                 right_telemetry.cnn_availability = "AVAILABLE"
                 if geom_right_str in ("OPEN", "CLOSED"):
-                    right_telemetry.is_agreement = (geom_right_str == pred_class)
+                    right_telemetry.is_agreement = geom_right_str == pred_class
 
         # Derive binocular agreement and states
         binoc_geom = self._derive_binocular_state(geom_left_str, geom_right_str)

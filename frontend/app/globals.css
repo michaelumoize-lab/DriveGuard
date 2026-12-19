@@ -93,7 +93,7 @@
   --sidebar-primary-foreground: #101211;
   --sidebar-accent: #e3dfd4;
   --sidebar-accent-foreground: #141715;
-  --sidebar-border: rgba(20, 23, 21, 0.10);
+  --sidebar-border: rgba(20, 23, 21, 0.1);
   --sidebar-ring: #d4782f;
 }
 
@@ -120,7 +120,7 @@
   --safe: #79b99a;
   --warning: #e8a04b;
   --critical: #e45e52;
-  --border: rgba(245, 243, 236, 0.10);
+  --border: rgba(245, 243, 236, 0.1);
   --input: rgba(245, 243, 236, 0.15);
   --ring: #e58b43;
   --chart-1: #79b99a;
@@ -145,7 +145,8 @@
   body {
     @apply bg-background text-foreground;
   }
-  button:not(:disabled), [role="button"]:not(:disabled) {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
     cursor: pointer;
   }
   html {

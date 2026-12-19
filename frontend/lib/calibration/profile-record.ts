@@ -33,7 +33,8 @@ export function buildSavedProfileRecord(parsed: ParsedCalibrationSave, calibrate
     centerEarMadScaled: temporal.centerEarMadScaled,
     temporalBlinksSampled: temporal.temporalBlinksSampled,
     temporalWindowSec: temporal.temporalWindowSec,
-    sensitivityLevel: normalizeSensitivityLevel(payload.sensitivityLevel || "STANDARD") ?? "STANDARD",
+    sensitivityLevel:
+      normalizeSensitivityLevel(payload.sensitivityLevel || "STANDARD") ?? "STANDARD",
     neutralPitchDeg: payload.neutralPitchDeg ?? 0.0,
     neutralYawDeg: payload.neutralYawDeg ?? 0.0,
     calibrationIsMirrored: payload.calibrationIsMirrored ?? null,
@@ -87,7 +88,9 @@ export function buildPromotedProfileRecord(
   archivedHash: string | null
 ) {
   const measured = keepMeasuredBlinkBaseline(snapshot);
-  const neutralRotMat = isValidRotationMatrix(snapshot.neutralRotMat) ? snapshot.neutralRotMat : null;
+  const neutralRotMat = isValidRotationMatrix(snapshot.neutralRotMat)
+    ? snapshot.neutralRotMat
+    : null;
   const shared = {
     calibrationMode: snapshot.calibrationMode,
     isCalibrated: true,

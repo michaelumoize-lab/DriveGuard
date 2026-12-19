@@ -44,13 +44,14 @@ import numpy as np
 class FramePacket:
     """
     Standardized video frame container with microsecond-precision metadata.
-    
+
     Attributes:
         frame: OpenCV BGR NumPy array (uint8).
         timestamp_ns: Monotonic capture timestamp in nanoseconds.
         frame_index: Sequential integer counter from the camera source.
         source_id: Unique string identifying the capture device.
     """
+
     frame: np.ndarray
     timestamp_ns: int
     frame_index: int
@@ -85,7 +86,7 @@ class FramePacket:
 class BaseCamera(abc.ABC):
     """
     Abstract Base Class for all DriveGuard camera adapters.
-    
+
     Subclasses must implement hardware initialization, frame retrieval,
     safe release, and live telemetry reporting. Supports Python context manager
     (`with` statement) for guaranteed resource cleanup.
@@ -95,7 +96,7 @@ class BaseCamera(abc.ABC):
     def open(self) -> bool:
         """
         Initialize the camera hardware/stream and start capture.
-        
+
         Returns:
             True if the camera opened and began acquiring frames successfully; False otherwise.
         """
@@ -105,7 +106,7 @@ class BaseCamera(abc.ABC):
     def read(self) -> Tuple[bool, Optional[FramePacket]]:
         """
         Retrieve the latest captured frame packet from the buffer.
-        
+
         Returns:
             Tuple of (success: bool, frame_packet: Optional[FramePacket]).
             If success is False, frame_packet will be None.
@@ -124,7 +125,7 @@ class BaseCamera(abc.ABC):
     def is_opened(self) -> bool:
         """
         Check if the camera is currently active and acquiring frames.
-        
+
         Returns:
             True if healthy and open; False otherwise.
         """

@@ -22,10 +22,7 @@ import { useMonitorSessionLifecycle } from "@/hooks/use-monitor-session-lifecycl
 import { useMonitorShortcuts } from "@/hooks/use-monitor-shortcuts";
 import { usePythonLocalEngine } from "@/hooks/use-python-local-engine";
 import { useSessionFlush } from "@/hooks/use-session-flush";
-import {
-  convertBrowserTelemetryToFrameTelemetry,
-  type DriverBehaviourProfileData,
-} from "@/lib/ai";
+import { convertBrowserTelemetryToFrameTelemetry, type DriverBehaviourProfileData } from "@/lib/ai";
 import { resolveAlertSoundInput } from "@/lib/audio/telemetry-alert";
 import { downloadTextFile } from "@/lib/monitor/download-text-file";
 import { isBrowserMonitoringLost } from "@/lib/monitor/monitor-safety";
@@ -113,10 +110,10 @@ export function UnifiedLiveMonitor({
     initialPythonProfile ??
     (initialDriverProfile?.engineType === "PYTHON" ? initialDriverProfile : null);
   const [pythonIsCalibrated, setPythonIsCalibrated] = useState<boolean>(
-    Boolean(initialPythonResolved?.isCalibrated),
+    Boolean(initialPythonResolved?.isCalibrated)
   );
   const [pythonCenterEarBaseline, setPythonCenterEarBaseline] = useState<number>(
-    initialPythonResolved?.centerEarMedian ?? 0.285,
+    initialPythonResolved?.centerEarMedian ?? 0.285
   );
 
   // Web Audio Alert & Sound Synthesizer Subsystem
@@ -143,7 +140,8 @@ export function UnifiedLiveMonitor({
     defaultFacingMode: "user",
     mirrored: true,
   });
-  const { videoRef, cameraState, opticalQuality, isFeedStalled, pauseCamera, resumeCamera } = camera;
+  const { videoRef, cameraState, opticalQuality, isFeedStalled, pauseCamera, resumeCamera } =
+    camera;
 
   const { srAnnouncement, handleSafetyEvent, handleBrowserSafetyAlert, resetAlerts } =
     useMonitorAlerts({ audioEngine, isMonitoringAudioAllowedRef, session });
@@ -172,7 +170,7 @@ export function UnifiedLiveMonitor({
     onCalibrationCompleted: (profile) => {
       toast.success(
         `Browser AI 4-Zone Calibration complete (Center EAR: ${profile.centerEarMedian.toFixed(3)}) — saved locally & syncing.`,
-        { id: "browser-calibration-completed-toast" },
+        { id: "browser-calibration-completed-toast" }
       );
     },
     onCalibrationProgress: (progress) => {
@@ -441,7 +439,7 @@ export function UnifiedLiveMonitor({
   const phase = resolveMonitorPhase(
     effectiveCameraState,
     effectiveTelemetry !== null,
-    isMonitoringLost,
+    isMonitoringLost
   );
   const calibrationStep =
     phase !== "live"
@@ -611,14 +609,14 @@ export function UnifiedLiveMonitor({
             !isFullscreen &&
               !isDriverView &&
               !showOverview &&
-              (isPortrait ? "@3xl:grid-cols-2" : "@4xl:grid-cols-[7fr_5fr]"),
+              (isPortrait ? "@3xl:grid-cols-2" : "@4xl:grid-cols-[7fr_5fr]")
           )}
         >
           {/* Camera column */}
           <div
             className={cn(
               "flex min-w-0 flex-col gap-3",
-              showOverview && "@2xl:col-span-2 @5xl:col-span-1",
+              showOverview && "@2xl:col-span-2 @5xl:col-span-1"
             )}
           >
             {/* Compact Inline 4-Zone Calibration Bar */}
@@ -702,7 +700,7 @@ export function UnifiedLiveMonitor({
                     "mt-3",
                     isPortrait
                       ? "@2xl:grid-cols-4"
-                      : "@3xl:pointer-events-none @3xl:absolute @3xl:inset-x-4 @3xl:bottom-4 @3xl:z-10 @3xl:mt-0 @3xl:grid-cols-4",
+                      : "@3xl:pointer-events-none @3xl:absolute @3xl:inset-x-4 @3xl:bottom-4 @3xl:z-10 @3xl:mt-0 @3xl:grid-cols-4"
                   )}
                 />
               )}
@@ -803,11 +801,7 @@ export function UnifiedLiveMonitor({
       </div>
 
       {/* Snapshot Preview Dialog */}
-      <CameraSnapshotPreview
-        frame={snapshot}
-        isOpen={isSnapshotOpen}
-        onClose={closeSnapshot}
-      />
+      <CameraSnapshotPreview frame={snapshot} isOpen={isSnapshotOpen} onClose={closeSnapshot} />
     </div>
   );
 }

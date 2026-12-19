@@ -17,7 +17,6 @@ import pytest
 from backend.app.intelligence.reason_codes import ReasonCode
 from backend.app.schemas.profile import DriverProfileDTO
 
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 

@@ -12,14 +12,11 @@ interface DashboardHeaderActionsProps {
   criticalAlertsCount: number;
 }
 
-export function DashboardHeaderActions({
-  criticalAlertsCount,
-}: DashboardHeaderActionsProps) {
+export function DashboardHeaderActions({ criticalAlertsCount }: DashboardHeaderActionsProps) {
   const pathname = usePathname();
   const isLiveMonitor = pathname === "/dashboard/live-monitor";
 
-  const formattedAlertCount =
-    criticalAlertsCount > 99 ? "99+" : criticalAlertsCount.toString();
+  const formattedAlertCount = criticalAlertsCount > 99 ? "99+" : criticalAlertsCount.toString();
 
   return (
     <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
@@ -29,7 +26,10 @@ export function DashboardHeaderActions({
           aria-label="Live Driver Monitoring is active on this page"
           className="px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-xs shrink-0 select-none"
         >
-          <Radio className="size-3.5 text-emerald-500 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
+          <Radio
+            className="size-3.5 text-emerald-500 animate-pulse motion-reduce:animate-none"
+            aria-hidden="true"
+          />
           <span className="hidden xs:inline font-mono text-[11px]">LIVE CONSOLE</span>
         </div>
       ) : (

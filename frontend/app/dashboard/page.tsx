@@ -23,7 +23,7 @@ import {
   Compass,
   Settings,
 } from "lucide-react";
-import { ZoneBaselineEntry } from "@/types/telemetry";
+import { type ZoneBaselineEntry } from "@/types/telemetry";
 
 export const dynamic = "force-dynamic";
 
@@ -77,10 +77,8 @@ export default async function DashboardPage() {
       : [],
   ]);
 
-  const browserProfile =
-    driverProfiles.find((p) => p.engineType === "BROWSER") ?? null;
-  const pythonProfile =
-    driverProfiles.find((p) => p.engineType === "PYTHON") ?? null;
+  const browserProfile = driverProfiles.find((p) => p.engineType === "BROWSER") ?? null;
+  const pythonProfile = driverProfiles.find((p) => p.engineType === "PYTHON") ?? null;
   const driverProfile =
     (browserProfile?.isCalibrated ? browserProfile : null) ??
     (pythonProfile?.isCalibrated ? pythonProfile : null) ??
@@ -118,9 +116,7 @@ export default async function DashboardPage() {
 
   const avgPerclosVal = sessionAggregates._avg.averagePerclosPct;
   const formattedAvgPerclos =
-    avgPerclosVal !== null && avgPerclosVal !== undefined
-      ? `${avgPerclosVal.toFixed(1)}%`
-      : "—";
+    avgPerclosVal !== null && avgPerclosVal !== undefined ? `${avgPerclosVal.toFixed(1)}%` : "—";
 
   const zoneBaselines = (driverProfile?.zoneBaselines ?? null) as Record<
     string,
@@ -183,7 +179,11 @@ export default async function DashboardPage() {
                 {driverProfile?.isCalibrated ? "Inspect / Recalibrate Zones" : "Calibrate 4-Zones"}
               </Link>
             </Button>
-            <Button asChild size="sm" className="h-9 bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button
+              asChild
+              size="sm"
+              className="h-9 bg-primary text-primary-foreground hover:bg-primary/90"
+            >
               <Link href="/dashboard/live-monitor">
                 <Activity className="size-4 mr-1.5" />
                 Start Live Monitor
@@ -237,7 +237,8 @@ export default async function DashboardPage() {
                   4-Zone Pose-Conditioned Driver Baseline (PDBP)
                 </CardTitle>
                 <CardDescription>
-                  Personal Eye Aspect Ratio (EAR) medians and closure thresholds across cabin gaze zones.
+                  Personal Eye Aspect Ratio (EAR) medians and closure thresholds across cabin gaze
+                  zones.
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -268,9 +269,13 @@ export default async function DashboardPage() {
             {!driverProfile?.isCalibrated ? (
               <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <div className="font-semibold text-sm text-foreground">Personal 4-Zone Calibration Required</div>
+                  <div className="font-semibold text-sm text-foreground">
+                    Personal 4-Zone Calibration Required
+                  </div>
                   <p className="text-xs text-muted-foreground">
-                    Live drowsiness monitoring remains gated in CALIBRATION_REQUIRED until you capture your personal CENTER, LEFT_MIRROR, RIGHT_MIRROR, and DASHBOARD baselines.
+                    Live drowsiness monitoring remains gated in CALIBRATION_REQUIRED until you
+                    capture your personal CENTER, LEFT_MIRROR, RIGHT_MIRROR, and DASHBOARD
+                    baselines.
                   </p>
                 </div>
                 <Button asChild size="sm" className="shrink-0">
@@ -284,8 +289,7 @@ export default async function DashboardPage() {
                 {zoneKeys.map((zone) => {
                   const zb = zoneBaselines?.[zone];
                   const earMed =
-                    zb?.ear_median ??
-                    (zone === "CENTER" ? driverProfile.centerEarMedian : null);
+                    zb?.ear_median ?? (zone === "CENTER" ? driverProfile.centerEarMedian : null);
                   const thresh =
                     zb?.dynamic_closure_threshold ??
                     (earMed ? Number((earMed * 0.72).toFixed(3)) : null);
@@ -312,7 +316,9 @@ export default async function DashboardPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div className="p-3.5 rounded-xl bg-muted/40 border border-border flex items-center justify-between gap-3">
                 <div className="space-y-0.5">
-                  <div className="font-semibold text-xs text-foreground">Real-Time Monitoring Workspace</div>
+                  <div className="font-semibold text-xs text-foreground">
+                    Real-Time Monitoring Workspace
+                  </div>
                   <div className="text-xs text-muted-foreground">
                     On-device Browser WASM or Local Python AI + real-time telemetry + audio alerts
                   </div>
@@ -326,7 +332,9 @@ export default async function DashboardPage() {
 
               <div className="p-3.5 rounded-xl bg-muted/40 border border-border flex items-center justify-between gap-3">
                 <div className="space-y-0.5">
-                  <div className="font-semibold text-xs text-foreground">Driver & Alert Preferences</div>
+                  <div className="font-semibold text-xs text-foreground">
+                    Driver & Alert Preferences
+                  </div>
                   <div className="text-xs text-muted-foreground">
                     Configure vehicle details, sensitivity, mirror suppression & audio
                   </div>
@@ -358,7 +366,9 @@ export default async function DashboardPage() {
               </span>
             </div>
             <div className="flex items-center justify-between p-2.5 rounded-lg border border-border text-xs">
-              <span className="text-muted-foreground">Micro-Sleep Override ({normalizedSensitivity}):</span>
+              <span className="text-muted-foreground">
+                Micro-Sleep Override ({normalizedSensitivity}):
+              </span>
               <span className="font-semibold font-mono tabular-nums text-rose-500">
                 &ge; {microsleepThresholdSec}s Closure
               </span>
@@ -397,7 +407,8 @@ export default async function DashboardPage() {
           <CardContent>
             {sessionsList.length === 0 ? (
               <div className="text-center py-8 text-xs text-muted-foreground">
-                No driving sessions recorded yet. Launch the Live Monitor to record your first session.
+                No driving sessions recorded yet. Launch the Live Monitor to record your first
+                session.
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -405,10 +416,18 @@ export default async function DashboardPage() {
                   <caption className="sr-only">Recent 5 driving sessions</caption>
                   <thead className="border-b border-border text-muted-foreground">
                     <tr>
-                      <th scope="col" className="py-2 px-3">Session</th>
-                      <th scope="col" className="py-2 px-3">Duration</th>
-                      <th scope="col" className="py-2 px-3">Avg PERCLOS</th>
-                      <th scope="col" className="py-2 px-3">Alerts</th>
+                      <th scope="col" className="py-2 px-3">
+                        Session
+                      </th>
+                      <th scope="col" className="py-2 px-3">
+                        Duration
+                      </th>
+                      <th scope="col" className="py-2 px-3">
+                        Avg PERCLOS
+                      </th>
+                      <th scope="col" className="py-2 px-3">
+                        Alerts
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -433,7 +452,13 @@ export default async function DashboardPage() {
                             : "—"}
                         </td>
                         <td className="py-2.5 px-3 font-mono tabular-nums">
-                          <span className={s.criticalAlertsCount > 0 ? "text-rose-500 font-semibold" : "text-muted-foreground"}>
+                          <span
+                            className={
+                              s.criticalAlertsCount > 0
+                                ? "text-rose-500 font-semibold"
+                                : "text-muted-foreground"
+                            }
+                          >
                             {s.criticalAlertsCount} crit
                           </span>{" "}
                           / {s.warningAlertsCount} warn
@@ -476,18 +501,32 @@ export default async function DashboardPage() {
                   <caption className="sr-only">Recent 5 fatigue intervention alerts</caption>
                   <thead className="sticky top-0 bg-background/95 backdrop-blur-xs border-b border-border text-muted-foreground z-10">
                     <tr>
-                      <th scope="col" className="py-2 px-3">Time</th>
-                      <th scope="col" className="py-2 px-3">Severity</th>
-                      <th scope="col" className="py-2 px-3">Risk</th>
-                      <th scope="col" className="py-2 px-3">Zone</th>
-                      <th scope="col" className="py-2 px-3">Reasons</th>
+                      <th scope="col" className="py-2 px-3">
+                        Time
+                      </th>
+                      <th scope="col" className="py-2 px-3">
+                        Severity
+                      </th>
+                      <th scope="col" className="py-2 px-3">
+                        Risk
+                      </th>
+                      <th scope="col" className="py-2 px-3">
+                        Zone
+                      </th>
+                      <th scope="col" className="py-2 px-3">
+                        Reasons
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {recentAlerts.map((alert) => (
                       <tr key={alert.id} className="hover:bg-muted/30">
                         <td className="py-2.5 px-3 font-mono tabular-nums text-muted-foreground whitespace-nowrap">
-                          <FormattedTimestamp date={alert.createdAt} mode="time" showSeconds={true} />
+                          <FormattedTimestamp
+                            date={alert.createdAt}
+                            mode="time"
+                            showSeconds={true}
+                          />
                         </td>
                         <td className="py-2.5 px-3">
                           <Badge

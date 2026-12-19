@@ -1,13 +1,7 @@
 "use client";
 
 import React, { createContext, useContext } from "react";
-import {
-  CheckCircle2,
-  CloudOff,
-  CloudUpload,
-  HardDrive,
-  RefreshCw,
-} from "lucide-react";
+import { CheckCircle2, CloudOff, CloudUpload, HardDrive, RefreshCw } from "lucide-react";
 import {
   usePythonOutboxSync,
   type UsePythonOutboxSyncReturn,
@@ -28,9 +22,7 @@ export function PythonOutboxSyncProvider({
 }) {
   const value = usePythonOutboxSync(userId);
   return (
-    <PythonOutboxSyncContext.Provider value={value}>
-      {children}
-    </PythonOutboxSyncContext.Provider>
+    <PythonOutboxSyncContext.Provider value={value}>{children}</PythonOutboxSyncContext.Provider>
   );
 }
 
@@ -85,9 +77,7 @@ export function PythonOutboxSyncBadge() {
 
   if (state === "pending" || pendingSessionCount > 0) {
     const label =
-      pendingSessionCount === 1
-        ? "1 session waiting"
-        : `${pendingSessionCount} sessions waiting`;
+      pendingSessionCount === 1 ? "1 session waiting" : `${pendingSessionCount} sessions waiting`;
     return (
       <button
         type="button"
@@ -123,9 +113,7 @@ export function PythonOutboxSyncBadge() {
       className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-500/25 bg-muted/70 hover:bg-muted text-xs font-mono text-emerald-600 dark:text-emerald-400 transition-colors cursor-pointer"
     >
       <CheckCircle2 className="size-3" aria-hidden="true" />
-      <span>
-        {unclaimedCount > 0 ? `Synced (${unclaimedCount} unclaimed)` : "Synced"}
-      </span>
+      <span>{unclaimedCount > 0 ? `Synced (${unclaimedCount} unclaimed)` : "Synced"}</span>
     </button>
   );
 }

@@ -86,15 +86,13 @@ export default async function DrivingSessionsPage() {
             Driving Sessions History
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground">
-            Audit history of driving trips, duration, blink kinematics, and fatigue prevention telemetry.
+            Audit history of driving trips, duration, blink kinematics, and fatigue prevention
+            telemetry.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <DataExportButton
-            data={exportRecords}
-            filenamePrefix="driveguard_sessions"
-          />
+          <DataExportButton data={exportRecords} filenamePrefix="driveguard_sessions" />
           <Button asChild size="sm">
             <Link href="/dashboard/live-monitor">
               <Activity className="size-4 mr-1.5" />
@@ -108,7 +106,8 @@ export default async function DrivingSessionsPage() {
         <CardHeader>
           <CardTitle className="text-lg">Trip Log</CardTitle>
           <CardDescription>
-            All tracked driving sessions recorded by DriveGuard. Click Inspect on any session for a full breakdown.
+            All tracked driving sessions recorded by DriveGuard. Click Inspect on any session for a
+            full breakdown.
           </CardDescription>
         </CardHeader>
         <CardContent>

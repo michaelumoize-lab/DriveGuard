@@ -32,13 +32,13 @@ export function DriverStatusPill({ status, overCamera = false, className }: Driv
       <div
         className={cn(
           "flex min-h-16 flex-col justify-center gap-x-6 rounded-3xl border-2 px-5 py-2 sm:flex-row sm:items-center sm:justify-between",
-          tone.surface,
+          tone.surface
         )}
       >
         <div
           className={cn(
             "flex min-w-0 items-center gap-2.5 text-xl font-bold tracking-tight sm:text-2xl",
-            tone.text,
+            tone.text
           )}
         >
           <Icon className="size-6 shrink-0" aria-hidden="true" />
@@ -80,13 +80,13 @@ export function DriverGauges({ telemetry, status, className }: DriverGaugesProps
             <div
               className={cn(
                 "flex h-full flex-col gap-1.5 rounded-2xl border px-3.5 py-2.5 sm:px-4 sm:py-3",
-                lit ? cn("ring-2 ring-current/40", tone.surface, tone.text) : "border-border",
+                lit ? cn("ring-2 ring-current/40", tone.surface, tone.text) : "border-border"
               )}
             >
               <span
                 className={cn(
                   "text-xs sm:text-sm",
-                  lit ? "font-semibold text-foreground" : "text-muted-foreground",
+                  lit ? "font-semibold text-foreground" : "text-muted-foreground"
                 )}
               >
                 {gauge.label}
@@ -99,7 +99,7 @@ export function DriverGauges({ telemetry, status, className }: DriverGaugesProps
                       ? tone.text
                       : gauge.tone === "neutral"
                         ? "text-muted-foreground"
-                        : "text-foreground",
+                        : "text-foreground"
                   )}
                 >
                   {gauge.value}

@@ -90,11 +90,12 @@ def _build_mock_landmarks(overrides: Dict[int, Tuple[float, float, float]] = Non
 # 1. Eye Aspect Ratio (EAR) Tests
 # ==============================================================================
 
+
 def test_ear_open_vs_closed_eye() -> None:
     """Verifies that calculate_single_eye_ear differentiates open and closed eyes."""
     # LEFT_EYE_INDICES = (33, 160, 158, 133, 153, 144)
     # p1=33 (outer), p2=160 (top1), p3=158 (top2), p4=133 (inner), p5=153 (bot2), p6=144 (bot1)
-    
+
     # 1. Open eye: horizontal width = 0.10, vertical heights = 0.035 each -> EAR ~ 0.35
     open_overrides = {
         33: (0.30, 0.50, 0.0),
@@ -334,11 +335,11 @@ def test_ear_coordinate_contracts_normalized_vs_pixel() -> None:
     pts_pixel[144] = [410.0, 360.0]
 
     # Explicit pixel mode (is_normalized=False): aspect_ratio is NOT applied to pixel distances
-    ear_pixel_explicit = calculate_single_eye_ear(pts_pixel, LEFT_EYE_INDICES, aspect_ratio=16/9, is_normalized=False)
+    ear_pixel_explicit = calculate_single_eye_ear(pts_pixel, LEFT_EYE_INDICES, aspect_ratio=16 / 9, is_normalized=False)
     assert 0.30 < ear_pixel_explicit < 0.40
 
     # Auto-detected pixel mode (is_normalized=None, coords > 2.0)
-    ear_pixel_auto = calculate_single_eye_ear(pts_pixel, LEFT_EYE_INDICES, aspect_ratio=16/9, is_normalized=None)
+    ear_pixel_auto = calculate_single_eye_ear(pts_pixel, LEFT_EYE_INDICES, aspect_ratio=16 / 9, is_normalized=None)
     assert math.isclose(ear_pixel_explicit, ear_pixel_auto, abs_tol=1e-4)
 
 
@@ -357,14 +358,16 @@ def test_ear_malformed_and_non_finite_landmarks() -> None:
     assert res_inf.left_ear == 0.0
 
     # 3. Very low EAR (genuine closed eye): MUST BE VALID and CLOSED!
-    tiny_ear_lms = _build_mock_landmarks({
-        33: (0.30, 0.50, 0.0),
-        160: (0.33, 0.4995, 0.0),
-        158: (0.37, 0.4995, 0.0),
-        133: (0.40, 0.50, 0.0),
-        153: (0.37, 0.5005, 0.0),
-        144: (0.33, 0.5005, 0.0),
-    })
+    tiny_ear_lms = _build_mock_landmarks(
+        {
+            33: (0.30, 0.50, 0.0),
+            160: (0.33, 0.4995, 0.0),
+            158: (0.37, 0.4995, 0.0),
+            133: (0.40, 0.50, 0.0),
+            153: (0.37, 0.5005, 0.0),
+            144: (0.33, 0.5005, 0.0),
+        }
+    )
     ear_val, is_val = calculate_single_eye_ear_with_validity(tiny_ear_lms, LEFT_EYE_INDICES, aspect_ratio=1.0)
     assert is_val is True
     assert 0.0 < ear_val < 0.03
@@ -373,6 +376,7 @@ def test_ear_malformed_and_non_finite_landmarks() -> None:
 # ==============================================================================
 # 2. Head Pose & Zone Classification Tests
 # ==============================================================================
+
 
 def test_classify_pose_zone() -> None:
     """Verifies cockpit zone boundaries based on pitch, yaw, and neutral offsets."""
@@ -728,22 +732,28 @@ def test_head_pose_matrix_validation_orthogonality_and_determinant() -> None:
 def test_head_pose_gimbal_lock_singularity_branch() -> None:
     """Verifies that pitch singularities near +/-90° resolve smoothly without NaN or ZeroDivisionError."""
     # Pitch = +90°: R_x(+90°)
-    R_pitch_90 = np.array([
-        [1.0, 0.0, 0.0],
-        [0.0, 0.0, -1.0],
-        [0.0, 1.0, 0.0],
-    ], dtype=np.float64)
+    R_pitch_90 = np.array(
+        [
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, -1.0],
+            [0.0, 1.0, 0.0],
+        ],
+        dtype=np.float64,
+    )
     yaw, pitch, roll = extract_euler_yxz(R_pitch_90)
     assert math.isclose(pitch, 90.0, abs_tol=1e-4)
     assert math.isfinite(yaw)
     assert math.isfinite(roll)
 
     # Pitch = -90°: R_x(-90°)
-    R_pitch_neg90 = np.array([
-        [1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
-        [0.0, -1.0, 0.0],
-    ], dtype=np.float64)
+    R_pitch_neg90 = np.array(
+        [
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, -1.0, 0.0],
+        ],
+        dtype=np.float64,
+    )
     yaw_neg, pitch_neg, roll_neg = extract_euler_yxz(R_pitch_neg90)
     assert math.isclose(pitch_neg, -90.0, abs_tol=1e-4)
     assert math.isfinite(yaw_neg)
@@ -755,10 +765,10 @@ def test_face_loss_does_not_accumulate_off_road_distraction() -> None:
     Verifies that tracking loss does NOT treat the driver as looking away,
     does NOT accumulate off-road dwell time, and does NOT trigger distraction warnings.
     """
-    from backend.app.intelligence.decision_engine import DecisionEngine
-    from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer
     from backend.app.intelligence.confidence import SignalConfidenceEvaluator
+    from backend.app.intelligence.decision_engine import DecisionEngine
     from backend.app.intelligence.reason_codes import DrowsinessState
+    from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer
 
     extractor = DriverFeatureExtractor()
     temporal = TemporalAnalyzer()
@@ -814,11 +824,12 @@ def test_face_loss_does_not_accumulate_off_road_distraction() -> None:
 # 3. Mouth Aspect Ratio (MAR) & Yawn Detection Tests
 # ==============================================================================
 
+
 def test_mar_closed_vs_open() -> None:
     """Verifies that calculate_mar distinguishes closed and wide-open mouth."""
     # Closed mouth
     closed_overrides = {
-        61: (0.42, 0.70, 0.0),   # Left corner
+        61: (0.42, 0.70, 0.0),  # Left corner
         291: (0.58, 0.70, 0.0),  # Right corner (width = 0.16)
         13: (0.50, 0.695, 0.0),  # Top
         14: (0.50, 0.705, 0.0),  # Bottom (height = 0.01)
@@ -836,7 +847,7 @@ def test_mar_closed_vs_open() -> None:
         61: (0.42, 0.70, 0.0),
         291: (0.58, 0.70, 0.0),  # width = 0.16
         13: (0.50, 0.64, 0.0),
-        14: (0.50, 0.76, 0.0),   # height = 0.12
+        14: (0.50, 0.76, 0.0),  # height = 0.12
         81: (0.46, 0.64, 0.0),
         178: (0.46, 0.76, 0.0),
         311: (0.54, 0.64, 0.0),
@@ -949,12 +960,14 @@ def test_mar_coordinate_contracts_normalized_vs_pixel() -> None:
 def test_mar_invalid_and_collapsed_landmarks() -> None:
     """Verifies that non-finite, out-of-bounds, or collapsed mouth landmarks return is_valid=False."""
     # 1. Collapsed outer corners (width = 0)
-    collapsed_lms = _build_mock_landmarks({
-        61: (0.50, 0.70, 0.0),
-        291: (0.50, 0.70, 0.0),
-        13: (0.50, 0.68, 0.0),
-        14: (0.50, 0.72, 0.0),
-    })
+    collapsed_lms = _build_mock_landmarks(
+        {
+            61: (0.50, 0.70, 0.0),
+            291: (0.50, 0.70, 0.0),
+            13: (0.50, 0.68, 0.0),
+            14: (0.50, 0.72, 0.0),
+        }
+    )
     mar_val, is_val = calculate_mar_with_validity(collapsed_lms)
     assert is_val is False
     assert mar_val == 0.0
@@ -990,20 +1003,22 @@ def test_yawn_detector_hysteresis_and_fluctuations() -> None:
 
     def _make_mouth_lms(vert_height: float) -> List[NormalizedLandmark]:
         # width = 0.16, vert_height determines MAR = vert_height / 0.16 (aspect_ratio = 1.0)
-        return _build_mock_landmarks({
-            61: (0.42, 0.70, 0.0),
-            291: (0.58, 0.70, 0.0),
-            13: (0.50, 0.70 - vert_height / 2.0, 0.0),
-            14: (0.50, 0.70 + vert_height / 2.0, 0.0),
-            81: (0.46, 0.70 - vert_height / 2.0, 0.0),
-            178: (0.46, 0.70 + vert_height / 2.0, 0.0),
-            311: (0.54, 0.70 - vert_height / 2.0, 0.0),
-            402: (0.54, 0.70 + vert_height / 2.0, 0.0),
-        })
+        return _build_mock_landmarks(
+            {
+                61: (0.42, 0.70, 0.0),
+                291: (0.58, 0.70, 0.0),
+                13: (0.50, 0.70 - vert_height / 2.0, 0.0),
+                14: (0.50, 0.70 + vert_height / 2.0, 0.0),
+                81: (0.46, 0.70 - vert_height / 2.0, 0.0),
+                178: (0.46, 0.70 + vert_height / 2.0, 0.0),
+                311: (0.54, 0.70 - vert_height / 2.0, 0.0),
+                402: (0.54, 0.70 + vert_height / 2.0, 0.0),
+            }
+        )
 
-    lms_wide = _make_mouth_lms(0.10)      # MAR ~ 0.625 (> 0.55)
+    lms_wide = _make_mouth_lms(0.10)  # MAR ~ 0.625 (> 0.55)
     lms_flutter = _make_mouth_lms(0.077)  # MAR ~ 0.481 (between 0.45 and 0.55)
-    lms_closed = _make_mouth_lms(0.01)    # MAR ~ 0.0625 (< 0.45)
+    lms_closed = _make_mouth_lms(0.01)  # MAR ~ 0.0625 (< 0.45)
 
     # 1. Mouth opening triggers at t=1000 with MAR=0.625 >= 0.55
     res1 = detector.update(lms_wide, timestamp_ms=1000.0, aspect_ratio=1.0)
@@ -1043,26 +1058,30 @@ def test_yawn_detector_tracking_dropout_grace_vs_prolonged_gap() -> None:
         dropout_grace_ms=200.0,
     )
 
-    open_lms = _build_mock_landmarks({
-        61: (0.42, 0.70, 0.0),
-        291: (0.58, 0.70, 0.0),
-        13: (0.50, 0.64, 0.0),
-        14: (0.50, 0.76, 0.0),
-        81: (0.46, 0.64, 0.0),
-        178: (0.46, 0.76, 0.0),
-        311: (0.54, 0.64, 0.0),
-        402: (0.54, 0.76, 0.0),
-    })
-    closed_lms = _build_mock_landmarks({
-        61: (0.42, 0.70, 0.0),
-        291: (0.58, 0.70, 0.0),
-        13: (0.50, 0.70, 0.0),
-        14: (0.50, 0.70, 0.0),
-        81: (0.46, 0.70, 0.0),
-        178: (0.46, 0.70, 0.0),
-        311: (0.54, 0.70, 0.0),
-        402: (0.54, 0.70, 0.0),
-    })
+    open_lms = _build_mock_landmarks(
+        {
+            61: (0.42, 0.70, 0.0),
+            291: (0.58, 0.70, 0.0),
+            13: (0.50, 0.64, 0.0),
+            14: (0.50, 0.76, 0.0),
+            81: (0.46, 0.64, 0.0),
+            178: (0.46, 0.76, 0.0),
+            311: (0.54, 0.64, 0.0),
+            402: (0.54, 0.76, 0.0),
+        }
+    )
+    closed_lms = _build_mock_landmarks(
+        {
+            61: (0.42, 0.70, 0.0),
+            291: (0.58, 0.70, 0.0),
+            13: (0.50, 0.70, 0.0),
+            14: (0.50, 0.70, 0.0),
+            81: (0.46, 0.70, 0.0),
+            178: (0.46, 0.70, 0.0),
+            311: (0.54, 0.70, 0.0),
+            402: (0.54, 0.70, 0.0),
+        }
+    )
 
     # Case A: Brief tracking loss (100 ms <= 200 ms grace)
     # Open for 1000 ms in 100ms steps (t=1000 to t=2000)
@@ -1111,19 +1130,22 @@ def test_yawn_detector_explicit_sequences_a_b_c_d() -> None:
     Sequence C: Opening -> tracking loss exceeding 200 ms (aborts without completed yawn).
     Sequence D: Opening -> large sampling gap exceeding 500 ms (resets safely).
     """
+
     def _make_lms(mar_target: float) -> List[NormalizedLandmark]:
         # width = 0.16, vert_height = mar_target * 0.16 (aspect_ratio = 1.0)
         h = mar_target * 0.16
-        return _build_mock_landmarks({
-            61: (0.42, 0.70, 0.0),
-            291: (0.58, 0.70, 0.0),
-            13: (0.50, 0.70 - h / 2.0, 0.0),
-            14: (0.50, 0.70 + h / 2.0, 0.0),
-            81: (0.46, 0.70 - h / 2.0, 0.0),
-            178: (0.46, 0.70 + h / 2.0, 0.0),
-            311: (0.54, 0.70 - h / 2.0, 0.0),
-            402: (0.54, 0.70 + h / 2.0, 0.0),
-        })
+        return _build_mock_landmarks(
+            {
+                61: (0.42, 0.70, 0.0),
+                291: (0.58, 0.70, 0.0),
+                13: (0.50, 0.70 - h / 2.0, 0.0),
+                14: (0.50, 0.70 + h / 2.0, 0.0),
+                81: (0.46, 0.70 - h / 2.0, 0.0),
+                178: (0.46, 0.70 + h / 2.0, 0.0),
+                311: (0.54, 0.70 - h / 2.0, 0.0),
+                402: (0.54, 0.70 + h / 2.0, 0.0),
+            }
+        )
 
     lms_open = _make_lms(0.60)
     lms_048 = _make_lms(0.48)
@@ -1205,22 +1227,24 @@ def test_yawn_active_duration_observed_vs_wall_clock_downstream_integration() ->
     of tracking dropout (1,600 ms wall clock) does NOT trigger the 1,500 ms active-yawn
     decision threshold in DecisionEngine, while genuinely reaching 1,500 ms of observed duration does.
     """
-    from backend.app.intelligence.decision_engine import DecisionEngine
-    from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer
     from backend.app.intelligence.confidence import SignalConfidenceEvaluator
+    from backend.app.intelligence.decision_engine import DecisionEngine
     from backend.app.intelligence.reason_codes import DrowsinessState
+    from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer
     from backend.tests.test_drowsiness_engine import make_driver_features
 
-    open_lms = _build_mock_landmarks({
-        61: (0.42, 0.70, 0.0),
-        291: (0.58, 0.70, 0.0),
-        13: (0.50, 0.64, 0.0),
-        14: (0.50, 0.76, 0.0),
-        81: (0.46, 0.64, 0.0),
-        178: (0.46, 0.76, 0.0),
-        311: (0.54, 0.64, 0.0),
-        402: (0.54, 0.76, 0.0),
-    })
+    open_lms = _build_mock_landmarks(
+        {
+            61: (0.42, 0.70, 0.0),
+            291: (0.58, 0.70, 0.0),
+            13: (0.50, 0.64, 0.0),
+            14: (0.50, 0.76, 0.0),
+            81: (0.46, 0.64, 0.0),
+            178: (0.46, 0.76, 0.0),
+            311: (0.54, 0.64, 0.0),
+            402: (0.54, 0.76, 0.0),
+        }
+    )
 
     detector = YawnDetector(mar_open_threshold=0.55, min_yawn_duration_ms=1500.0, dropout_grace_ms=200.0)
     temporal = TemporalAnalyzer()
@@ -1281,16 +1305,18 @@ def test_yawn_detector_baseline_tracking_and_opening_ratio() -> None:
     assert detector.baseline_mar == 0.15
 
     # 1. Stable closed mouth at MAR=0.10 updates baseline smoothly downward
-    closed_10 = _build_mock_landmarks({
-        61: (0.42, 0.70, 0.0),
-        291: (0.58, 0.70, 0.0),
-        13: (0.50, 0.692, 0.0),
-        14: (0.50, 0.708, 0.0),  # height = 0.016 / 0.16 = 0.10
-        81: (0.46, 0.692, 0.0),
-        178: (0.46, 0.708, 0.0),
-        311: (0.54, 0.692, 0.0),
-        402: (0.54, 0.708, 0.0),
-    })
+    closed_10 = _build_mock_landmarks(
+        {
+            61: (0.42, 0.70, 0.0),
+            291: (0.58, 0.70, 0.0),
+            13: (0.50, 0.692, 0.0),
+            14: (0.50, 0.708, 0.0),  # height = 0.016 / 0.16 = 0.10
+            81: (0.46, 0.692, 0.0),
+            178: (0.46, 0.708, 0.0),
+            311: (0.54, 0.692, 0.0),
+            402: (0.54, 0.708, 0.0),
+        }
+    )
     for t in range(1000, 1500, 100):
         res = detector.update(closed_10, timestamp_ms=float(t), aspect_ratio=1.0)
         assert res.opening_ratio < 1.0
@@ -1299,16 +1325,18 @@ def test_yawn_detector_baseline_tracking_and_opening_ratio() -> None:
 
     # 2. Wide-open mouth (MAR=0.625) must NOT contaminate the baseline
     baseline_before_open = detector.baseline_mar
-    open_lms = _build_mock_landmarks({
-        61: (0.42, 0.70, 0.0),
-        291: (0.58, 0.70, 0.0),
-        13: (0.50, 0.64, 0.0),
-        14: (0.50, 0.76, 0.0),  # height = 0.12 / 0.16 = 0.75
-        81: (0.46, 0.64, 0.0),
-        178: (0.46, 0.76, 0.0),
-        311: (0.54, 0.64, 0.0),
-        402: (0.54, 0.76, 0.0),
-    })
+    open_lms = _build_mock_landmarks(
+        {
+            61: (0.42, 0.70, 0.0),
+            291: (0.58, 0.70, 0.0),
+            13: (0.50, 0.64, 0.0),
+            14: (0.50, 0.76, 0.0),  # height = 0.12 / 0.16 = 0.75
+            81: (0.46, 0.64, 0.0),
+            178: (0.46, 0.76, 0.0),
+            311: (0.54, 0.64, 0.0),
+            402: (0.54, 0.76, 0.0),
+        }
+    )
     res_open = detector.update(open_lms, timestamp_ms=2000.0, aspect_ratio=1.0)
     assert res_open.opening_ratio > 4.0
     assert detector.baseline_mar == baseline_before_open, "Open mouth must NEVER contaminate resting baseline!"
@@ -1322,16 +1350,18 @@ def test_yawn_detector_baseline_tracking_and_opening_ratio() -> None:
 def test_yawn_detector_timestamp_anomalies_and_recovery() -> None:
     """Verifies that non-finite, negative, duplicate, or backwards timestamps are rejected without state corruption."""
     detector = YawnDetector(mar_open_threshold=0.55)
-    closed_lms = _build_mock_landmarks({
-        61: (0.42, 0.70, 0.0),
-        291: (0.58, 0.70, 0.0),
-        13: (0.50, 0.70, 0.0),
-        14: (0.50, 0.70, 0.0),
-        81: (0.46, 0.70, 0.0),
-        178: (0.46, 0.70, 0.0),
-        311: (0.54, 0.70, 0.0),
-        402: (0.54, 0.70, 0.0),
-    })
+    closed_lms = _build_mock_landmarks(
+        {
+            61: (0.42, 0.70, 0.0),
+            291: (0.58, 0.70, 0.0),
+            13: (0.50, 0.70, 0.0),
+            14: (0.50, 0.70, 0.0),
+            81: (0.46, 0.70, 0.0),
+            178: (0.46, 0.70, 0.0),
+            311: (0.54, 0.70, 0.0),
+            402: (0.54, 0.70, 0.0),
+        }
+    )
 
     # Valid step
     res_valid = detector.update(closed_lms, timestamp_ms=1000.0, aspect_ratio=1.0)
@@ -1402,6 +1432,7 @@ def test_mar_result_and_event_backward_compatibility() -> None:
 # 4. Blink Kinematics & Sub-Frame Event Detection Tests
 # ==============================================================================
 
+
 def test_blink_kinematics_normal_blink() -> None:
     """Verifies that a normal snappy blink (150 ms) is accurately classified with RCR."""
     detector = BlinkKinematicsDetector(
@@ -1446,7 +1477,7 @@ def test_blink_prolonged_closure_and_microsleep() -> None:
     )
 
     detector.update(timestamp_ms=1000.0, left_ear=0.32, right_ear=0.32, compensated_ear=0.32)
-    
+
     # Eyelids close at t=1030ms
     detector.update(timestamp_ms=1030.0, left_ear=0.10, right_ear=0.10, compensated_ear=0.10)
 
@@ -1755,10 +1786,10 @@ def test_blink_amplitude_only_rejection_separate_from_duration() -> None:
 
 def test_blink_downstream_temporal_analyzer_and_decision_engine_integration() -> None:
     """Verifies that unilateral winks and left-censored closures cannot trigger prolonged blink warnings."""
-    from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer
-    from backend.app.intelligence.decision_engine import DecisionEngine
     from backend.app.intelligence.confidence import ConfidenceAssessment, ConfidenceTier
+    from backend.app.intelligence.decision_engine import DecisionEngine
     from backend.app.intelligence.reason_codes import DrowsinessState
+    from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer
     from backend.tests.test_drowsiness_engine import make_driver_features
 
     temporal = TemporalAnalyzer()
@@ -1873,12 +1904,12 @@ def test_blink_2_small_ear_noise_does_not_cancel_progressive_closure() -> None:
 
     seq = [
         (1000.0, 0.280),
-        (1033.0, 0.220),   # Enters CLOSING; t_cross_open = 1000 + 33 * (0.040 / 0.060) = 1022.0 ms
+        (1033.0, 0.220),  # Enters CLOSING; t_cross_open = 1000 + 33 * (0.040 / 0.060) = 1022.0 ms
         (1066.0, 0.2205),  # Small upward fluctuation of +0.0005 within noise tolerance
-        (1100.0, 0.120),   # Crosses closure_threshold -> CLOSED
-        (1133.0, 0.090),   # Nadir
-        (1166.0, 0.220),   # REOPENING
-        (1200.0, 0.260),   # Reopens across 0.240 at t_end = 1183.0 ms
+        (1100.0, 0.120),  # Crosses closure_threshold -> CLOSED
+        (1133.0, 0.090),  # Nadir
+        (1166.0, 0.220),  # REOPENING
+        (1200.0, 0.260),  # Reopens across 0.240 at t_end = 1183.0 ms
     ]
     snap = None
     for ts, ear_val in seq:
@@ -2200,7 +2231,9 @@ def test_blink_phase2_1_slow_progressive_closures_80_to_200ms() -> None:
         snap = detector.update(timestamp_ms=1405.0, left_ear=0.260, right_ear=0.260, ear=0.260)
 
         assert snap.completed_blink is not None, f"Failed for band_ms={band_ms}"
-        assert snap.completed_blink.start_ts_ms == pytest.approx(1020.0, abs=0.05), f"Truncated onset at band_ms={band_ms}"
+        assert snap.completed_blink.start_ts_ms == pytest.approx(1020.0, abs=0.05), (
+            f"Truncated onset at band_ms={band_ms}"
+        )
         assert snap.completed_blink.end_ts_ms == pytest.approx(1385.0, abs=0.05)
         assert snap.completed_blink.duration_ms == pytest.approx(365.0, abs=0.05)
         assert snap.completed_blink.classification == BlinkClassification.PROLONGED
@@ -2396,6 +2429,7 @@ def test_blink_phase2_1_timeout_reentry_prevention() -> None:
 # 5. PERCLOS Accumulator Tests
 # ==============================================================================
 
+
 def test_perclos_validation() -> None:
     """Verifies that invalid configuration parameters raise ValueError."""
     with pytest.raises(ValueError, match="window_sec must be positive"):
@@ -2560,6 +2594,7 @@ def test_perclos_unavailable_measurements_vs_open_eyes() -> None:
 # 6. Unified DriverFeatureExtractor Pipeline Tests
 # ==============================================================================
 
+
 def test_feature_extractor_pipeline_face_detected() -> None:
     """Verifies DriverFeatureExtractor coordinates all features for a detected face."""
     extractor = DriverFeatureExtractor()
@@ -2626,6 +2661,7 @@ def test_feature_extractor_pipeline_no_face() -> None:
 # 7. Phase 5 Head Pose Validation & Rigid-First Refinement Tests
 # -----------------------------------------------------------------------------
 
+
 def test_head_pose_pnp_reprojection_validation_rejects_implausible_depth() -> None:
     """Verifies that validate_pnp_solution rejects negative, sub-minimum (<100mm), or excessive (>3000mm) depth."""
     w, h = 1280, 720
@@ -2639,23 +2675,31 @@ def test_head_pose_pnp_reprojection_validation_rejects_implausible_depth() -> No
     tvec_valid = np.array([[0.0], [0.0], [600.0]], dtype=np.float64)
     proj_valid, _ = cv2.projectPoints(CANONICAL_3D_FACE_POINTS, rvec, tvec_valid, cam_mat, dist)
     d_ref = float(np.linalg.norm(proj_valid[2] - proj_valid[3]))
-    ok, mean_e, max_e = validate_pnp_solution(CANONICAL_3D_FACE_POINTS, proj_valid.reshape(-1, 2), rvec, tvec_valid, cam_mat, dist, d_ref)
+    ok, mean_e, max_e = validate_pnp_solution(
+        CANONICAL_3D_FACE_POINTS, proj_valid.reshape(-1, 2), rvec, tvec_valid, cam_mat, dist, d_ref
+    )
     assert ok is True
     assert mean_e < 1.0
 
     # 2. Negative depth (-200mm, behind camera)
     tvec_neg = np.array([[0.0], [0.0], [-200.0]], dtype=np.float64)
-    ok_neg, _, _ = validate_pnp_solution(CANONICAL_3D_FACE_POINTS, proj_valid.reshape(-1, 2), rvec, tvec_neg, cam_mat, dist, d_ref)
+    ok_neg, _, _ = validate_pnp_solution(
+        CANONICAL_3D_FACE_POINTS, proj_valid.reshape(-1, 2), rvec, tvec_neg, cam_mat, dist, d_ref
+    )
     assert ok_neg is False
 
     # 3. Sub-minimum depth (50mm < 100mm)
     tvec_sub = np.array([[0.0], [0.0], [50.0]], dtype=np.float64)
-    ok_sub, _, _ = validate_pnp_solution(CANONICAL_3D_FACE_POINTS, proj_valid.reshape(-1, 2), rvec, tvec_sub, cam_mat, dist, d_ref)
+    ok_sub, _, _ = validate_pnp_solution(
+        CANONICAL_3D_FACE_POINTS, proj_valid.reshape(-1, 2), rvec, tvec_sub, cam_mat, dist, d_ref
+    )
     assert ok_sub is False
 
     # 4. Excessive depth (4500mm > 3000mm)
     tvec_far = np.array([[0.0], [0.0], [4500.0]], dtype=np.float64)
-    ok_far, _, _ = validate_pnp_solution(CANONICAL_3D_FACE_POINTS, proj_valid.reshape(-1, 2), rvec, tvec_far, cam_mat, dist, d_ref)
+    ok_far, _, _ = validate_pnp_solution(
+        CANONICAL_3D_FACE_POINTS, proj_valid.reshape(-1, 2), rvec, tvec_far, cam_mat, dist, d_ref
+    )
     assert ok_far is False
 
 
@@ -3002,7 +3046,7 @@ def test_ear_yaw_weighting_favors_physically_closer_eye_four_combinations() -> N
     # Smoothstep weights at |yaw| = 20.0°: u = 5/6, S(5/6) = 100/108
     # primary weight = 0.20 + 0.60 * (100 / 108) ~ 0.75556
     w_primary = 0.20 + 0.60 * (100.0 / 108.0)
-    expected_low = w_primary * left_target + (1.0 - w_primary) * right_target   # ~ 0.2391
+    expected_low = w_primary * left_target + (1.0 - w_primary) * right_target  # ~ 0.2391
     expected_high = (1.0 - w_primary) * left_target + w_primary * right_target  # ~ 0.3209
 
     # Case 1: Unmirrored, Left Turn (+20.0°)
@@ -3010,7 +3054,9 @@ def test_ear_yaw_weighting_favors_physically_closer_eye_four_combinations() -> N
     pose1 = estimate_head_pose(lms_case1, frame_width=w, frame_height=h, is_mirrored=False)
     assert pose1.is_valid is True
     assert math.isclose(pose1.yaw_deg, 20.0, abs_tol=0.5)
-    ear1 = extract_eye_aspect_ratio(lms_case1, yaw_deg=pose1.yaw_deg, pitch_deg=pose1.pitch_deg, aspect_ratio=ar, is_mirrored=False)
+    ear1 = extract_eye_aspect_ratio(
+        lms_case1, yaw_deg=pose1.yaw_deg, pitch_deg=pose1.pitch_deg, aspect_ratio=ar, is_mirrored=False
+    )
     assert ear1.is_valid is True
     assert math.isclose(ear1.left_ear, left_target, abs_tol=1e-3)
     assert math.isclose(ear1.right_ear, right_target, abs_tol=1e-3)
@@ -3022,7 +3068,9 @@ def test_ear_yaw_weighting_favors_physically_closer_eye_four_combinations() -> N
     pose2 = estimate_head_pose(lms_case2, frame_width=w, frame_height=h, is_mirrored=False)
     assert pose2.is_valid is True
     assert math.isclose(pose2.yaw_deg, -20.0, abs_tol=0.5)
-    ear2 = extract_eye_aspect_ratio(lms_case2, yaw_deg=pose2.yaw_deg, pitch_deg=pose2.pitch_deg, aspect_ratio=ar, is_mirrored=False)
+    ear2 = extract_eye_aspect_ratio(
+        lms_case2, yaw_deg=pose2.yaw_deg, pitch_deg=pose2.pitch_deg, aspect_ratio=ar, is_mirrored=False
+    )
     assert ear2.is_valid is True
     assert ear2.weighted_ear > neutral_expected
     assert math.isclose(ear2.weighted_ear, expected_high, abs_tol=1e-3)
@@ -3032,7 +3080,9 @@ def test_ear_yaw_weighting_favors_physically_closer_eye_four_combinations() -> N
     pose3 = estimate_head_pose(lms_case3, frame_width=w, frame_height=h, is_mirrored=True)
     assert pose3.is_valid is True
     assert math.isclose(pose3.yaw_deg, 20.0, abs_tol=0.5)
-    ear3 = extract_eye_aspect_ratio(lms_case3, yaw_deg=pose3.yaw_deg, pitch_deg=pose3.pitch_deg, aspect_ratio=ar, is_mirrored=True)
+    ear3 = extract_eye_aspect_ratio(
+        lms_case3, yaw_deg=pose3.yaw_deg, pitch_deg=pose3.pitch_deg, aspect_ratio=ar, is_mirrored=True
+    )
     assert ear3.is_valid is True
     assert ear3.weighted_ear > neutral_expected
     assert math.isclose(ear3.weighted_ear, expected_high, abs_tol=1e-3)
@@ -3042,7 +3092,9 @@ def test_ear_yaw_weighting_favors_physically_closer_eye_four_combinations() -> N
     pose4 = estimate_head_pose(lms_case4, frame_width=w, frame_height=h, is_mirrored=True)
     assert pose4.is_valid is True
     assert math.isclose(pose4.yaw_deg, -20.0, abs_tol=0.5)
-    ear4 = extract_eye_aspect_ratio(lms_case4, yaw_deg=pose4.yaw_deg, pitch_deg=pose4.pitch_deg, aspect_ratio=ar, is_mirrored=True)
+    ear4 = extract_eye_aspect_ratio(
+        lms_case4, yaw_deg=pose4.yaw_deg, pitch_deg=pose4.pitch_deg, aspect_ratio=ar, is_mirrored=True
+    )
     assert ear4.is_valid is True
     assert ear4.weighted_ear < neutral_expected
     assert math.isclose(ear4.weighted_ear, expected_low, abs_tol=1e-3)
@@ -3089,7 +3141,9 @@ def test_oblique_camera_ear_weighting_uses_camera_relative_yaw_uncalibrated() ->
     assert math.isclose(features.ear.left_ear, 0.20, abs_tol=1e-3)
     assert math.isclose(features.ear.right_ear, 0.36, abs_tol=1e-3)
     assert math.isclose(features.ear.weighted_ear, 0.2339, abs_tol=0.005)
-    assert abs(features.ear.weighted_ear - 0.2800) > 0.04, "EAR incorrectly used rel_yaw_deg (0.0°) instead of yaw_deg (+25.0°)!"
+    assert abs(features.ear.weighted_ear - 0.2800) > 0.04, (
+        "EAR incorrectly used rel_yaw_deg (0.0°) instead of yaw_deg (+25.0°)!"
+    )
     # Raw unweighted arithmetic mean is (0.20 + 0.36) / 2 = 0.2800
     assert math.isclose(features.ear.raw_ear, 0.2800, abs_tol=0.005)
 
@@ -3278,16 +3332,12 @@ def test_pitch_compensation_preserves_relative_pitch_under_oblique_elevation() -
     assert feat_closed.ear.compensated_ear == feat_closed.ear.weighted_ear
 
 
-
-
 # ==============================================================================
 # 7. Stage 2.2: Runtime Neutral Rotation Matrix Integration Tests
 # ==============================================================================
 
 
-def _make_stage2_2_rot_mat(
-    yaw_deg: float, pitch_deg: float, roll_deg: float, is_mirrored: bool = False
-) -> np.ndarray:
+def _make_stage2_2_rot_mat(yaw_deg: float, pitch_deg: float, roll_deg: float, is_mirrored: bool = False) -> np.ndarray:
     """Helper to construct intrinsic Y-X-Z Tait-Bryan rotation matrix."""
     cam_yaw = yaw_deg if is_mirrored else -yaw_deg
     cam_pitch = -pitch_deg
@@ -3480,9 +3530,7 @@ def test_stage2_2_nonzero_neutral_pitch_and_roll() -> None:
     """
     w, h = 1280, 720
     R_neutral = _make_stage2_2_rot_mat(20.0, -8.0, 5.0, is_mirrored=False)
-    profile = _make_stage2_2_profile(
-        neutral_rot_mat=R_neutral, neutral_yaw_deg=20.0, neutral_pitch_deg=-8.0
-    )
+    profile = _make_stage2_2_profile(neutral_rot_mat=R_neutral, neutral_yaw_deg=20.0, neutral_pitch_deg=-8.0)
     extractor = DriverFeatureExtractor(profile=profile, is_mirrored=False)
 
     lms = _generate_synthetic_face_landmarks_from_mat(R_neutral, frame_width=w, frame_height=h)
@@ -3566,9 +3614,7 @@ def test_stage2_2_pure_downward_head_movement_dashboard() -> None:
     """
     w, h = 1280, 720
     R_neutral = _make_stage2_2_rot_mat(25.0, -5.0, 0.0, is_mirrored=False)
-    profile = _make_stage2_2_profile(
-        neutral_rot_mat=R_neutral, neutral_yaw_deg=25.0, neutral_pitch_deg=-5.0
-    )
+    profile = _make_stage2_2_profile(neutral_rot_mat=R_neutral, neutral_yaw_deg=25.0, neutral_pitch_deg=-5.0)
     extractor = DriverFeatureExtractor(profile=profile, is_mirrored=False)
 
     # Downward nod: -12.0° pitch
@@ -3601,9 +3647,7 @@ def test_stage2_2_combined_non_commuting_rotations_multiplication_order() -> Non
     """
     w, h = 1280, 720
     R_neutral = _make_stage2_2_rot_mat(20.0, -6.0, 4.0, is_mirrored=False)
-    profile = _make_stage2_2_profile(
-        neutral_rot_mat=R_neutral, neutral_yaw_deg=20.0, neutral_pitch_deg=-6.0
-    )
+    profile = _make_stage2_2_profile(neutral_rot_mat=R_neutral, neutral_yaw_deg=20.0, neutral_pitch_deg=-6.0)
     extractor = DriverFeatureExtractor(profile=profile, is_mirrored=False)
 
     R_movement = _make_stage2_2_rot_mat(15.0, -10.0, 6.0, is_mirrored=False)
@@ -3716,9 +3760,7 @@ def test_stage2_2_legacy_scalar_only_profile_fallback() -> None:
     Test 9: Legacy scalar-only profile (neutral_rot_mat=None) retains existing 2-DoF fallback.
     """
     w, h = 1280, 720
-    profile = _make_stage2_2_profile(
-        neutral_rot_mat=None, neutral_yaw_deg=22.0, neutral_pitch_deg=-6.0
-    )
+    profile = _make_stage2_2_profile(neutral_rot_mat=None, neutral_yaw_deg=22.0, neutral_pitch_deg=-6.0)
     extractor = DriverFeatureExtractor(profile=profile, is_mirrored=False)
     assert extractor.neutral_rot_mat is None
     assert extractor.neutral_yaw_deg == 22.0
@@ -4239,6 +4281,7 @@ def test_stage2_3_atomic_activation_and_snapshot_rollback() -> None:
     profile2 = _make_stage2_2_profile(driver_id="driver_atom2")
     orig_update = extractor._blink_detector.update_thresholds
     try:
+
         def failing_update(*args, **kwargs):
             raise RuntimeError("Hardware/detector fault during threshold update")
 
@@ -4496,6 +4539,7 @@ def test_stage2_3_fingerprint_bound_rollback_ownership_and_mismatch_rejection() 
     assert extractor.is_active_profile_consistent() is True
 
     call_count = 0
+
     def dummy_cb():
         nonlocal call_count
         call_count += 1
@@ -4564,6 +4608,7 @@ def test_stage2_3_missing_expected_fingerprint_latches_failure() -> None:
     assert extractor.is_active_profile_consistent() is True
 
     call_count = 0
+
     def dummy_cb():
         nonlocal call_count
         call_count += 1

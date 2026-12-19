@@ -130,11 +130,7 @@ export const ReadinessChecklist = React.memo(function ReadinessChecklist({
     {
       id: "audio",
       label: "Alert audio",
-      value: audioMuted
-        ? "Muted"
-        : audioStatus === "ready"
-          ? "Armed"
-          : "Tap to enable",
+      value: audioMuted ? "Muted" : audioStatus === "ready" ? "Armed" : "Tap to enable",
       state: audioMuted ? "warning" : audioStatus === "ready" ? "ready" : "idle",
       icon: audioMuted ? VolumeX : Volume2,
       actionHint: audioStatus !== "ready" && !audioMuted && onUnlockAudio ? "Enable" : undefined,
@@ -168,11 +164,7 @@ export const ReadinessChecklist = React.memo(function ReadinessChecklist({
               <Icon
                 aria-hidden="true"
                 className={`size-4 shrink-0 ${
-                  isReady
-                    ? "text-emerald-500"
-                    : isWarn
-                      ? "text-amber-500"
-                      : "text-muted-foreground"
+                  isReady ? "text-emerald-500" : isWarn ? "text-amber-500" : "text-muted-foreground"
                 }`}
               />
               <div className="min-w-0">
@@ -196,7 +188,10 @@ export const ReadinessChecklist = React.memo(function ReadinessChecklist({
               ) : isWarn ? (
                 <AlertTriangle className="size-4 text-amber-500 shrink-0" aria-hidden="true" />
               ) : (
-                <CircleDashed className="size-4 text-muted-foreground/60 shrink-0" aria-hidden="true" />
+                <CircleDashed
+                  className="size-4 text-muted-foreground/60 shrink-0"
+                  aria-hidden="true"
+                />
               )}
             </div>
           </>

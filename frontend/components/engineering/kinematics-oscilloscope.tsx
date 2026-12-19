@@ -45,7 +45,7 @@ export function computeEarDerivative(
 export function KinematicsOscilloscope({
   currentEar,
   sampleTimestampMs = null,
-  closureThreshold = 0.20,
+  closureThreshold = 0.2,
   dEarDt,
   rcr,
   isActive = true,
@@ -172,7 +172,9 @@ export function KinematicsOscilloscope({
   }, [drawFrame, isActive]);
 
   return (
-    <div className={`p-4 rounded-2xl bg-card border border-border/80 shadow-xs space-y-3 ${className}`}>
+    <div
+      className={`p-4 rounded-2xl bg-card border border-border/80 shadow-xs space-y-3 ${className}`}
+    >
       <div className="flex items-center justify-between border-b border-border/60 pb-2 gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Activity className="size-4 text-primary shrink-0" aria-hidden="true" />
@@ -181,7 +183,10 @@ export function KinematicsOscilloscope({
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <Badge variant="outline" className="text-[11px] font-mono tabular-nums text-cyan-400 border-cyan-400/30">
+          <Badge
+            variant="outline"
+            className="text-[11px] font-mono tabular-nums text-cyan-400 border-cyan-400/30"
+          >
             EAR {currentEar !== null ? currentEar.toFixed(3) : "—"}
           </Badge>
           <Badge
@@ -216,7 +221,8 @@ export function KinematicsOscilloscope({
             <span className="w-2 h-0.5 bg-amber-400" aria-hidden="true" /> d(EAR)/dt
           </span>
           <span className="flex items-center gap-1 text-rose-400">
-            <span className="w-2 h-0.5 border-b border-dashed border-rose-400" aria-hidden="true" /> Threshold
+            <span className="w-2 h-0.5 border-b border-dashed border-rose-400" aria-hidden="true" />{" "}
+            Threshold
           </span>
         </div>
       </div>

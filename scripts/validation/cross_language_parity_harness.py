@@ -140,9 +140,7 @@ def create_face_landmarks(
     # EAR = (d1 + d2) / (2 * d3) with d3 = eye_w_norm * aspect_ratio => d_vert_y = ear_target * eye_w_norm * aspect_ratio
     half_v = 0.5 * ear_target * eye_w_norm * aspect_ratio
     # Optional asymmetric closure: the eye built on index 33 (EAR module "left_ear") gets its own EAR.
-    half_v33 = (
-        0.5 * ear_target_idx33 * eye_w_norm * aspect_ratio if ear_target_idx33 is not None else half_v
-    )
+    half_v33 = 0.5 * ear_target_idx33 * eye_w_norm * aspect_ratio if ear_target_idx33 is not None else half_v
 
     # Right eye (indices 33, 160, 158, 133, 153, 144) — keep index 33 at projected skull position!
     r_outer = lms[33]
@@ -185,10 +183,22 @@ def create_face_landmarks(
 
     # Row-major 4x4 transformation matrix for Float32Array parity verification
     mat4 = [
-        float(rot[0, 0]), float(rot[0, 1]), float(rot[0, 2]), 0.0,
-        float(rot[1, 0]), float(rot[1, 1]), float(rot[1, 2]), 0.0,
-        float(rot[2, 0]), float(rot[2, 1]), float(rot[2, 2]), z0_mm,
-        0.0, 0.0, 0.0, 1.0,
+        float(rot[0, 0]),
+        float(rot[0, 1]),
+        float(rot[0, 2]),
+        0.0,
+        float(rot[1, 0]),
+        float(rot[1, 1]),
+        float(rot[1, 2]),
+        0.0,
+        float(rot[2, 0]),
+        float(rot[2, 1]),
+        float(rot[2, 2]),
+        z0_mm,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
     ]
     return lms, mat4
 
@@ -359,7 +369,9 @@ def _run_python_sequence(
             status=FaceLandmarkStatus.TRACKING if has_face else FaceLandmarkStatus.INSUFFICIENT_DATA,
             inference_latency_ms=2.0,
             reasons=("Tracking",) if has_face else ("No face",),
-            facial_transform_matrix=tuple(f["facial_matrix_flat"]) if has_face and f.get("facial_matrix_flat") else None,
+            facial_transform_matrix=tuple(f["facial_matrix_flat"])
+            if has_face and f.get("facial_matrix_flat")
+            else None,
         )
         features = extractor.extract(lm_res, frame_width=FRAME_W, frame_height=FRAME_H, is_mirrored=False)
         assessment = engine.evaluate(features, quality=None, is_profile_calibrated=True, is_calibrating=False)
@@ -492,8 +504,7 @@ def build_sequences(profile: DriverBehaviourProfile) -> Dict[str, Any]:
         closure_frames.append(_make_seq_frame(ts, ear_target=0.110))
         ts += 100
     runs_closure = [
-        _run_python_sequence(closure_frames, profile, level, True)
-        for level in ("HIGH", "STANDARD", "RELAXED")
+        _run_python_sequence(closure_frames, profile, level, True) for level in ("HIGH", "STANDARD", "RELAXED")
     ]
 
     # Verify Python-side sensitivity feature invariance (diff == 0.0 across all 3 levels)
@@ -501,9 +512,7 @@ def build_sequences(profile: DriverBehaviourProfile) -> Dict[str, Any]:
     for other_run in runs_closure[1:]:
         for f0, f1 in zip(base_frames, other_run["frames"]):
             for key in ("ear", "mar", "perclos_pct", "pitch_deg", "yaw_deg", "roll_deg"):
-                assert f0[key] == f1[key], (
-                    f"Python feature invariance violated for {key}: {f0[key]} != {f1[key]}"
-                )
+                assert f0[key] == f1[key], f"Python feature invariance violated for {key}: {f0[key]} != {f1[key]}"
 
     sequences["sustained_closure_presets"] = {
         "frames": closure_frames,

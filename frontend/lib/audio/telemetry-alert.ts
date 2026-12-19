@@ -1,4 +1,4 @@
-import { FrameTelemetry, resolveActiveAlertState } from "@/types/telemetry";
+import { type FrameTelemetry, resolveActiveAlertState } from "@/types/telemetry";
 import type { AlertSoundContext } from "./audio-engine";
 
 /**

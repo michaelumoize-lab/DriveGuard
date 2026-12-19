@@ -13,16 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Search,
-  Eye,
-  Clock,
-  Activity,
-  ShieldAlert,
-  CheckCircle2,
-  Gauge,
-  Play,
-} from "lucide-react";
+import { Search, Eye, Clock, Activity, ShieldAlert, CheckCircle2, Gauge, Play } from "lucide-react";
 import { explainReasonCode } from "@/types/telemetry";
 import { FormattedTimestamp } from "@/components/ui/formatted-timestamp";
 
@@ -85,7 +76,10 @@ export function SessionsTableInteractive({ sessions }: SessionsTableInteractiveP
       {/* Filter & Search Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative sm:max-w-xs w-full">
-          <Search className="size-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+          <Search
+            className="size-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
           <Input
             type="search"
             value={searchQuery}
@@ -96,7 +90,11 @@ export function SessionsTableInteractive({ sessions }: SessionsTableInteractiveP
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter sessions by alert status">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filter sessions by alert status"
+        >
           {[
             { id: "ALL" as const, label: `All (${sessions.length})` },
             {
@@ -139,15 +137,33 @@ export function SessionsTableInteractive({ sessions }: SessionsTableInteractiveP
             </caption>
             <thead className="sticky top-0 bg-background/95 backdrop-blur-xs border-b border-border z-10 text-muted-foreground">
               <tr>
-                <th scope="col" className="py-2.5 px-3 font-medium">Session Code</th>
-                <th scope="col" className="py-2.5 px-3 font-medium">Date &amp; Time</th>
-                <th scope="col" className="py-2.5 px-3 font-medium">Duration</th>
-                <th scope="col" className="py-2.5 px-3 font-medium">Avg PERCLOS</th>
-                <th scope="col" className="py-2.5 px-3 font-medium">Max PERCLOS</th>
-                <th scope="col" className="py-2.5 px-3 font-medium">Blinks</th>
-                <th scope="col" className="py-2.5 px-3 font-medium">Safety Alerts</th>
-                <th scope="col" className="py-2.5 px-3 font-medium">Avg FPS</th>
-                <th scope="col" className="py-2.5 px-3 font-medium text-right">Details</th>
+                <th scope="col" className="py-2.5 px-3 font-medium">
+                  Session Code
+                </th>
+                <th scope="col" className="py-2.5 px-3 font-medium">
+                  Date &amp; Time
+                </th>
+                <th scope="col" className="py-2.5 px-3 font-medium">
+                  Duration
+                </th>
+                <th scope="col" className="py-2.5 px-3 font-medium">
+                  Avg PERCLOS
+                </th>
+                <th scope="col" className="py-2.5 px-3 font-medium">
+                  Max PERCLOS
+                </th>
+                <th scope="col" className="py-2.5 px-3 font-medium">
+                  Blinks
+                </th>
+                <th scope="col" className="py-2.5 px-3 font-medium">
+                  Safety Alerts
+                </th>
+                <th scope="col" className="py-2.5 px-3 font-medium">
+                  Avg FPS
+                </th>
+                <th scope="col" className="py-2.5 px-3 font-medium text-right">
+                  Details
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -213,7 +229,12 @@ export function SessionsTableInteractive({ sessions }: SessionsTableInteractiveP
                         <Eye className="size-3.5 mr-1" aria-hidden="true" />
                         Inspect
                       </Button>
-                      <Button asChild variant="outline" size="sm" className="min-h-10 sm:h-7 sm:min-h-0 px-2.5 sm:px-2 text-xs">
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="min-h-10 sm:h-7 sm:min-h-0 px-2.5 sm:px-2 text-xs"
+                      >
                         <Link href={`/dashboard/sessions/${s.id}`}>
                           <Play className="size-3 mr-1" aria-hidden="true" />
                           Replay
@@ -229,7 +250,10 @@ export function SessionsTableInteractive({ sessions }: SessionsTableInteractiveP
       )}
 
       {/* Session Detail Modal / Drawer */}
-      <Dialog open={Boolean(selectedSession)} onOpenChange={(open) => !open && setSelectedSession(null)}>
+      <Dialog
+        open={Boolean(selectedSession)}
+        onOpenChange={(open) => !open && setSelectedSession(null)}
+      >
         <DialogContent className="w-[calc(100vw-1.5rem)] max-w-2xl max-h-[85dvh] overflow-y-auto overscroll-contain">
           {selectedSession && (
             <>
@@ -243,7 +267,11 @@ export function SessionsTableInteractive({ sessions }: SessionsTableInteractiveP
                   {selectedSession.endedAt ? (
                     <>
                       {" • Ended "}
-                      <FormattedTimestamp date={selectedSession.endedAt} mode="time" showSeconds={true} />
+                      <FormattedTimestamp
+                        date={selectedSession.endedAt}
+                        mode="time"
+                        showSeconds={true}
+                      />
                     </>
                   ) : (
                     " • Ended unexpectedly / active"
@@ -259,7 +287,8 @@ export function SessionsTableInteractive({ sessions }: SessionsTableInteractiveP
                       <Clock className="size-3" /> Duration
                     </span>
                     <div className="text-sm font-bold font-mono mt-1">
-                      {Math.floor(selectedSession.durationSeconds / 60)}m {selectedSession.durationSeconds % 60}s
+                      {Math.floor(selectedSession.durationSeconds / 60)}m{" "}
+                      {selectedSession.durationSeconds % 60}s
                     </div>
                   </div>
                   <div className="p-3 rounded-lg border border-border bg-muted/20">
@@ -283,7 +312,11 @@ export function SessionsTableInteractive({ sessions }: SessionsTableInteractiveP
                     <div className="text-sm font-bold font-mono mt-1">
                       {selectedSession.totalBlinks}{" "}
                       <span className="text-xs text-muted-foreground font-normal">
-                        ({selectedSession.averageBlinkRate ? `${selectedSession.averageBlinkRate.toFixed(1)}/m` : "—"})
+                        (
+                        {selectedSession.averageBlinkRate
+                          ? `${selectedSession.averageBlinkRate.toFixed(1)}/m`
+                          : "—"}
+                        )
                       </span>
                     </div>
                   </div>
@@ -311,19 +344,25 @@ export function SessionsTableInteractive({ sessions }: SessionsTableInteractiveP
                     </span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[11px]">Warning Transitions</span>
+                    <span className="text-muted-foreground block text-[11px]">
+                      Warning Transitions
+                    </span>
                     <span className="font-mono font-semibold text-amber-500">
                       {selectedSession.warningAlertsCount}
                     </span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[11px]">Critical Interventions</span>
+                    <span className="text-muted-foreground block text-[11px]">
+                      Critical Interventions
+                    </span>
                     <span className="font-mono font-semibold text-rose-500">
                       {selectedSession.criticalAlertsCount}
                     </span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[11px]">Mirror Suppressions</span>
+                    <span className="text-muted-foreground block text-[11px]">
+                      Mirror Suppressions
+                    </span>
                     <span className="font-mono font-semibold text-primary">
                       {selectedSession.mirrorSuppressions}
                     </span>
@@ -358,15 +397,19 @@ export function SessionsTableInteractive({ sessions }: SessionsTableInteractiveP
                                 {alert.severity}
                               </Badge>
                               <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
-                                <FormattedTimestamp date={alert.createdAt} mode="time" showSeconds={true} />
+                                <FormattedTimestamp
+                                  date={alert.createdAt}
+                                  mode="time"
+                                  showSeconds={true}
+                                />
                               </span>
                               <Badge variant="outline" className="text-[10px] font-mono">
                                 {alert.poseZone}
                               </Badge>
                             </div>
                             <span className="font-mono text-[11px]">
-                              Severity {formatSeverity(alert.riskScore).step} • EAR {alert.earValue.toFixed(3)} • PERCLOS{" "}
-                              {alert.perclosPct.toFixed(1)}%
+                              Severity {formatSeverity(alert.riskScore).step} • EAR{" "}
+                              {alert.earValue.toFixed(3)} • PERCLOS {alert.perclosPct.toFixed(1)}%
                             </span>
                           </div>
                           {alert.reasons.length > 0 && (

@@ -45,7 +45,11 @@ function payload(overrides: Record<string, unknown> = {}) {
     sensitivityLevel: "STANDARD",
     neutralPitchDeg: -3,
     neutralYawDeg: 1.5,
-    neutralRotMat: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    neutralRotMat: [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ],
     calibrationIsMirrored: false,
     calibrationReliability: 0.9,
     zoneBaselines: { CENTER: { ear_median: 0.29, ear_mad_scaled: 0.016, sample_count: 60 } },
@@ -120,9 +124,18 @@ async function main() {
 
   await test("promote requests and snapshots are validated, not filled in", () => {
     assert.equal(parsePromoteRequest(null).ok, false);
-    assert.equal(parsePromoteRequest({ conflictHistoryId: "x", expectedServerVersion: "2" }).ok, false);
-    assert.equal(parsePromoteRequest({ conflictHistoryId: " ", expectedServerVersion: 2 }).ok, false);
-    assert.equal(parsePromoteRequest({ conflictHistoryId: "x", expectedServerVersion: 2 }).ok, true);
+    assert.equal(
+      parsePromoteRequest({ conflictHistoryId: "x", expectedServerVersion: "2" }).ok,
+      false
+    );
+    assert.equal(
+      parsePromoteRequest({ conflictHistoryId: " ", expectedServerVersion: 2 }).ok,
+      false
+    );
+    assert.equal(
+      parsePromoteRequest({ conflictHistoryId: "x", expectedServerVersion: 2 }).ok,
+      true
+    );
     assert.equal(parsePromotableSnapshot(payload()).ok, true);
     const missing = parsePromotableSnapshot(payload({ calibrationReliability: undefined }));
     assert.equal(missing.ok, false);
@@ -158,7 +171,9 @@ async function main() {
     assert.ok(outcome.kind === "SYNCED");
     assert.equal(outcome.profile.profileVersion, 2);
     assert.equal(outcome.profile.blinkDurationMedianMs, 210);
-    const archived = await prisma.driverProfileHistory.count({ where: { archiveReason: "RECALIBRATION" } });
+    const archived = await prisma.driverProfileHistory.count({
+      where: { archiveReason: "RECALIBRATION" },
+    });
     assert.equal(archived, 1);
   });
 

@@ -80,8 +80,16 @@ def test_every_alerting_reason_has_a_short_phrase() -> None:
         assert path.is_file(), f"missing phrase for {code.value}"
         # Short enough that the voice never drowns the alarm.
         assert _duration_s(path) <= 3.5, f"{path.name} is too long"
-    for name in ("attention_tone", "warning_tone", "critical_tone", "system_tone",
-                 "attention_voice", "warning_voice", "critical_voice", "recovery_voice"):
+    for name in (
+        "attention_tone",
+        "warning_tone",
+        "critical_tone",
+        "system_tone",
+        "attention_voice",
+        "warning_voice",
+        "critical_voice",
+        "recovery_voice",
+    ):
         assert (ASSETS_DIR / f"{name}.wav").is_file()
 
 
@@ -97,16 +105,20 @@ def test_clips_share_one_loudness_peak() -> None:
 def test_reason_selects_phrase_and_tone() -> None:
     engine = AudioWarningEngine(backend=MockAudioBackend())
     try:
-        assert engine._resolve_voice_path(AlertState.WARNING, "PERSISTENT_DISTRACTION").name == \
-            "voice_persistent_distraction.wav"
+        assert (
+            engine._resolve_voice_path(AlertState.WARNING, "PERSISTENT_DISTRACTION").name
+            == "voice_persistent_distraction.wav"
+        )
         assert engine._resolve_tone_path(AlertState.WARNING, "PERSISTENT_DISTRACTION").name == "warning_tone.wav"
         # Camera problems: low system tone + its own phrase, at any alert level.
         for state in (AlertState.ATTENTION, AlertState.WARNING):
             assert engine._resolve_tone_path(state, "FACE_LOST").name == "system_tone.wav"
             assert engine._resolve_voice_path(state, "FACE_LOST").name == "voice_face_lost.wav"
         # Enum values work as well as strings.
-        assert engine._resolve_voice_path(AlertState.CRITICAL, ReasonCode.NODDING_MICROSLEEP).name == \
-            "voice_nodding_microsleep.wav"
+        assert (
+            engine._resolve_voice_path(AlertState.CRITICAL, ReasonCode.NODDING_MICROSLEEP).name
+            == "voice_nodding_microsleep.wav"
+        )
         # Unknown, unsafe or missing reason: the level's own phrase.
         assert engine._resolve_voice_path(AlertState.CRITICAL, "SOMETHING_NEW").name == "critical_voice.wav"
         assert engine._resolve_voice_path(AlertState.WARNING, "../../secrets").name == "warning_voice.wav"
@@ -126,17 +138,18 @@ def test_dispatcher_plays_the_reason_phrase_and_repeats_it_in_reminders(tmp_path
         siren_voice_reminder_ms=None,
     )
     try:
-        dispatcher.dispatch(_transition(AlertState.CRITICAL, ReasonCode.SUSTAINED_EYE_CLOSURE, 1000.0),
-                            current_state=AlertState.CRITICAL, timestamp_ms=1000.0)
+        dispatcher.dispatch(
+            _transition(AlertState.CRITICAL, ReasonCode.SUSTAINED_EYE_CLOSURE, 1000.0),
+            current_state=AlertState.CRITICAL,
+            timestamp_ms=1000.0,
+        )
         assert _wait_until(lambda: any(p.name == "voice_sustained_eye_closure.wav" for p in backend.played_files))
         first = [p.name for p in backend.played_files]
         assert first[:2] == ["critical_tone.wav", "voice_sustained_eye_closure.wav"]
 
         # Sustained CRITICAL past the reminder interval: same phrase again.
         dispatcher.dispatch(None, current_state=AlertState.CRITICAL, timestamp_ms=1000.0 + 11000.0)
-        assert _wait_until(
-            lambda: sum(p.name == "voice_sustained_eye_closure.wav" for p in backend.played_files) >= 2
-        )
+        assert _wait_until(lambda: sum(p.name == "voice_sustained_eye_closure.wav" for p in backend.played_files) >= 2)
     finally:
         dispatcher.shutdown()
 
@@ -145,11 +158,15 @@ def test_face_lost_warning_uses_system_tone(tmp_path: Path) -> None:
     backend = MockAudioBackend()
     engine = AudioWarningEngine(backend=backend)
     dispatcher = AlertDispatcher(
-        audio_engine=engine, settings_store=AudioSettingsStore(settings_file=tmp_path / "settings.json"),
+        audio_engine=engine,
+        settings_store=AudioSettingsStore(settings_file=tmp_path / "settings.json"),
     )
     try:
-        dispatcher.dispatch(_transition(AlertState.WARNING, ReasonCode.FACE_LOST, 1000.0),
-                            current_state=AlertState.WARNING, timestamp_ms=1000.0)
+        dispatcher.dispatch(
+            _transition(AlertState.WARNING, ReasonCode.FACE_LOST, 1000.0),
+            current_state=AlertState.WARNING,
+            timestamp_ms=1000.0,
+        )
         assert _wait_until(lambda: len(backend.played_files) >= 2 and not backend.is_playing())
         assert [p.name for p in backend.played_files][:2] == ["system_tone.wav", "voice_face_lost.wav"]
     finally:
@@ -163,10 +180,14 @@ def test_sound_test_plays_every_level_in_order_and_respects_mute() -> None:
         assert engine.preview_sounds(timestamp_ms=0.0)
         assert _wait_until(lambda: len(backend.played_files) >= 8 and not backend.is_playing())
         assert [p.name for p in backend.played_files] == [
-            "attention_tone.wav", "voice_mild_perclos.wav",
-            "warning_tone.wav", "voice_persistent_distraction.wav",
-            "critical_tone.wav", "voice_sustained_eye_closure.wav",
-            "system_tone.wav", "voice_face_lost.wav",
+            "attention_tone.wav",
+            "voice_mild_perclos.wav",
+            "warning_tone.wav",
+            "voice_persistent_distraction.wav",
+            "critical_tone.wav",
+            "voice_sustained_eye_closure.wav",
+            "system_tone.wav",
+            "voice_face_lost.wav",
         ]
         engine.set_enabled(False)
         assert not engine.preview_sounds(timestamp_ms=1.0)
@@ -179,16 +200,25 @@ def test_tones_only_mode_plays_no_speech(tmp_path: Path) -> None:
     backend = MockAudioBackend()
     engine = AudioWarningEngine(backend=backend, voice_enabled=False)
     dispatcher = AlertDispatcher(
-        audio_engine=engine, settings_store=AudioSettingsStore(settings_file=tmp_path / "settings.json"),
+        audio_engine=engine,
+        settings_store=AudioSettingsStore(settings_file=tmp_path / "settings.json"),
     )
     try:
-        dispatcher.dispatch(_transition(AlertState.WARNING, ReasonCode.PERSISTENT_DISTRACTION, 1000.0),
-                            current_state=AlertState.WARNING, timestamp_ms=1000.0)
+        dispatcher.dispatch(
+            _transition(AlertState.WARNING, ReasonCode.PERSISTENT_DISTRACTION, 1000.0),
+            current_state=AlertState.WARNING,
+            timestamp_ms=1000.0,
+        )
         assert _wait_until(lambda: len(backend.played_files) >= 1 and not backend.is_playing())
         recovery = AlertTransition(
-            timestamp_ms=3000.0, previous_state=AlertState.WARNING, new_state=AlertState.NORMAL, severity=0,
+            timestamp_ms=3000.0,
+            previous_state=AlertState.WARNING,
+            new_state=AlertState.NORMAL,
+            severity=0,
             reason=ExplainableReason(code=ReasonCode.ALERT_NORMAL, message="ok"),
-            reason_code=ReasonCode.ALERT_NORMAL.value, is_recovery=True, alert_active=False,
+            reason_code=ReasonCode.ALERT_NORMAL.value,
+            is_recovery=True,
+            alert_active=False,
         )
         dispatcher.dispatch(recovery, current_state=AlertState.NORMAL, timestamp_ms=3000.0)
         time.sleep(0.2)
@@ -197,7 +227,10 @@ def test_tones_only_mode_plays_no_speech(tmp_path: Path) -> None:
         assert engine.preview_sounds(timestamp_ms=5000.0)
         assert _wait_until(lambda: len(backend.played_files) >= 5 and not backend.is_playing(), timeout_sec=5.0)
         assert [p.name for p in backend.played_files][1:] == [
-            "attention_tone.wav", "warning_tone.wav", "critical_tone.wav", "system_tone.wav",
+            "attention_tone.wav",
+            "warning_tone.wav",
+            "critical_tone.wav",
+            "system_tone.wav",
         ]
     finally:
         dispatcher.shutdown()
@@ -205,12 +238,12 @@ def test_tones_only_mode_plays_no_speech(tmp_path: Path) -> None:
 
 def test_live_monitor_uses_beeps_only(tmp_path: Path, monkeypatch) -> None:
     # Imported through the service test module, which loads the services package in a working order.
+    import backend.app.services.local_monitoring_service as service_module
     from backend.tests.test_local_monitoring_service import (
         LocalMonitoringConfig,
         LocalMonitoringService,
         ProfileStore,
     )
-    import backend.app.services.local_monitoring_service as service_module
 
     created = []
 

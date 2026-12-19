@@ -69,7 +69,9 @@ function compareAlertsDeterministic(a: ChainAlertInput, b: ChainAlertInput): num
  * Format the first 8 hex characters of a SHA-256 hash as `xxxx-xxxx`.
  */
 export function formatShortCode(finalHash: string): string {
-  const clean = String(finalHash || "").trim().toLowerCase();
+  const clean = String(finalHash || "")
+    .trim()
+    .toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(clean)) {
     throw new Error("Invalid SHA-256 hex digest for shortCode formatting.");
   }
@@ -117,7 +119,9 @@ export function verifyChain(
   alerts: readonly ChainAlertInput[],
   expectedFinalHash: string
 ): VerifyChainResult {
-  const normalizedExpected = String(expectedFinalHash || "").trim().toLowerCase();
+  const normalizedExpected = String(expectedFinalHash || "")
+    .trim()
+    .toLowerCase();
   const rebuilt = buildChain(summary, alerts);
 
   if (!/^[0-9a-f]{64}$/.test(normalizedExpected)) {
@@ -133,8 +137,7 @@ export function verifyChain(
   const computedBuf = Buffer.from(rebuilt.finalHash, "utf8");
   const expectedBuf = Buffer.from(normalizedExpected, "utf8");
   const matches =
-    computedBuf.length === expectedBuf.length &&
-    crypto.timingSafeEqual(computedBuf, expectedBuf);
+    computedBuf.length === expectedBuf.length && crypto.timingSafeEqual(computedBuf, expectedBuf);
 
   return {
     valid: matches,

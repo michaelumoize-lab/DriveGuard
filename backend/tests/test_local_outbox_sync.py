@@ -352,11 +352,7 @@ def test_outbox_routes_enforced_by_loopback_guard(monkeypatch: pytest.MonkeyPatc
 
     # 3. Blocked with X-Forwarded-For proxy header or non-loopback Origin
     for method, url, payload in routes:
-        res_xff = local_client.request(
-            method, url, json=payload, headers={"X-Forwarded-For": "127.0.0.1"}
-        )
+        res_xff = local_client.request(method, url, json=payload, headers={"X-Forwarded-For": "127.0.0.1"})
         assert res_xff.status_code == 403
-        res_origin = local_client.request(
-            method, url, json=payload, headers={"Origin": "https://evil.example.com"}
-        )
+        res_origin = local_client.request(method, url, json=payload, headers={"Origin": "https://evil.example.com"})
         assert res_origin.status_code == 403

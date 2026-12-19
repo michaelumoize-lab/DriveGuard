@@ -15,8 +15,8 @@
  * - 2D Profile Fallback when extreme yaw occurs
  */
 
-import { HeadPoseResult, NormalizedLandmark, PoseZone } from "./types";
-import { Point2D } from "./ear";
+import { type HeadPoseResult, type NormalizedLandmark, PoseZone } from "./types";
+import { type Point2D } from "./ear";
 
 export const SOLVEPNP_LANDMARK_INDICES = [1, 152, 33, 263, 61, 291, 6, 10] as const;
 export const RIGID_SOLVEPNP_INDICES = [0, 2, 3, 6, 7] as const; // indices into CANONICAL_3D_FACE_POINTS (1, 33, 263, 6, 10)
@@ -33,8 +33,10 @@ export const CANONICAL_3D_FACE_POINTS: readonly [number, number, number][] = [
 ];
 
 const CANONICAL_EYE_WIDTH_MM = CANONICAL_3D_FACE_POINTS[3][0] - CANONICAL_3D_FACE_POINTS[2][0]; // 86.6 mm
-const FALLBACK_K_EYE_NOSE = (CANONICAL_3D_FACE_POINTS[2][2] - CANONICAL_3D_FACE_POINTS[0][2]) / CANONICAL_EYE_WIDTH_MM;
-const FALLBACK_K_SELLION_NOSE = (CANONICAL_3D_FACE_POINTS[6][2] - CANONICAL_3D_FACE_POINTS[0][2]) / CANONICAL_EYE_WIDTH_MM;
+const FALLBACK_K_EYE_NOSE =
+  (CANONICAL_3D_FACE_POINTS[2][2] - CANONICAL_3D_FACE_POINTS[0][2]) / CANONICAL_EYE_WIDTH_MM;
+const FALLBACK_K_SELLION_NOSE =
+  (CANONICAL_3D_FACE_POINTS[6][2] - CANONICAL_3D_FACE_POINTS[0][2]) / CANONICAL_EYE_WIDTH_MM;
 
 const FALLBACK_MIN_EYE_SPAN_PX = 10.0;
 const FALLBACK_MIN_FACE_HEIGHT_PX = 15.0;
@@ -170,7 +172,11 @@ export function buildNeutralMatrix(
 ): number[][] {
   if (neutralRotMat && isValidRotationMatrix(neutralRotMat)) {
     let mat = neutralRotMat.map((r) => [...r]);
-    if (neutralIsMirrored !== undefined && neutralIsMirrored !== null && Boolean(neutralIsMirrored) !== Boolean(isMirrored)) {
+    if (
+      neutralIsMirrored !== undefined &&
+      neutralIsMirrored !== null &&
+      Boolean(neutralIsMirrored) !== Boolean(isMirrored)
+    ) {
       // Conjugation by M = diag(-1, 1, 1): R' = M @ R @ M
       const M = [
         [-1, 0, 0],
@@ -296,7 +302,9 @@ export function classifyPoseZone(
       ? hysteresisDeg
       : dashboardHysteresisDeg;
   const dashH = currentZone === PoseZone.DASHBOARD ? dashHyst : 0.0;
-  const dashB = Number.isFinite(dashboardPitchDeg) ? dashboardPitchDeg : DEFAULT_DASHBOARD_PITCH_DEG;
+  const dashB = Number.isFinite(dashboardPitchDeg)
+    ? dashboardPitchDeg
+    : DEFAULT_DASHBOARD_PITCH_DEG;
   if (relPitch <= dashB + dashH && Math.abs(relYaw) < 16.0) {
     return PoseZone.DASHBOARD;
   }
@@ -339,12 +347,18 @@ export function estimate2DProfileFallbackYaw(
   }
 
   const faceHeightY = chinPt.y - sellionPt.y;
-  if (!(sellionPt.y < nosePt.y && nosePt.y < chinPt.y) || faceHeightY < FALLBACK_MIN_FACE_HEIGHT_PX) {
+  if (
+    !(sellionPt.y < nosePt.y && nosePt.y < chinPt.y) ||
+    faceHeightY < FALLBACK_MIN_FACE_HEIGHT_PX
+  ) {
     return null;
   }
 
   const noseSellionDx = sellionPt.x - nosePt.x;
-  if (Math.abs(noseSellionDx) >= 0.15 * frameWidth || Math.abs(noseSellionDx) >= 1.2 * faceHeightY) {
+  if (
+    Math.abs(noseSellionDx) >= 0.15 * frameWidth ||
+    Math.abs(noseSellionDx) >= 1.2 * faceHeightY
+  ) {
     return null;
   }
 
@@ -360,9 +374,13 @@ export function estimate2DProfileFallbackYaw(
   const sellionRatio = (sellionPt.x - leftEyePt.x) / eyeSpanX;
 
   if (noseRatio < FALLBACK_NOSE_RATIO_MIN || noseRatio > FALLBACK_NOSE_RATIO_MAX) return null;
-  if (sellionRatio < FALLBACK_SELLION_RATIO_MIN || sellionRatio > FALLBACK_SELLION_RATIO_MAX) return null;
+  if (sellionRatio < FALLBACK_SELLION_RATIO_MIN || sellionRatio > FALLBACK_SELLION_RATIO_MAX)
+    return null;
 
-  if (noseRatio >= FALLBACK_NOSE_RATIO_TRIGGER_LOW && noseRatio <= FALLBACK_NOSE_RATIO_TRIGGER_HIGH) {
+  if (
+    noseRatio >= FALLBACK_NOSE_RATIO_TRIGGER_LOW &&
+    noseRatio <= FALLBACK_NOSE_RATIO_TRIGGER_HIGH
+  ) {
     return null;
   }
 
@@ -388,7 +406,10 @@ export function estimate2DProfileFallbackYaw(
  * Exact 3x3 symmetric Jacobi eigendecomposition returning eigenvalues and orthonormal
  * right-handed eigenvectors sorted in descending eigenvalue order (lambda_0 >= lambda_1 >= lambda_2).
  */
-function jacobiEigen3x3(sym: number[][]): { values: [number, number, number]; vectors: number[][] } {
+function jacobiEigen3x3(sym: number[][]): {
+  values: [number, number, number];
+  vectors: number[][];
+} {
   const A = sym.map((r) => [...r]);
   const V: number[][] = [
     [1, 0, 0],
@@ -406,9 +427,7 @@ function jacobiEigen3x3(sym: number[][]): { values: [number, number, number]; ve
 
         const tau = (A[q][q] - A[p][p]) / (2.0 * apq);
         const t =
-          tau >= 0
-            ? 1.0 / (tau + Math.hypot(1.0, tau))
-            : -1.0 / (-tau + Math.hypot(1.0, tau));
+          tau >= 0 ? 1.0 / (tau + Math.hypot(1.0, tau)) : -1.0 / (-tau + Math.hypot(1.0, tau));
         const c = 1.0 / Math.hypot(1.0, t);
         const s = t * c;
 
@@ -497,11 +516,7 @@ function solveRigidRotationFrom3DLandmarks(
     ]);
 
     // Observed point Q (scaled to pixel space; MediaPipe z shares x/width scale)
-    Q.push([
-      (lm.x - 0.5) * frameWidth,
-      (lm.y - 0.5) * frameHeight,
-      lm.z * frameWidth,
-    ]);
+    Q.push([(lm.x - 0.5) * frameWidth, (lm.y - 0.5) * frameHeight, lm.z * frameWidth]);
   }
 
   // Compute centroids
@@ -705,14 +720,7 @@ export function estimateHeadPose(
       }
 
       const approxRelYaw = approxAbsYaw - effNeutralYaw;
-      const fallbackZone = classifyPoseZone(
-        0.0,
-        approxRelYaw,
-        0.0,
-        0.0,
-        0.0,
-        currentZone
-      );
+      const fallbackZone = classifyPoseZone(0.0, approxRelYaw, 0.0, 0.0, 0.0, currentZone);
 
       if (fallbackZone === PoseZone.CENTER) {
         return invalidResult;
@@ -809,5 +817,3 @@ export function estimateHeadPose(
 
 export { estimateHeadPose as estimateHeadPoseFromLandmarks };
 export { classifyPoseZone as classifyCockpitZone };
-
-

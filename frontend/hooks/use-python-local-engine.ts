@@ -18,7 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LOCAL_FASTAPI_URL, LOCAL_FASTAPI_WS_URL } from "@/lib/fastapi-url";
 import {
   normalizeLocalTelemetryPayload,
-  PythonReconcileOutcome,
+  type PythonReconcileOutcome,
   reconcilePythonProfileWithServer,
 } from "@/lib/monitor/engine-adapter";
 import { TelemetryWatchdog } from "@/lib/monitor/telemetry-watchdog";
@@ -117,34 +117,31 @@ export function usePythonLocalEngine(options: UsePythonLocalEngineOptions = {}) 
     onErrorRef.current = onError;
   }, [onTelemetry, onSafetyEvent, onCalibration, onError]);
 
-  const closeWebSocket = useCallback(
-    (clearStatusPoller = true) => {
-      if (wsReconnectTimerRef.current !== null) {
-        clearTimeout(wsReconnectTimerRef.current);
-        wsReconnectTimerRef.current = null;
-      }
-      if (clearStatusPoller && statusPollIntervalRef.current !== null) {
-        clearInterval(statusPollIntervalRef.current);
-        statusPollIntervalRef.current = null;
-      }
-      const ws = wsRef.current;
-      wsRef.current = null;
-      if (ws) {
-        try {
-          ws.onopen = null;
-          ws.onmessage = null;
-          ws.onerror = null;
-          ws.onclose = null;
-          if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-            ws.close();
-          }
-        } catch {
-          // ignore close errors
+  const closeWebSocket = useCallback((clearStatusPoller = true) => {
+    if (wsReconnectTimerRef.current !== null) {
+      clearTimeout(wsReconnectTimerRef.current);
+      wsReconnectTimerRef.current = null;
+    }
+    if (clearStatusPoller && statusPollIntervalRef.current !== null) {
+      clearInterval(statusPollIntervalRef.current);
+      statusPollIntervalRef.current = null;
+    }
+    const ws = wsRef.current;
+    wsRef.current = null;
+    if (ws) {
+      try {
+        ws.onopen = null;
+        ws.onmessage = null;
+        ws.onerror = null;
+        ws.onclose = null;
+        if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+          ws.close();
         }
+      } catch {
+        // ignore close errors
       }
-    },
-    []
-  );
+    }
+  }, []);
 
   const reconcileProfile = useCallback(async (): Promise<PythonReconcileOutcome> => {
     const outcome = await reconcilePythonProfileWithServer({

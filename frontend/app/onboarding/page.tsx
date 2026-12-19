@@ -27,9 +27,7 @@ export default async function OnboardingPage() {
   const browserProfile = mapDriverProfileData(
     driverProfiles.find((p) => p.engineType === "BROWSER")
   );
-  const pythonProfile = mapDriverProfileData(
-    driverProfiles.find((p) => p.engineType === "PYTHON")
-  );
+  const pythonProfile = mapDriverProfileData(driverProfiles.find((p) => p.engineType === "PYTHON"));
 
   return (
     <OnboardingWizard

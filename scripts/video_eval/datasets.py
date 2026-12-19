@@ -189,7 +189,12 @@ def load_annotations(path: Optional[Path]) -> Dict[str, List[LabelSegment]]:
     for i, row in enumerate(rows, start=2):
         try:
             video = Path(str(row["video"]).strip()).stem.lower()
-            seg = LabelSegment(float(row["start_s"]), float(row["end_s"]), str(row["label"]).strip().upper(), str(row.get("note") or "").strip())
+            seg = LabelSegment(
+                float(row["start_s"]),
+                float(row["end_s"]),
+                str(row["label"]).strip().upper(),
+                str(row.get("note") or "").strip(),
+            )
         except (KeyError, ValueError) as exc:
             raise ValueError(f"{path} line {i}: expected video,start_s,end_s,label[,note] ({exc})") from exc
         if seg.end_s <= seg.start_s:
@@ -246,13 +251,22 @@ def discover_yawdd(root: Path, annotations: Optional[Dict[str, List[LabelSegment
             if kind.startswith("normal") and not has_yawns:
                 jobs.append(VideoJob(video, kind, "calibrate", "NORMAL_DRIVING", "angled", meta, ann))
             elif kind.startswith("talking") and not has_yawns:
-                jobs.append(VideoJob(video, kind, "use_profile" if has_normal else "none", "TALKING", "angled", meta, ann))
+                jobs.append(
+                    VideoJob(video, kind, "use_profile" if has_normal else "none", "TALKING", "angled", meta, ann)
+                )
             else:
                 # Yawning clips also contain talking/neutral time; only annotated spans are scored.
                 jobs.append(
                     VideoJob(
-                        video, kind, "use_profile" if has_normal else "none", None, "angled", meta, ann,
-                        gap_label="EXCLUDE", needs_annotation=not ann,
+                        video,
+                        kind,
+                        "use_profile" if has_normal else "none",
+                        None,
+                        "angled",
+                        meta,
+                        ann,
+                        gap_label="EXCLUDE",
+                        needs_annotation=not ann,
                     )
                 )
         plans.append(ParticipantPlan(subject, jobs))
@@ -263,7 +277,19 @@ def discover_yawdd(root: Path, annotations: Optional[Dict[str, List[LabelSegment
         plans.append(
             ParticipantPlan(
                 f"dash_{safe_id(video.stem)}",
-                [VideoJob(video, "dash", "calibrate", None, "webcam", meta, ann, gap_label="EXCLUDE", needs_annotation=not ann)],
+                [
+                    VideoJob(
+                        video,
+                        "dash",
+                        "calibrate",
+                        None,
+                        "webcam",
+                        meta,
+                        ann,
+                        gap_label="EXCLUDE",
+                        needs_annotation=not ann,
+                    )
+                ],
             )
         )
     return plans

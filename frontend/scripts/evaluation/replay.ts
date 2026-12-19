@@ -21,10 +21,14 @@
  * Used by scripts/evaluate-study.ts (G2 / G11) and scripts/analyze-browser-recording.ts.
  */
 
-import { AlertStateManager, AlertTransition, ManagedAlertState } from "../../lib/ai/alert-state-manager";
+import {
+  AlertStateManager,
+  type AlertTransition,
+  type ManagedAlertState,
+} from "../../lib/ai/alert-state-manager";
 import { BlinkKinematicsDetector } from "../../lib/ai/blink-detector";
 import { SignalConfidenceEvaluator } from "../../lib/ai/confidence";
-import { DecisionEngine, SensitivityLevel } from "../../lib/ai/decision-engine";
+import { DecisionEngine, type SensitivityLevel } from "../../lib/ai/decision-engine";
 import { isBinocularClosed } from "../../lib/ai/ear";
 import { YawnDetector } from "../../lib/ai/mar";
 import {
@@ -35,9 +39,9 @@ import {
 import { computeOcularTrackingViable, TemporalAnalyzer } from "../../lib/ai/temporal-analyzer";
 import {
   BlinkState,
-  DriverFeatures,
-  DrowsinessState,
-  NormalizedLandmark,
+  type DriverFeatures,
+  type DrowsinessState,
+  type NormalizedLandmark,
   PoseZone,
 } from "../../lib/ai/types";
 import type { OpticalFrameQuality } from "../../types/camera";
@@ -196,11 +200,17 @@ export function replaySession(rows: ReplayInputRow[], config: ReplayConfig): Rep
   const scale = config.closureThresholdScale ?? 1.0;
   const isFixed = config.thresholdMode === "fixed";
 
-  const hasRecordedP80 = rows.some((r) => typeof r.perclos_threshold === "number" && r.perclos_threshold > 0);
+  const hasRecordedP80 = rows.some(
+    (r) => typeof r.perclos_threshold === "number" && r.perclos_threshold > 0
+  );
   const estimatedOpen = !isFixed && !hasRecordedP80 ? estimateOpenEarMedian(rows) : null;
   const estimatedP80 =
     estimatedOpen !== null
-      ? computePerclosP80Threshold(estimatedOpen, Number.POSITIVE_INFINITY, POPULATION_CLOSED_FRACTION)
+      ? computePerclosP80Threshold(
+          estimatedOpen,
+          Number.POSITIVE_INFINITY,
+          POPULATION_CLOSED_FRACTION
+        )
       : null;
   const perclosLineSource: ReplayResult["perclosLineSource"] = isFixed
     ? "fixed"
@@ -249,12 +259,13 @@ export function replaySession(rows: ReplayInputRow[], config: ReplayConfig): Rep
       const gap = recReopen > recThr ? recReopen - recThr : DEFAULT_REOPEN_GAP;
       closure = (recThr > 0 ? recThr : DEFAULT_FIXED_CLOSURE_THRESHOLD) * scale;
       reopen = closure + gap;
-      const p80 = hasRecordedP80 ? num(r.perclos_threshold, closure) : estimatedP80 ?? closure;
+      const p80 = hasRecordedP80 ? num(r.perclos_threshold, closure) : (estimatedP80 ?? closure);
       perclosLine = Math.min(closure, p80);
     }
 
     // 2. Blink-threshold latching (never change thresholds during an in-flight blink)
-    const inFlight = blinkDetector.state !== BlinkState.OPEN && blinkDetector.state !== BlinkState.UNCERTAIN_GAP;
+    const inFlight =
+      blinkDetector.state !== BlinkState.OPEN && blinkDetector.state !== BlinkState.UNCERTAIN_GAP;
     if (!inFlight || activeThr === null) {
       if (!activeThr || activeThr.closure !== closure || activeThr.reopen !== reopen) {
         activeThr = { closure, reopen };
@@ -277,12 +288,24 @@ export function replaySession(rows: ReplayInputRow[], config: ReplayConfig): Rep
     const blink = blinkDetector.update(earL, earR, earW, ts, earValid, earC, earValid, earValid);
 
     // 5. PERCLOS (P80 line, or the fixed threshold in baseline mode)
-    const perclos = perclosCalc.update(ts, earValid ? earW < perclosLine : null, hasFace && ocularAllowed, earValid);
+    const perclos = perclosCalc.update(
+      ts,
+      earValid ? earW < perclosLine : null,
+      hasFace && ocularAllowed,
+      earValid
+    );
 
     // 6. Yawn
     const zone = hasFace ? toPoseZone(r.pose_zone) : PoseZone.UNKNOWN;
     const lookingAway = zone !== PoseZone.CENTER && zone !== PoseZone.UNKNOWN;
-    const mar = yawnDetector.update(hasFace ? makeMarLandmarks(num(r.mar, 0)) : [], ts, 1.0, hasFace, true, lookingAway);
+    const mar = yawnDetector.update(
+      hasFace ? makeMarLandmarks(num(r.mar, 0)) : [],
+      ts,
+      1.0,
+      hasFace,
+      true,
+      lookingAway
+    );
 
     const features: DriverFeatures = {
       timestampMs: ts,
@@ -327,7 +350,12 @@ export function replaySession(rows: ReplayInputRow[], config: ReplayConfig): Rep
       isCalibrating: false,
     });
     const isOpticalViable = hasFace && (!quality || quality.overallQuality !== "SEVERELY_DEGRADED");
-    const ocularViable = computeOcularTrackingViable(features, confidence.ocularViable, isCalibratedFrame, isOpticalViable);
+    const ocularViable = computeOcularTrackingViable(
+      features,
+      confidence.ocularViable,
+      isCalibratedFrame,
+      isOpticalViable
+    );
     const temporal = temporalAnalyzer.update(features, confidence.isReliable, ocularViable);
     const decision = decisionEngine.evaluate(temporal, confidence);
     const transition = alertManager.update(decision, temporal);

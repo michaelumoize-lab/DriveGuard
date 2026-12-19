@@ -14,14 +14,14 @@ Phase 3 Verification Tests: MediaPipe VIDEO Mode, Temporal Landmark Tracking & S
 """
 
 import unittest
-import numpy as np
+
 import cv2
+import numpy as np
 
 from backend.app.ai.legacy.landmarker import DriveGuardFaceLandmarker
 
 
 class TestMediaPipeVideoPhase3(unittest.IsolatedAsyncioTestCase):
-
     def setUp(self):
         # Create a synthetic 640x480 test image (BGR)
         self.frame = np.zeros((480, 640, 3), dtype=np.uint8)
@@ -107,12 +107,6 @@ class TestMediaPipeVideoPhase3(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(diag["inference_exceptions_count"], 0)
 
         lm.close()
-
-
-
-
-
-
 
 
 if __name__ == "__main__":

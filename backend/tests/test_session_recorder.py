@@ -6,13 +6,13 @@ from __future__ import annotations
 
 import csv
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 
-from backend.app.camera.session_recorder import SessionRecorder, CSV_COLUMNS
+from backend.app.camera.session_recorder import CSV_COLUMNS, SessionRecorder
 
 
 class TestSessionRecorder(unittest.TestCase):
@@ -148,7 +148,9 @@ class TestSessionRecorder(unittest.TestCase):
 
         from backend.app.camera.session_recorder import video_frame_index
 
-        recorder = SessionRecorder(base_dir=self.base_path, session_id="small", frame_width=1280, frame_height=720, fps=30.0)
+        recorder = SessionRecorder(
+            base_dir=self.base_path, session_id="small", frame_width=1280, frame_height=720, fps=30.0
+        )
         self.assertEqual((recorder.video_width, recorder.video_height, recorder.video_fps), (640, 360, 15.0))
         self.assertTrue(recorder.start())
         t0 = 0.0
@@ -185,10 +187,13 @@ class TestSessionRecorder(unittest.TestCase):
             gate.wait(5.0)  # writer stuck until the frames have been recorded
             real_worker(writer, q)
 
-        with mock.patch.object(sr, "VIDEO_QUEUE_MAX", 3), mock.patch.object(
-            sr.SessionRecorder, "_video_worker", staticmethod(slow_worker)
+        with (
+            mock.patch.object(sr, "VIDEO_QUEUE_MAX", 3),
+            mock.patch.object(sr.SessionRecorder, "_video_worker", staticmethod(slow_worker)),
         ):
-            recorder = sr.SessionRecorder(base_dir=self.base_path, session_id="slow", frame_width=160, frame_height=120, fps=30.0)
+            recorder = sr.SessionRecorder(
+                base_dir=self.base_path, session_id="slow", frame_width=160, frame_height=120, fps=30.0
+            )
             self.assertTrue(recorder.start())
             start = time.perf_counter()
             timestamps = [i * 100.0 for i in range(20)]

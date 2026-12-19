@@ -72,8 +72,14 @@ def render_camera_lost_frame(last_frame: np.ndarray, lost_sec: float, warn: bool
     draw_text(canvas, title, cx, cy - size(30), size(64), RED, "display", "center")
     draw_text(canvas, note, cx, cy + size(30), size(26), TEXT, "semibold", "center")
     draw_text(
-        canvas, f"No picture for {int(lost_sec)} s. Check the camera or phone connection.",
-        cx, cy + size(80), size(22), MUTED, "regular", "center",
+        canvas,
+        f"No picture for {int(lost_sec)} s. Check the camera or phone connection.",
+        cx,
+        cy + size(80),
+        size(22),
+        MUTED,
+        "regular",
+        "center",
     )
     return canvas
 

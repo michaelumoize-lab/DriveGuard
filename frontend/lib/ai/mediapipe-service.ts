@@ -132,7 +132,10 @@ export class MediaPipeService {
             });
             this._activeDelegate = "GPU";
           } catch (gpuErr) {
-            console.warn("[MediaPipe] GPU delegate initialization failed, falling back to CPU:", gpuErr);
+            console.warn(
+              "[MediaPipe] GPU delegate initialization failed, falling back to CPU:",
+              gpuErr
+            );
             selectedDelegate = "CPU";
           }
         }
@@ -174,7 +177,10 @@ export class MediaPipeService {
    * "no face in view": `ok` (result may hold zero faces), `not-ready` (video has no frame yet),
    * or `error` (landmarker missing or MediaPipe threw).
    */
-  public detectForVideoResult(videoElement: HTMLVideoElement, timestampMs: number): VideoDetectionOutcome {
+  public detectForVideoResult(
+    videoElement: HTMLVideoElement,
+    timestampMs: number
+  ): VideoDetectionOutcome {
     if (
       !videoElement ||
       videoElement.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
@@ -188,10 +194,7 @@ export class MediaPipeService {
     }
 
     try {
-      const monotonicTs = enforceMonotonicVideoTimestamp(
-        timestampMs,
-        this._lastVideoTimestampMs
-      );
+      const monotonicTs = enforceMonotonicVideoTimestamp(timestampMs, this._lastVideoTimestampMs);
       this._lastVideoTimestampMs = monotonicTs;
       return { status: "ok", result: this._landmarker.detectForVideo(videoElement, monotonicTs) };
     } catch (err) {
@@ -200,7 +203,10 @@ export class MediaPipeService {
   }
 
   /** Legacy form: `null` for not-ready AND for failures. Prefer `detectForVideoResult`. */
-  public detectForVideo(videoElement: HTMLVideoElement, timestampMs: number): FaceLandmarkerResult | null {
+  public detectForVideo(
+    videoElement: HTMLVideoElement,
+    timestampMs: number
+  ): FaceLandmarkerResult | null {
     const outcome = this.detectForVideoResult(videoElement, timestampMs);
     if (outcome.status === "error") {
       console.warn("[MediaPipe] detectForVideo frame skipped:", outcome.error);

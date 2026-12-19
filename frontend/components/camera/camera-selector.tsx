@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { CameraDevice } from "@/types/camera";
+import { type CameraDevice } from "@/types/camera";
 import { Camera, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 

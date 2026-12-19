@@ -32,7 +32,7 @@ interface LandingHeaderAuthProps {
  */
 function useEffectiveUser(user?: LandingHeaderUser | null) {
   const { data: clientSession, isPending, error } = useSession();
-  return isPending || error ? user ?? null : clientSession?.user ?? null;
+  return isPending || error ? (user ?? null) : (clientSession?.user ?? null);
 }
 
 const primaryCtaClass =
@@ -62,7 +62,10 @@ export function LandingHeaderAuth({ user, compact = false }: LandingHeaderAuthPr
         >
           <LayoutDashboard className="size-3.5" aria-hidden="true" />
           <span className={compact ? "hidden sm:inline" : undefined}>Dashboard</span>
-          <ArrowRight className={`size-3.5 ${compact ? "hidden sm:block" : ""}`} aria-hidden="true" />
+          <ArrowRight
+            className={`size-3.5 ${compact ? "hidden sm:block" : ""}`}
+            aria-hidden="true"
+          />
         </Link>
       ) : (
         <Link
@@ -94,13 +97,21 @@ export function LandingMobileMenuActions({
   return (
     <div className="sm:hidden mt-2 flex items-center gap-2 border-t border-border pt-3">
       {isAuthenticated ? (
-        <Link href="/dashboard" onClick={onNavigate} className={`flex-1 justify-center ${primaryCtaClass}`}>
+        <Link
+          href="/dashboard"
+          onClick={onNavigate}
+          className={`flex-1 justify-center ${primaryCtaClass}`}
+        >
           <LayoutDashboard className="size-3.5" aria-hidden="true" />
           <span>Open dashboard</span>
           <ArrowRight className="size-3.5" aria-hidden="true" />
         </Link>
       ) : (
-        <Link href="/auth/sign-in" onClick={onNavigate} className={`flex-1 justify-center ${signInCtaClass}`}>
+        <Link
+          href="/auth/sign-in"
+          onClick={onNavigate}
+          className={`flex-1 justify-center ${signInCtaClass}`}
+        >
           <LogIn className="size-3.5" aria-hidden="true" />
           <span>Sign In</span>
         </Link>

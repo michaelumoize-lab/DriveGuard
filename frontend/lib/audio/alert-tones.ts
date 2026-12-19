@@ -78,8 +78,7 @@ export function renderAlertTone(name: AlertToneName, tailSilenceMs = 0): Float32
 
     for (let i = 0; i < count; i++) {
       const t = (i * durationSec) / count;
-      let value =
-        Math.sin(2 * Math.PI * freq * t) + 0.25 * Math.sin(2 * Math.PI * freq * 2 * t);
+      let value = Math.sin(2 * Math.PI * freq * t) + 0.25 * Math.sin(2 * Math.PI * freq * 2 * t);
       if (i < attack) value *= i / (attack - 1);
       value *= Math.exp((-decay * t) / durationSec);
       const fromEnd = count - 1 - i;

@@ -32,12 +32,14 @@ import numpy as np
 from backend.app.camera.dashboard.drawing import CanvasGeometry
 from backend.app.camera.dashboard.panels import draw_detailed_panels, draw_ear_trace
 from backend.app.camera.dashboard.state import DashboardState
-from backend.app.camera.dashboard.status import StatusCard, status_card_for_frame, read_preset_limits
+from backend.app.camera.dashboard.status import StatusCard, read_preset_limits, status_card_for_frame
 from backend.app.camera.dashboard.theme import LIVE_HOTKEYS, R_VIDEO
 from backend.app.camera.dashboard.video_tile import draw_help, draw_video_tile
 
 
-def prepare_frame_state(frame_res: Any, options: Any, state: Optional[DashboardState], layout: str) -> Tuple[DashboardState, CanvasGeometry]:
+def prepare_frame_state(
+    frame_res: Any, options: Any, state: Optional[DashboardState], layout: str
+) -> Tuple[DashboardState, CanvasGeometry]:
     """Shared per-frame setup: history update, and cache reset when the window size or view changes."""
     state = state if state is not None else DashboardState()
     state.update(frame_res)

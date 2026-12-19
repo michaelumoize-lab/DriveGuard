@@ -58,8 +58,7 @@ export interface NormalizedSessionEndParams {
 }
 
 export type SessionEndOutcome =
-  | { status: 200; deduplicated: boolean; session: unknown }
-  | { status: 400 | 404; error: string };
+  { status: 200; deduplicated: boolean; session: unknown } | { status: 400 | 404; error: string };
 
 export interface SessionEndDbClient {
   finalizeSession(
@@ -161,26 +160,16 @@ const defaultPrismaSessionEndDb: SessionEndDbClient = {
           status: "COMPLETED",
           finalizeToken: params.finalizeToken ?? existing.finalizeToken,
           endedAt: params.endedAt,
-          durationSeconds: Math.max(
-            existing.durationSeconds,
-            Math.round(params.durationSeconds)
-          ),
+          durationSeconds: Math.max(existing.durationSeconds, Math.round(params.durationSeconds)),
           averageFps: params.averageFps > 0 ? params.averageFps : existing.averageFps,
           averageLatencyMs:
-            params.averageLatencyMs > 0
-              ? params.averageLatencyMs
-              : existing.averageLatencyMs,
+            params.averageLatencyMs > 0 ? params.averageLatencyMs : existing.averageLatencyMs,
           averagePerclosPct:
-            params.averagePerclosPct > 0
-              ? params.averagePerclosPct
-              : existing.averagePerclosPct,
+            params.averagePerclosPct > 0 ? params.averagePerclosPct : existing.averagePerclosPct,
           maxPerclosPct: Math.max(existing.maxPerclosPct || 0, params.maxPerclosPct),
-          totalBlinks:
-            params.totalBlinks > 0 ? params.totalBlinks : existing.totalBlinks,
+          totalBlinks: params.totalBlinks > 0 ? params.totalBlinks : existing.totalBlinks,
           averageBlinkRate:
-            params.averageBlinkRate > 0
-              ? params.averageBlinkRate
-              : existing.averageBlinkRate,
+            params.averageBlinkRate > 0 ? params.averageBlinkRate : existing.averageBlinkRate,
           normalFramesCount: Math.max(
             existing.normalFramesCount,
             Math.round(params.normalFramesCount)
@@ -197,17 +186,13 @@ const defaultPrismaSessionEndDb: SessionEndDbClient = {
             existing.mirrorSuppressions,
             Math.round(params.mirrorSuppressions)
           ),
-          attentionSeconds:
-            params.aggregates.attentionSeconds ?? existing.attentionSeconds,
+          attentionSeconds: params.aggregates.attentionSeconds ?? existing.attentionSeconds,
           warningSeconds: params.aggregates.warningSeconds ?? existing.warningSeconds,
-          criticalSeconds:
-            params.aggregates.criticalSeconds ?? existing.criticalSeconds,
-          degradedSeconds:
-            params.aggregates.degradedSeconds ?? existing.degradedSeconds,
+          criticalSeconds: params.aggregates.criticalSeconds ?? existing.criticalSeconds,
+          degradedSeconds: params.aggregates.degradedSeconds ?? existing.degradedSeconds,
           yawnCount: params.aggregates.yawnCount ?? existing.yawnCount,
           offRoadSeconds: params.aggregates.offRoadSeconds ?? existing.offRoadSeconds,
-          avgQualityScore:
-            params.aggregates.avgQualityScore ?? existing.avgQualityScore,
+          avgQualityScore: params.aggregates.avgQualityScore ?? existing.avgQualityScore,
         },
       });
 
@@ -260,9 +245,7 @@ export async function endDrivingSessionForUser(
   } = body;
 
   const trimmedSessionCode =
-    typeof sessionCode === "string" && sessionCode.trim().length > 0
-      ? sessionCode.trim()
-      : null;
+    typeof sessionCode === "string" && sessionCode.trim().length > 0 ? sessionCode.trim() : null;
   const trimmedClientSessionId =
     typeof clientSessionId === "string" && clientSessionId.trim().length > 0
       ? clientSessionId.trim()
@@ -291,14 +274,8 @@ export async function endDrivingSessionForUser(
   const resolvedAvgPerclos = sanitizeNum(averagePerclosPct, 0, 0, 100);
   const resolvedTotalBlinks = Math.max(0, Math.round(sanitizeNum(totalBlinks, 0)));
   const resolvedAvgBlinkRate = Math.max(0, sanitizeNum(averageBlinkRate, 0));
-  const resolvedWarningAlerts = Math.max(
-    0,
-    Math.round(sanitizeNum(warningAlertsCount, 0))
-  );
-  const resolvedMirrorSuppressions = Math.max(
-    0,
-    Math.round(sanitizeNum(mirrorSuppressions, 0))
-  );
+  const resolvedWarningAlerts = Math.max(0, Math.round(sanitizeNum(warningAlertsCount, 0)));
+  const resolvedMirrorSuppressions = Math.max(0, Math.round(sanitizeNum(mirrorSuppressions, 0)));
   const sanitizedAggregates = sanitizeSessionEndAggregates(body, resolvedDuration);
 
   let resolvedEndedAt = new Date();

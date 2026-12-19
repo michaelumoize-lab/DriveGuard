@@ -88,9 +88,7 @@ class TestProfileStoreDG15:
         tmp_files = list(temp_profile_store.storage_dir.glob("*.tmp"))
         assert len(tmp_files) == 0
 
-    def test_path_sanitization_prevents_directory_traversal(
-        self, temp_profile_store: ProfileStore
-    ) -> None:
+    def test_path_sanitization_prevents_directory_traversal(self, temp_profile_store: ProfileStore) -> None:
         """Verify malicious driver IDs cannot escape storage directory or overwrite system files."""
         malicious_ids = [
             "../../etc/passwd",
@@ -103,9 +101,9 @@ class TestProfileStoreDG15:
 
         for bad_id in malicious_ids:
             target_path = temp_profile_store._file_path(bad_id)
-            assert target_path.resolve().is_relative_to(
-                temp_profile_store.storage_dir.resolve()
-            ), f"Path traversal succeeded for {bad_id} -> {target_path}"
+            assert target_path.resolve().is_relative_to(temp_profile_store.storage_dir.resolve()), (
+                f"Path traversal succeeded for {bad_id} -> {target_path}"
+            )
 
             # Ensure save and get operate safely inside storage_dir
             dto = _make_dummy_profile(bad_id)
@@ -158,9 +156,7 @@ class TestProfileStoreDG15:
         assert recovered is not None
         assert recovered.driver_id == driver_id
 
-    def test_stage2_3_rollback_new_profile_preserves_corrupt_quarantine(
-        self, temp_profile_store: ProfileStore
-    ) -> None:
+    def test_stage2_3_rollback_new_profile_preserves_corrupt_quarantine(self, temp_profile_store: ProfileStore) -> None:
         """Stage 2.3: Verify rollback_new_profile unlinks only primary profile and preserves .json.corrupt."""
         driver_id = "driver_rollback_quarantine"
         p = _make_dummy_profile(driver_id)
@@ -184,13 +180,11 @@ class TestProfileStoreDG15:
         assert temp_profile_store.rollback_new_profile(driver_id) is False
         assert corrupt_path.is_file()
 
-    def test_stage2_3_commit_and_activate_success_and_rollback(
-        self, temp_profile_store: ProfileStore
-    ) -> None:
+    def test_stage2_3_commit_and_activate_success_and_rollback(self, temp_profile_store: ProfileStore) -> None:
         """Stage 2.3: Verify runner commit_and_activate_profile coordinates persistence and activation rollback."""
-        from scripts.run_camera_test import commit_and_activate_profile
         from backend.app.ai.profile_adapter import dto_to_profile
         from backend.app.features.feature_extractor import DriverFeatureExtractor
+        from scripts.run_camera_test import commit_and_activate_profile
 
         extractor = DriverFeatureExtractor()
         dto = _make_dummy_profile("driver_tx_success")
@@ -224,6 +218,7 @@ class TestProfileStoreDG15:
 
         orig_set = extractor.set_profile
         try:
+
             def failing_set(*args, **kwargs):
                 raise RuntimeError("Activation pipeline fault")
 
@@ -248,10 +243,10 @@ class TestProfileStoreDG15:
         - Prior valid profile is restored with exact prior content and fingerprint.
         - Quarantined .json.corrupt files are preserved.
         """
-        from scripts.run_camera_test import commit_and_activate_profile
-        from backend.app.ai.profile_adapter import dto_to_profile
         from backend.app.ai.pdbp_calibration import compute_canonical_profile_fingerprint
+        from backend.app.ai.profile_adapter import dto_to_profile
         from backend.app.features.feature_extractor import DriverFeatureExtractor
+        from scripts.run_camera_test import commit_and_activate_profile
 
         driver_id = "driver_replace_fail"
         extractor = DriverFeatureExtractor()
@@ -276,6 +271,7 @@ class TestProfileStoreDG15:
         # 3. Simulate failure during runtime activation of P2
         orig_set = extractor.set_profile
         try:
+
             def failing_set(*args, **kwargs):
                 raise RuntimeError("Hardware activation fault")
 
@@ -319,21 +315,19 @@ class TestProfileStoreDG15:
         with pytest.raises(RuntimeError, match="Rollback failed to restore previous profile"):
             temp_profile_store.rollback_new_profile(driver_id, previous_content="dummy payload")
 
-    def test_stage2_3_deferred_activation_persistence_coordination(
-        self, temp_profile_store: ProfileStore
-    ) -> None:
+    def test_stage2_3_deferred_activation_persistence_coordination(self, temp_profile_store: ProfileStore) -> None:
         """
         Stage 2.3: Verify deferred activation persistence coordination:
         - When queued during blink, safe-latch failure rolls back disk to prior profile exactly once.
         - Uncalibrated deferred activation failure unlinks disk file exactly once.
         """
-        from scripts.run_camera_test import commit_and_activate_profile
-        from backend.app.ai.profile_adapter import dto_to_profile
         from backend.app.ai.pdbp_calibration import compute_canonical_profile_fingerprint
-        from backend.app.features.feature_extractor import DriverFeatureExtractor
+        from backend.app.ai.profile_adapter import dto_to_profile
         from backend.app.features.blink_detector import BlinkState
+        from backend.app.features.feature_extractor import DriverFeatureExtractor
         from backend.app.vision.face_landmarker import FaceLandmarkResult, FaceLandmarkStatus
         from backend.tests.test_features import _generate_synthetic_face_landmarks
+        from scripts.run_camera_test import commit_and_activate_profile
 
         driver_id = "driver_deferred_coordination"
         extractor = DriverFeatureExtractor()
@@ -398,17 +392,15 @@ class TestProfileStoreDG15:
         assert restored_disk.center_ear_median == 0.28
         assert compute_canonical_profile_fingerprint(dto_to_profile(restored_disk)) == p1_fp
 
-    def test_stage2_3_rejects_second_calibration_commit_while_pending(
-        self, temp_profile_store: ProfileStore
-    ) -> None:
+    def test_stage2_3_rejects_second_calibration_commit_while_pending(self, temp_profile_store: ProfileStore) -> None:
         """
         Stage 2.3: Verify that commit_and_activate_profile rejects a second calibration
         commit while another transaction is pending safe-latch activation.
         """
-        from scripts.run_camera_test import commit_and_activate_profile
         from backend.app.ai.profile_adapter import dto_to_profile
-        from backend.app.features.feature_extractor import DriverFeatureExtractor
         from backend.app.features.blink_detector import BlinkState
+        from backend.app.features.feature_extractor import DriverFeatureExtractor
+        from scripts.run_camera_test import commit_and_activate_profile
 
         driver_id = "driver_reject_second"
         extractor = DriverFeatureExtractor()
@@ -441,13 +433,13 @@ class TestProfileStoreDG15:
         Stage 2.3: Verify that cancelling a pending profile via disable_profile() / set_profile(None)
         executes the fingerprint-bound rollback exactly once and restores the previously saved profile.
         """
-        from scripts.run_camera_test import commit_and_activate_profile
-        from backend.app.ai.profile_adapter import dto_to_profile
         from backend.app.ai.pdbp_calibration import compute_canonical_profile_fingerprint
-        from backend.app.features.feature_extractor import DriverFeatureExtractor
+        from backend.app.ai.profile_adapter import dto_to_profile
         from backend.app.features.blink_detector import BlinkState
+        from backend.app.features.feature_extractor import DriverFeatureExtractor
         from backend.app.vision.face_landmarker import FaceLandmarkResult, FaceLandmarkStatus
         from backend.tests.test_features import _generate_synthetic_face_landmarks
+        from scripts.run_camera_test import commit_and_activate_profile
 
         driver_id = "driver_cancel_pending"
         extractor = DriverFeatureExtractor()
@@ -492,18 +484,16 @@ class TestProfileStoreDG15:
         extractor.extract(frame)
         assert extractor.has_pending_profile is False
 
-    def test_stage2_3_reset_with_pending_transaction_restores_disk(
-        self, temp_profile_store: ProfileStore
-    ) -> None:
+    def test_stage2_3_reset_with_pending_transaction_restores_disk(self, temp_profile_store: ProfileStore) -> None:
         """
         Stage 2.3: Verify that reset() with a pending transaction executes the rollback
         and restores the previously saved profile.
         """
-        from scripts.run_camera_test import commit_and_activate_profile
-        from backend.app.ai.profile_adapter import dto_to_profile
         from backend.app.ai.pdbp_calibration import compute_canonical_profile_fingerprint
-        from backend.app.features.feature_extractor import DriverFeatureExtractor
+        from backend.app.ai.profile_adapter import dto_to_profile
         from backend.app.features.blink_detector import BlinkState
+        from backend.app.features.feature_extractor import DriverFeatureExtractor
+        from scripts.run_camera_test import commit_and_activate_profile
 
         driver_id = "driver_reset_pending"
         extractor = DriverFeatureExtractor()
