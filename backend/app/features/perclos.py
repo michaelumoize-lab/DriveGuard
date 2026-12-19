@@ -74,7 +74,9 @@ PERCLOS_VARIANT: str = "P80"
 # Note: Thresholds are configurable baseline indicators and require personalized calibration.
 DEFAULT_PERCLOS_WINDOW_SEC: float = 60.0
 DEFAULT_MIN_COVERAGE_PCT: float = 50.0
-DEFAULT_MAX_VALID_DT_SEC: float = 0.25
+# Longer gaps are camera freezes and stay unobserved. Shorter ones are a slow camera: each interval
+# takes the eye state seen at its end, which is unbiased over a 60 s window at any frame rate.
+DEFAULT_MAX_VALID_DT_SEC: float = 1.5
 
 
 @dataclass(frozen=True)
@@ -120,7 +122,7 @@ class PerclosCalculator:
         Args:
             window_sec: Sliding window length in seconds (default: 60.0s).
             min_coverage_pct: Minimum observation percentage required for reliability (default: 50.0%).
-            max_valid_dt_sec: Maximum inter-frame step before gap detection (default: 0.25s).
+            max_valid_dt_sec: Maximum inter-frame step before gap detection (default: 1.5s).
         """
         if not math.isfinite(window_sec) or window_sec <= 0.0:
             raise ValueError("window_sec must be positive.")

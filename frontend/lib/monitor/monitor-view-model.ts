@@ -175,6 +175,8 @@ export function resolveMonitorStatus(
   const eyesUnmeasurable =
     telemetry.face_detected && (telemetry.reason_codes ?? []).includes("OCULAR_UNAVAILABLE");
 
+  const isLowFrameRate = (telemetry.reason_codes ?? []).includes("LOW_FRAME_RATE");
+
   const level = heldAlertLevel(telemetry);
   if (level !== "NORMAL") {
     const { title, tone, severity } = ALERT_LEVELS[level];
@@ -188,7 +190,9 @@ export function resolveMonitorStatus(
           ? faceLostText.toLowerCase()
           : eyesUnmeasurable
             ? "eyes not measurable"
-            : "camera input unreliable",
+            : isLowFrameRate
+              ? "frame rate too low"
+              : "camera input unreliable",
       );
     }
     return {
@@ -207,6 +211,9 @@ export function resolveMonitorStatus(
   if (!canJudge) {
     if (!telemetry.face_detected) {
       return simple("No face", "Center your face in the camera", "neutral", faceLostText);
+    }
+    if (isLowFrameRate) {
+      return simple("Frame rate too low", "Short blinks cannot be measured", "attention");
     }
     return op === "DEGRADED"
       ? simple("Degraded", "Camera input unreliable", "attention")

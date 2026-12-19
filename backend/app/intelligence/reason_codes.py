@@ -79,6 +79,9 @@ class ReasonCode(str, Enum):
     # Face and head pose are tracked but the eyes cannot be measured (glasses glare, occlusion,
     # degenerate eye landmarks). Eye-based rules cannot fire, so eye metrics are never "normal".
     OCULAR_UNAVAILABLE = "OCULAR_UNAVAILABLE"
+    # Frames arrive too slowly (below ~4 FPS) to measure short blinks. Closure, head-pose, PERCLOS
+    # and yawn rules still run.
+    LOW_FRAME_RATE = "LOW_FRAME_RATE"
 
     # Calibration Operational Readiness
     CALIBRATION_REQUIRED = "CALIBRATION_REQUIRED"

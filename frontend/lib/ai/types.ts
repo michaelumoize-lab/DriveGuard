@@ -194,6 +194,8 @@ export enum ReasonCode {
   SENSOR_DEGRADED = "SENSOR_DEGRADED",
   // Face tracked but eyes unmeasurable: eye-based rules cannot fire (mirrors Python).
   OCULAR_UNAVAILABLE = "OCULAR_UNAVAILABLE",
+  // Frames too slow to measure short blinks (mirrors Python).
+  LOW_FRAME_RATE = "LOW_FRAME_RATE",
   CALIBRATION_REQUIRED = "CALIBRATION_REQUIRED",
   CALIBRATION_IN_PROGRESS = "CALIBRATION_IN_PROGRESS",
 }
@@ -258,6 +260,10 @@ export interface TemporalMetrics {
   // Undefined/null = not computed -> DecisionEngine falls back to the all-blink mean.
   blinkCountExclMicrosleep60s?: number | null;
   meanBlinkDurationExclMicrosleepMs60s?: number | null;
+  // Frames currently arrive slower than maxSamplingGapMs (below ~4 FPS): timers keep working, but
+  // short blinks fall between frames, so blink statistics are incomplete.
+  isLowFrameRate?: boolean;
+  frameIntervalMs?: number;
 }
 
 export interface ZoneBaselineData {

@@ -17,7 +17,9 @@ import { PerclosResult } from "./types";
 export const PERCLOS_VARIANT = "P80";
 export const DEFAULT_PERCLOS_WINDOW_SEC = 60.0;
 export const DEFAULT_MIN_COVERAGE_PCT = 50.0;
-export const DEFAULT_MAX_VALID_DT_SEC = 0.25;
+// Longer gaps are camera freezes and stay unobserved. Shorter ones are a slow camera: each interval
+// takes the eye state seen at its end, which is unbiased over a 60 s window at any frame rate.
+export const DEFAULT_MAX_VALID_DT_SEC = 1.5;
 
 interface ObservationInterval {
   startTsMs: number;

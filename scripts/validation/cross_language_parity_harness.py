@@ -377,6 +377,9 @@ def _run_python_sequence(
                 "total_yawns": int(features.mar.total_yawn_count),
                 "is_yawn_in_progress": bool(features.mar.is_yawn_in_progress),
                 "is_nodding_microsleep": bool(assessment.temporal_metrics.is_nodding_microsleep),
+                "off_road_dwell_ms": round(float(assessment.temporal_metrics.active_off_road_dwell_ms), 3),
+                "downward_dwell_ms": round(float(assessment.temporal_metrics.downward_dwell_ms), 3),
+                "is_low_frame_rate": bool(assessment.temporal_metrics.is_low_frame_rate),
                 "active_closure_ms": round(float(assessment.temporal_metrics.active_closure_duration_ms), 3),
                 "operational_state": assessment.operational_state.value,
                 "state": assessment.state.value,
@@ -632,7 +635,47 @@ def build_sequences(profile: DriverBehaviourProfile) -> Dict[str, Any]:
         "runs": [_run_python_sequence(low_fps_frames, profile, "STANDARD", True)],
     }
 
+    # Sequences 13-17: whole drives at 3, 2 and 1 FPS. Dwell, nod, PERCLOS and yawn timers must run
+    # across slow frames, and both engines must report the low frame rate.
+    for fps, interval_ms in ((3, 333), (2, 500), (1, 1000)):
+        sequences[f"slow_camera_{fps}fps_look_away"] = _slow_sequence(
+            profile, interval_ms, (2000, {}), (5000, {"yaw_deg": 45.0}), (3000, {})
+        )
+    sequences["slow_camera_2fps_head_down_and_yawn"] = _slow_sequence(
+        profile,
+        500,
+        (2000, {}),
+        (3000, {"pitch_deg": -18.0}),
+        (2000, {}),
+        (3000, {"mar_target": 0.72}),
+        (2000, {}),
+    )
+    sequences["slow_camera_2fps_nod"] = _slow_sequence(
+        profile, 500, (2000, {}), (1500, {"ear_target": 0.110, "pitch_deg": -18.0}), (2000, {})
+    )
+    # Sequence 18: a 2 s freeze while looking away restarts the dwell timer.
+    freeze_frames = [_make_seq_frame(t, ear_target=0.285, yaw_deg=45.0) for t in range(0, 2100, 100)]
+    freeze_frames += [_make_seq_frame(t, ear_target=0.285, yaw_deg=45.0) for t in range(4000, 6100, 100)]
+    sequences["camera_freeze_look_away"] = {
+        "frames": freeze_frames,
+        "runs": [_run_python_sequence(freeze_frames, profile, "STANDARD", True)],
+    }
+
     return sequences
+
+
+def _slow_sequence(
+    profile: DriverBehaviourProfile, interval_ms: int, *segments: Tuple[int, Dict[str, Any]]
+) -> Dict[str, Any]:
+    """Build a sequence of (duration_ms, landmark overrides) segments at a fixed frame interval."""
+    frames: List[Dict[str, Any]] = []
+    ts = 0
+    for duration_ms, overrides in segments:
+        end_ms = ts + duration_ms
+        while ts < end_ms:
+            frames.append(_make_seq_frame(ts, **{"ear_target": 0.285, **overrides}))
+            ts += interval_ms
+    return {"frames": frames, "runs": [_run_python_sequence(frames, profile, "STANDARD", True)]}
 
 
 def main() -> None:

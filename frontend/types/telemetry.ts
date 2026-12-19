@@ -571,6 +571,13 @@ export const REASON_CODE_CATALOG: Record<string, ReasonExplanation> = {
     subsystem: "QUALITY",
     severity: "WARNING",
   },
+  LOW_FRAME_RATE: {
+    code: "LOW_FRAME_RATE",
+    title: "Frame Rate Too Low",
+    description: "The camera delivers fewer than about 4 frames per second. Long eye closures, head pose, PERCLOS and yawns are still checked, but short blinks cannot be measured.",
+    subsystem: "QUALITY",
+    severity: "WARNING",
+  },
   CALIBRATION_REQUIRED: {
     code: "CALIBRATION_REQUIRED",
     title: "Personal Calibration Required",

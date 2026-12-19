@@ -25,7 +25,8 @@ export const DEFAULT_MAR_HOLD_THRESHOLD = 0.45;
 export const DEFAULT_MIN_YAWN_DURATION_MS = 1500.0;
 export const DEFAULT_MAX_YAWN_DURATION_MS = 8000.0;
 export const DEFAULT_DROPOUT_GRACE_MS = 200.0;
-export const DEFAULT_MAX_SAMPLING_GAP_MS = 400.0;
+// Longer gaps are camera freezes and reset a yawn; shorter ones are a slow camera.
+export const DEFAULT_MAX_SAMPLING_GAP_MS = 1500.0;
 export const DEFAULT_CLOSED_BASELINE_THRESHOLD = 0.28;
 export const DEFAULT_RESTING_BASELINE_MAR = 0.15;
 export const DEFAULT_BASELINE_ALPHA = 0.02;

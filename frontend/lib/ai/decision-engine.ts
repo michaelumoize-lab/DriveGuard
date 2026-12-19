@@ -630,7 +630,13 @@ export class DecisionEngine {
 
     // Tier 1: ATTENTION
     if (candidateState !== DrowsinessState.CRITICAL_WARNING && candidateState !== DrowsinessState.DROWSINESS_WARNING) {
-      if (conf.headPoseViable && !conf.ocularViable && metrics.downwardDwellMs > 2000.0) {
+      if (
+        conf.headPoseViable &&
+        !conf.ocularViable &&
+        // Verified-open eyes are observable even when slow frames break blink timing.
+        metrics.isEyeClosed !== false &&
+        metrics.downwardDwellMs > 2000.0
+      ) {
         candidateState = DrowsinessState.ATTENTION;
         reasons.push({
           code: ReasonCode.SUSPECTED_HEAD_SLUMP,
@@ -700,6 +706,16 @@ export class DecisionEngine {
         message: "Eye measurements unavailable; head-pose and yawn monitoring only",
         metricValue: ocularUnavailableMs,
         threshold: this.sensorUnreliableGraceMs,
+      });
+    }
+
+    if (metrics.isLowFrameRate) {
+      const intervalMs = metrics.frameIntervalMs ?? 0.0;
+      reasons.push({
+        code: ReasonCode.LOW_FRAME_RATE,
+        message: `Camera frame rate too low (${intervalMs.toFixed(0)}ms between frames); short blinks cannot be measured`,
+        metricValue: intervalMs,
+        threshold: this.maxSamplingGapMs,
       });
     }
 
@@ -893,7 +909,8 @@ export class DecisionEngine {
       primaryReason.code === ReasonCode.ALERT_NORMAL ||
       primaryReason.code === ReasonCode.MIRROR_CHECK_CONTEXT ||
       primaryReason.code === ReasonCode.DASHBOARD_CHECK_CONTEXT ||
-      primaryReason.code === ReasonCode.OCULAR_UNAVAILABLE;
+      primaryReason.code === ReasonCode.OCULAR_UNAVAILABLE ||
+      primaryReason.code === ReasonCode.LOW_FRAME_RATE;
     if (DecisionEngine.SEVERITY_MAP[this.currentState] > candidateSev && isNominalOrContext) {
       // During hysteresis cooldown hold, retain the most recent elevated reason
       // (falling back to historical alert reason) rather than emitting a nominal or
@@ -916,7 +933,7 @@ export class DecisionEngine {
       // Face-loss escalation (Fix 2) reaches here with the face still missing.
       // DEGRADED once the eyes have been unmeasurable past the sensor-fault grace, so a single
       // bad frame does not flicker the state.
-      isFaceLost || ocularUnavailableMs >= this.sensorUnreliableGraceMs
+      isFaceLost || metrics.isLowFrameRate || ocularUnavailableMs >= this.sensorUnreliableGraceMs
         ? OperationalState.DEGRADED
         : OperationalState.MONITORING_ACTIVE
     );

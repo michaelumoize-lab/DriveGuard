@@ -354,21 +354,21 @@ def test_13_ocular_tracking_gap_preserves_head_pose_dwell():
 
 
 def test_14_camera_sampling_gap_reanchors_dwell():
-    """Scenario 14: Camera sampling gap (> 250ms) re-anchors dwell without crediting missing interval."""
+    """Scenario 14: Camera freeze (> 1500ms) re-anchors dwell without crediting missing interval."""
     analyzer = TemporalAnalyzer(max_sampling_gap_ms=250.0)
 
     analyzer.update(make_features(0.0, zone=PoseZone.DASHBOARD, rel_pitch=-14.0))
     m1 = analyzer.update(make_features(200.0, zone=PoseZone.DASHBOARD, rel_pitch=-14.0))
     assert m1.downward_dwell_ms == 200.0
 
-    # Frame arrives at 1000ms (gap = 800ms > 250ms)
-    # Re-anchors at t=1000ms with zero elapsed time credited
-    f_gap = make_features(1000.0, zone=PoseZone.DASHBOARD, rel_pitch=-14.0)
+    # Frame arrives at 2000ms (gap = 1800ms > 1500ms)
+    # Re-anchors at t=2000ms with zero elapsed time credited
+    f_gap = make_features(2000.0, zone=PoseZone.DASHBOARD, rel_pitch=-14.0)
     m_gap = analyzer.update(f_gap)
     assert m_gap.downward_dwell_ms == 0.0
 
-    # Next frame at 1100ms (delta = 100ms <= 250ms) accumulates 100ms from the new anchor
-    m_next = analyzer.update(make_features(1100.0, zone=PoseZone.DASHBOARD, rel_pitch=-14.0))
+    # Next frame at 2100ms (delta = 100ms <= 250ms) accumulates 100ms from the new anchor
+    m_next = analyzer.update(make_features(2100.0, zone=PoseZone.DASHBOARD, rel_pitch=-14.0))
     assert m_next.downward_dwell_ms == 100.0
 
 

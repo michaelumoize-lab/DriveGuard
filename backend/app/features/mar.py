@@ -75,7 +75,7 @@ DEFAULT_MAX_YAWN_DURATION_MS: float = 8000.0    # Maximum realistic single yawn 
 
 # Tracking Gap & Dropout Thresholds
 DEFAULT_DROPOUT_GRACE_MS: float = 200.0         # Maximum tolerance for transient landmark loss
-DEFAULT_MAX_SAMPLING_GAP_MS: float = 400.0      # Inter-frame gap threshold triggering yawn reset (tolerates ~10 FPS browser jitter)
+DEFAULT_MAX_SAMPLING_GAP_MS: float = 1500.0     # Longer gaps are camera freezes and reset a yawn; shorter ones are a slow camera
 
 # Baseline Parameters
 DEFAULT_CLOSED_BASELINE_THRESHOLD: float = 0.28  # Maximum MAR to qualify as closed for baseline update
@@ -337,7 +337,7 @@ class YawnDetector:
                     current_ts=self._last_valid_ts,
                 )
 
-            # Sampling gap check (> max_sampling_gap_ms, default 400 ms): reset any in-flight opening as unobserved
+            # Sampling gap check (> max_sampling_gap_ms, default 1500 ms): reset any in-flight opening as unobserved
             if dt > self.max_sampling_gap_ms:
                 self._abort_opening()
                 self._dropout_start_ts = None

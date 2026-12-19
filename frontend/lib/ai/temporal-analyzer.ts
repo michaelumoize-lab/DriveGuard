@@ -47,6 +47,10 @@ export function computeOcularTrackingViable(
   );
 }
 
+// Frame-rate check: median of the last 5 frame intervals, once at least 3 are known.
+const FRAME_RATE_WINDOW_FRAMES = 5;
+const MIN_FRAME_RATE_SAMPLES = 3;
+
 export class TemporalAnalyzer {
   public window60sMs: number;
   public window30sMs: number;
@@ -60,6 +64,7 @@ export class TemporalAnalyzer {
   public headDropPitchDeg: number;
   public headDropLookbackMs: number;
   public maxHysteresisHoldMs: number;
+  public maxObservationGapMs: number;
 
   private _blinks: BlinkEvent[] = [];
   private _yawns: YawnEvent[] = [];
@@ -82,6 +87,7 @@ export class TemporalAnalyzer {
   private _bandReleased: boolean = false;
   // Recent valid head pitch, NOT cleared on pose-invalid frames.
   private _recentPose: [number, number][] = [];
+  private _recentFrameIntervalsMs: number[] = [];
 
   constructor(options?: {
     window60sMs?: number;
@@ -96,6 +102,7 @@ export class TemporalAnalyzer {
     headDropPitchDeg?: number;
     headDropLookbackMs?: number;
     maxHysteresisHoldMs?: number;
+    maxObservationGapMs?: number;
   }) {
     this.window60sMs = options?.window60sMs ?? 60_000.0;
     this.window30sMs = options?.window30sMs ?? 30_000.0;
@@ -114,12 +121,18 @@ export class TemporalAnalyzer {
     // Hysteresis-band cap: EAR above closure but below reopen for longer than this is a
     // narrowed-but-open eye, so the closure timer ends.
     this.maxHysteresisHoldMs = options?.maxHysteresisHoldMs ?? 300.0;
+    // Head-pose dwell and nod timers: a gap up to this long is a slow camera. If the driver is in
+    // the same posture before and after it, the time between counts, so warnings are not late.
+    // A longer gap is a camera freeze: the timers restart. Never below maxSamplingGapMs.
+    this.maxObservationGapMs = Math.max(options?.maxObservationGapMs ?? 1500.0, this.maxSamplingGapMs);
   }
 
   /** True if valid head pose within the lookback window shows a downward slump. */
   private _recentHeadDrop(ts: number): boolean {
+    // Slow camera: look back further, otherwise 3 samples never fit in the window.
+    const lookbackMs = this.headDropLookbackMs * (this._isLowFrameRate() ? 2.0 : 1.0);
     const recent = this._recentPose
-      .filter(([t]) => ts - t <= this.headDropLookbackMs)
+      .filter(([t]) => ts - t <= lookbackMs)
       .map(([, p]) => p);
     // Require several consistent samples so one noisy frame cannot trigger it.
     if (recent.length < 3) return false;
@@ -127,6 +140,18 @@ export class TemporalAnalyzer {
     const last = last3[1];
     if (last <= this.headDropPitchDeg) return true;
     return Math.max(...recent) - last >= 10.0 && last <= this.headDropPitchDeg / 2.0;
+  }
+
+  /** True when the typical recent frame interval exceeds maxSamplingGapMs. */
+  private _isLowFrameRate(): boolean {
+    return this._frameIntervalMs() > this.maxSamplingGapMs;
+  }
+
+  /** Median of the recent frame intervals (0 until enough frames), so one hiccup is ignored. */
+  private _frameIntervalMs(): number {
+    if (this._recentFrameIntervalsMs.length < MIN_FRAME_RATE_SAMPLES) return 0.0;
+    const ordered = [...this._recentFrameIntervalsMs].sort((a, b) => a - b);
+    return ordered[Math.floor(ordered.length / 2)];
   }
 
   /**
@@ -204,6 +229,12 @@ export class TemporalAnalyzer {
       Boolean(features.blink.samplingGapDetected) ||
       features.blink.state === BlinkState.UNCERTAIN_GAP;
     const isOcularGap = isCameraSamplingGap || blinkGapSignal;
+    // Slow frames keep the head-pose timers; only a freeze restarts them.
+    const isCameraFreeze = this._prevTsMs !== null && dtMs > this.maxObservationGapMs;
+    if (this._prevTsMs !== null) {
+      this._recentFrameIntervalsMs.push(dtMs);
+      if (this._recentFrameIntervalsMs.length > FRAME_RATE_WINDOW_FRAMES) this._recentFrameIntervalsMs.shift();
+    }
 
     // ------------------------------------------------------------------
     // 1. Face Loss Tracking
@@ -349,7 +380,7 @@ export class TemporalAnalyzer {
       zone !== PoseZone.UNKNOWN;
 
     let activeOffRoadDwellMs = 0.0;
-    if (isCameraSamplingGap) {
+    if (isCameraFreeze) {
       if (isOffRoad) {
         this._offRoadStartTsMs = ts;
       } else {
@@ -384,7 +415,7 @@ export class TemporalAnalyzer {
       Math.abs(features.headPose.relYawDeg) < 14.0;
 
     let downwardDwellMs = 0.0;
-    if (isCameraSamplingGap) {
+    if (isCameraFreeze) {
       if (isDownwardPosture) {
         this._downwardStartTsMs = ts;
       } else {
@@ -408,7 +439,7 @@ export class TemporalAnalyzer {
       !features.hasFace ||
       !features.headPose.isValid ||
       features.headPose.zone === PoseZone.UNKNOWN;
-    if (isCameraSamplingGap || isPoseInvalid) {
+    if (isCameraFreeze || isPoseInvalid) {
       this._pitchHistory = [];
     }
 
@@ -597,6 +628,8 @@ export class TemporalAnalyzer {
       prolongedOnlyCount60s,
       blinkCountExclMicrosleep60s: shortCount60s,
       meanBlinkDurationExclMicrosleepMs60s: shortMean60s,
+      isLowFrameRate: this._isLowFrameRate(),
+      frameIntervalMs: this._frameIntervalMs(),
     };
     this._lastMetrics = metrics;
     return metrics;
@@ -614,6 +647,7 @@ export class TemporalAnalyzer {
   }
 
   public reset(): void {
+    this._recentFrameIntervalsMs = [];
     this._lastClosedTsMs = null;
     this._faceLostWhileClosed = false;
     this._faceLostAfterHeadDrop = false;

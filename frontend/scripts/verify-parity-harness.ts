@@ -75,6 +75,9 @@ interface SequenceFrameRef {
   total_yawns: number;
   is_yawn_in_progress: boolean;
   is_nodding_microsleep: boolean;
+  off_road_dwell_ms: number;
+  downward_dwell_ms: number;
+  is_low_frame_rate: boolean;
   active_closure_ms?: number;
   operational_state: string;
   state: string;
@@ -310,6 +313,21 @@ async function runParityVerification() {
           Math.abs(features.perclos.perclosPct - pyFrame.perclos_pct) <= 1e-3,
           `${tag} perclosPct (P80)`,
           `TS=${features.perclos.perclosPct.toFixed(4)} PY=${pyFrame.perclos_pct.toFixed(4)}`
+        );
+        check(
+          Math.abs(metrics.activeOffRoadDwellMs - pyFrame.off_road_dwell_ms) <= 1.0,
+          `${tag} offRoadDwellMs`,
+          `TS=${metrics.activeOffRoadDwellMs.toFixed(2)} PY=${pyFrame.off_road_dwell_ms}`
+        );
+        check(
+          Math.abs(metrics.downwardDwellMs - pyFrame.downward_dwell_ms) <= 1.0,
+          `${tag} downwardDwellMs`,
+          `TS=${metrics.downwardDwellMs.toFixed(2)} PY=${pyFrame.downward_dwell_ms}`
+        );
+        check(
+          metrics.isLowFrameRate === pyFrame.is_low_frame_rate,
+          `${tag} isLowFrameRate`,
+          `TS=${metrics.isLowFrameRate} PY=${pyFrame.is_low_frame_rate}`
         );
         if (pyFrame.active_closure_ms !== undefined) {
           check(

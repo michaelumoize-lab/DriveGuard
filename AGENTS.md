@@ -98,7 +98,7 @@
 - **Safety Guards:**
   - Pitch compensation is strictly inactive when `ear <= closureThreshold`.
   - While the head is in a mirror zone, the off-road dwell limit is extended to the preset's mirror-zone limit (`HIGH 4000 ms`, `STANDARD 5000 ms`, `RELAXED 6000 ms`) instead of being suppressed; `PERSISTENT_DISTRACTION` fires after that limit (road / dashboard limits unchanged).
-  - `YawnDetector` uses `DEFAULT_MAX_SAMPLING_GAP_MS = 400.0` in both Python and TypeScript to tolerate ~10 FPS browser jitter without dropping real yawns.
+  - **Slow camera vs freeze (both engines):** frames 250–1500 ms apart are a slow camera: dwell, nod, PERCLOS and yawn timers count the time between two frames that agree, recovery credits at most 250 ms per frame, and `LOW_FRAME_RATE` is reported as `DEGRADED`. A gap over 1500 ms is a freeze and restarts the timers.
   - Maintain `AlertStateManager` priority preservation and anti-storm repeat cooldowns.
 - **Evidence First:** Never claim accuracy or performance improvements without measured test, parity, or recording-analyzer evidence.
 

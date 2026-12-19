@@ -123,6 +123,8 @@ def driver_cause_text(card: StatusCard, operational_state: Any, cause_code: Opti
     if cause_code == ReasonCode.OCULAR_UNAVAILABLE:
         # Face tracked but eyes unmeasurable: never shown as "No fatigue indicators" (C3).
         return "Eyes not measurable"
+    if cause_code == ReasonCode.LOW_FRAME_RATE:
+        return "Frame rate too low to measure blinks"
     if card.title == "DEGRADED":
         return "Camera input unreliable"
     if card.title == "INSUFFICIENT DATA":

@@ -703,6 +703,8 @@ class DecisionEngine:
             if (
                 confidence.head_pose_viable
                 and not confidence.ocular_viable
+                # Verified-open eyes are observable even when slow frames break blink timing.
+                and metrics.is_eye_closed is not False
                 and metrics.downward_dwell_ms > 2000.0
             ):
                 candidate_state = DrowsinessState.ATTENTION
@@ -787,6 +789,15 @@ class DecisionEngine:
                 message="Eye measurements unavailable; head-pose and yawn monitoring only",
                 metric_value=ocular_unavailable_ms,
                 threshold=self.sensor_unreliable_grace_ms,
+            ))
+
+        if metrics.is_low_frame_rate:
+            reasons.append(ExplainableReason(
+                code=ReasonCode.LOW_FRAME_RATE,
+                message=f"Camera frame rate too low ({metrics.frame_interval_ms:.0f}ms between frames); "
+                        "short blinks cannot be measured",
+                metric_value=metrics.frame_interval_ms,
+                threshold=self.max_sampling_gap_ms,
             ))
 
         # Tier 0: NORMAL (Nominal Alert Driving)
@@ -977,6 +988,7 @@ class DecisionEngine:
             ReasonCode.MIRROR_CHECK_CONTEXT,
             ReasonCode.DASHBOARD_CHECK_CONTEXT,
             ReasonCode.OCULAR_UNAVAILABLE,
+            ReasonCode.LOW_FRAME_RATE,
         )
         if (
             self.SEVERITY_MAP[self.current_state] > candidate_sev
@@ -1008,7 +1020,9 @@ class DecisionEngine:
             # faults, so a single bad frame does not flicker the state.
             operational_state=(
                 OperationalState.DEGRADED
-                if is_face_lost or ocular_unavailable_ms >= self.sensor_unreliable_grace_ms
+                if is_face_lost
+                or metrics.is_low_frame_rate
+                or ocular_unavailable_ms >= self.sensor_unreliable_grace_ms
                 else OperationalState.MONITORING_ACTIVE
             ),
         )
