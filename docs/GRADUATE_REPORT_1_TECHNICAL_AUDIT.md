@@ -459,7 +459,7 @@ Reliable if ≥ 0.50. Tiers: HIGH ≥ 0.80, ACCEPTABLE ≥ 0.50, DEGRADED ≥ 0.
 - **AudioWarningEngine:** priority queue, CRITICAL interrupts lower levels, uses `sounddevice`. If no speaker or package is present, it uses a silent backend and reports `audio_available=False` on the HUD.
 - **"Offline TTS":** voice clips are generated **once, offline**, with Windows SAPI by `scripts/generate_audio_assets.py` and stored as WAV files. There is no speech synthesis at run time.
 - **Browser:** Web Audio oscillator tones (different patterns per level), with clean teardown (`audioEngine.resetSilent()`). No voice.
-- **Visual:** dashboard status cards and the Python desktop HUD (`camera/desktop_hud.py`).
+- **Visual:** dashboard status cards and the Python desktop HUD (`camera/hud/`).
 - **Not implemented:** buzzer, OLED, RGB LED, haptics, physical acknowledgement, escalation when an alert is not acknowledged, and ESP32 disconnection handling.
 
 ## J. Hardware and communication

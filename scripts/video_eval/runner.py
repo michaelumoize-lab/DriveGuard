@@ -324,7 +324,7 @@ class _Preview:
 
     def _size_window(self) -> None:
         if self.options.layout in ("dashboard", "driver"):
-            from backend.app.camera.dashboard_view import DASHBOARD_WINDOW_SIZE
+            from backend.app.camera.dashboard.theme import DASHBOARD_WINDOW_SIZE
             from backend.app.camera.monitor_view import scaled_window_size
 
             width, height = DASHBOARD_WINDOW_SIZE
@@ -343,7 +343,7 @@ class _Preview:
         return strip
 
     def show(self, frame: np.ndarray, frame_res: Any, service: Any, video_s: float, frame_index: int, title: str) -> None:
-        from backend.app.camera.dashboard_view import DashboardState
+        from backend.app.camera.dashboard.state import DashboardState
         from backend.app.camera.monitor_view import (
             MonitorViewOptions,
             MonitorViewSourceInfo,

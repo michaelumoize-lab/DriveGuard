@@ -337,7 +337,13 @@ def draw_positioning_guide(
     if is_calibrating:
         return canvas
 
-    from backend.app.camera.desktop_hud import (
+    from backend.app.camera.hud.drawing import (
+        blend_rounded_rect,
+        draw_pill,
+        put_fitted_text,
+        wrap_text_lines,
+    )
+    from backend.app.camera.hud.theme import (
         AMBER,
         AMBER_BG,
         BG_SLATE_950,
@@ -349,10 +355,6 @@ def draw_positioning_guide(
         TEXT_MUTED,
         TEXT_WHITE,
         TOP_BAR_HEIGHT,
-        blend_rounded_rect,
-        draw_pill,
-        put_fitted_text,
-        wrap_text_lines,
     )
 
     height, width = canvas.shape[:2]

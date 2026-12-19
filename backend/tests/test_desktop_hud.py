@@ -17,17 +17,9 @@ import numpy as np
 import pytest
 
 from backend.app.alerts.alert_state import AlertState
-from backend.app.camera.desktop_hud import (
-    AMBER,
-    EMERALD,
-    ORANGE,
-    RED,
-    SKY,
-    TOP_BAR_HEIGHT,
-    draw_diagnostic_hud,
-    rgb,
-    sanitize_ascii,
-)
+from backend.app.camera.hud.drawing import sanitize_ascii
+from backend.app.camera.hud.render import draw_diagnostic_hud
+from backend.app.camera.hud.theme import AMBER, EMERALD, ORANGE, RED, SKY, TOP_BAR_HEIGHT, rgb
 from backend.app.camera.frame_quality import (
     BlurCondition,
     FrameQualityResult,

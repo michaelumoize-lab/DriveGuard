@@ -14,23 +14,16 @@ from typing import Any, Dict, Optional, Tuple
 import cv2
 import numpy as np
 
-from backend.app.camera.dashboard_view import (
-    AMBER,
-    BG,
-    CYAN,
-    DIM,
-    LINE,
-    MUTED,
-    RED,
-    TEXT,
-    _Geo,
-    _chip,
-    _hotkey_footer,
-    _logo,
-    _place_frame,
-    _rounded,
-    format_mmss,
+from backend.app.camera.dashboard.drawing import (
+    CanvasGeometry,
+    draw_chip,
+    draw_hotkey_footer,
+    draw_logo,
+    draw_rounded_rect,
 )
+from backend.app.camera.dashboard.status import format_mmss
+from backend.app.camera.dashboard.theme import AMBER, BG, CYAN, DIM, LINE, MUTED, RED, TEXT
+from backend.app.camera.dashboard.video_tile import place_frame
 from backend.app.camera.hud_text import draw_text, text_width
 
 # Design-grid (1600x900) layout.
@@ -99,24 +92,24 @@ def _standby_chips(service: Any) -> Tuple[Tuple[str, Tuple[int, int, int], bool]
     return tuple(chips)
 
 
-def _build_base(g: _Geo, paused: bool, clock_s: float, chips) -> np.ndarray:
+def _build_base(g: CanvasGeometry, paused: bool, clock_s: float, chips) -> np.ndarray:
     canvas = np.empty((g.height, g.width, 3), dtype=np.uint8)
     canvas[:] = BG
     accent = AMBER if paused else CYAN
-    _logo(canvas, g, 40, 58, 30)
+    draw_logo(canvas, g, 40, 58, 30)
 
     # Chips, right-aligned in the header.
     size = g.font(13)
     x = g.x(1560)
     for text, color, filled in reversed(chips):
         x -= text_width(text, "semibold", size) + g.n(22)
-        _chip(canvas, g, x, g.y(30), text, color, filled)
+        draw_chip(canvas, g, x, g.y(30), text, color, filled)
         x -= g.n(8)
 
     # Video frame border (the video itself is drawn every frame).
     x1, y1, x2, y2 = g.r(S_VIDEO)
     pad = g.n(3)
-    _rounded(canvas, x1 - pad, y1 - pad, x2 + pad, y2 + pad, g.n(10), border=accent, thickness=max(1, g.n(2)))
+    draw_rounded_rect(canvas, x1 - pad, y1 - pad, x2 + pad, y2 + pad, g.n(10), border=accent, thickness=max(1, g.n(2)))
 
     title, action, note = _standby_text(paused, clock_s)
     cx = g.x(800)
@@ -131,14 +124,14 @@ def _build_base(g: _Geo, paused: bool, clock_s: float, chips) -> np.ndarray:
     x = cx - (press_w + gap + key_w + gap + action_w) // 2
     base = g.y(778)
     x += draw_text(canvas, "Press", x, base, size, TEXT, "semibold") + gap
-    _rounded(canvas, x, base - g.n(22), x + key_w, base + g.n(8), g.n(6), fill=accent)
+    draw_rounded_rect(canvas, x, base - g.n(22), x + key_w, base + g.n(8), g.n(6), fill=accent)
     draw_text(canvas, "SPACE", x + key_w // 2, base, size, BG, "semibold", "center")
     x += key_w + gap
     draw_text(canvas, action, x, base, size, TEXT, "semibold")
 
     draw_text(canvas, note, cx, g.y(814), g.font(14), MUTED, "regular", "center")
     cv2.line(canvas, (g.x(40), g.y(846)), (g.x(1560), g.y(846)), LINE, 1, cv2.LINE_AA)
-    _hotkey_footer(canvas, g, STANDBY_HOTKEYS, 800, 878)
+    draw_hotkey_footer(canvas, g, STANDBY_HOTKEYS, 800, 878)
     cv2.rectangle(canvas, (0, 0), (g.width - 1, g.height - 1), accent, max(2, g.n(3)))
     return canvas
 
@@ -159,7 +152,7 @@ def render_standby_frame(
     """
     if canvas_size is None:
         canvas_size = (frame.shape[1], frame.shape[0]) if frame is not None else None
-    g = _Geo.for_size(canvas_size)
+    g = CanvasGeometry.for_size(canvas_size)
     chips = _standby_chips(service)
     key = (g, bool(paused), format_mmss(clock_s) if paused else "", chips)
     base = cache.get(key) if cache is not None else None
@@ -172,7 +165,7 @@ def render_standby_frame(
     x1, y1, x2, y2 = g.r(S_VIDEO)
     if frame is not None and frame.size:
         tile = canvas[y1:y2, x1:x2]
-        _place_frame(tile, frame, cover=False)
+        place_frame(tile, frame, cover=False)
     else:
         draw_text(canvas, "Waiting for camera...", (x1 + x2) // 2, (y1 + y2) // 2, g.font(18), DIM, "regular", "center")
     return canvas

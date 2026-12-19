@@ -25,7 +25,7 @@ from backend.app.alerts.audio_warning_engine import (
     MockAudioBackend,
     NullAudioBackend,
 )
-from backend.app.camera.desktop_hud import draw_diagnostic_hud
+from backend.app.camera.hud.render import draw_diagnostic_hud
 from backend.app.intelligence.reason_codes import ExplainableReason, ReasonCode
 
 

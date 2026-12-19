@@ -11,7 +11,7 @@ import {
 
 /**
  * Text and gauge values for the live monitor views. Same rules and wording as the desktop window
- * (`resolve_status_card` in backend/app/camera/dashboard_view.py, backend/app/camera/driver_view.py).
+ * (`resolve_status_card` in backend/app/camera/dashboard/status.py, backend/app/camera/driver_view.py).
  * Display only: levels and limits come from the engine, nothing is decided here.
  */
 

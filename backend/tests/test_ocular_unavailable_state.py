@@ -111,7 +111,7 @@ def test_reset_clears_the_ocular_unavailable_timer():
 
 
 def test_driver_view_never_says_no_fatigue_indicators_for_unmeasurable_eyes():
-    from backend.app.camera.dashboard_view import StatusCard
+    from backend.app.camera.dashboard.status import StatusCard
     from backend.app.camera.driver_view import driver_cause_text
 
     card = StatusCard("NORMAL", "normal", lines=("Eye measurements unavailable",))

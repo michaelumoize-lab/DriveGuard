@@ -43,7 +43,7 @@ export const EMPTY_MONITOR_HISTORY: MonitorHistorySnapshot = {
 
 /**
  * History the detailed view keeps between frames: session clock, EAR trace, alert timeline and
- * recent alerts. Mirrors `DashboardState` in backend/app/camera/dashboard_view.py. Never fed back
+ * recent alerts. Mirrors `DashboardState` in backend/app/camera/dashboard/state.py. Never fed back
  * to the engine.
  */
 export class MonitorHistory {

@@ -43,11 +43,10 @@ import numpy as np
 
 from backend.app.camera.camera_config import make_filename_safe, sanitize_source_identifier
 from backend.app.camera.camera_manager import create_camera, discover_local_devices
-from backend.app.camera.desktop_hud import (
-    draw_diagnostic_hud,  # noqa: F401 - re-exported for backend/tests
-    )
+from backend.app.camera.hud.render import draw_diagnostic_hud  # noqa: F401 - re-exported for backend/tests
 from backend.app.camera.frame_quality import FrameQualityResult
-from backend.app.camera.dashboard_view import DASHBOARD_WINDOW_SIZE, DashboardState
+from backend.app.camera.dashboard.state import DashboardState
+from backend.app.camera.dashboard.theme import DASHBOARD_WINDOW_SIZE
 from backend.app.camera.monitor_view import (
     CANVAS_LAYOUTS,
     LAYOUT_DASHBOARD,
