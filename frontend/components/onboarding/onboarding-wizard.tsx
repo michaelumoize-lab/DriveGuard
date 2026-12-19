@@ -65,6 +65,10 @@ interface OnboardingWizardProps {
   initialPythonProfile?: InitialDriverProfileData | null;
 }
 
+function formatMeasured(value: number | null | undefined, digits: number, unit: string): string {
+  return value === null || value === undefined ? "Not measured" : `${value.toFixed(digits)}${unit}`;
+}
+
 export function OnboardingWizard({
   user,
   initialProfile,
@@ -192,21 +196,8 @@ export function OnboardingWizard({
     }
   };
 
-  // Extract temporal blink metrics for Step 5 Review card
-  const temporalSummary = (() => {
-    const rawZones = (calibratedDriverProfile?.zoneBaselines || {}) as Record<string, unknown>;
-    const meta = (rawZones._temporalBaseline || {}) as Record<string, unknown>;
-    return {
-      blinkRatePerMin:
-        typeof meta.blinkFreqMedianPerMin === "number" ? meta.blinkFreqMedianPerMin : 16.0,
-      blinkDurationMs: calibratedDriverProfile?.blinkDurationMedianMs ?? 235.0,
-      blinkRcr: calibratedDriverProfile?.blinkRcrMedian ?? 0.95,
-      restingPerclosPct:
-        typeof meta.baselinePerclosPct === "number" ? meta.baselinePerclosPct : 3.5,
-      blinksSampled:
-        typeof meta.temporalBlinksSampled === "number" ? meta.temporalBlinksSampled : null,
-    };
-  })();
+  // Values that were not measured are shown as such on the Step 5 review card.
+  const blinkBaseline = calibratedDriverProfile?.blinkBaseline;
 
   return (
     <Card className="border-border/60 shadow-lg backdrop-blur-sm">
@@ -592,22 +583,21 @@ export function OnboardingWizard({
                 <div className="p-2.5 rounded-lg border border-border bg-background">
                   <span className="text-[10px] text-muted-foreground block">BLINK RATE</span>
                   <span className="text-sm font-bold text-sky-500">
-                    {temporalSummary.blinkRatePerMin.toFixed(1)} /min
+                    {formatMeasured(blinkBaseline?.blinkFreqMedianPerMin, 1, " /min")}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg border border-border bg-background">
                   <span className="text-[10px] text-muted-foreground block">BLINK DURATION</span>
                   <span className="text-sm font-bold text-amber-500">
-                    {Math.round(temporalSummary.blinkDurationMs)} ms
+                    {formatMeasured(blinkBaseline?.blinkDurationMedianMs, 0, " ms")}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg border border-border bg-background">
                   <span className="text-[10px] text-muted-foreground block">
-                    RCR / RESTING PERCLOS
+                    RESTING PERCLOS
                   </span>
                   <span className="text-sm font-bold text-emerald-500">
-                    {temporalSummary.blinkRcr.toFixed(2)} ·{" "}
-                    {temporalSummary.restingPerclosPct.toFixed(1)}%
+                    {formatMeasured(blinkBaseline?.baselinePerclosPct, 1, "%")}
                   </span>
                 </div>
               </div>

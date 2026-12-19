@@ -69,6 +69,7 @@ export interface DriverProfileSource {
 }
 
 function finiteOrDefault(val: unknown, fallback: number): number {
+  if (val === null || val === undefined) return fallback;
   const n = Number(val);
   return Number.isFinite(n) ? n : fallback;
 }

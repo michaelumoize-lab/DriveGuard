@@ -11,27 +11,20 @@
  *   NaN is rejected, never coerced with Number(), so it can no longer reach the database.
  * - `centerEarMedian` is required: it is the measurement every eye threshold derives from.
  * - The temporal summary fields (blink duration / rate / RCR, baseline PERCLOS, blink amplitude,
- *   window) may be omitted. The database columns are NOT NULL, so omitted values are stored with
- *   the population defaults below, and the route records their names in
- *   `zoneBaselines._temporalBaseline.defaultedFields` so a default is never mistaken for a
- *   measurement. None of these fields drive a live decision except blink amplitude, which the
- *   runtime only uses when `temporalBlinksSampled` is at least the measured-amplitude minimum.
+ *   window) may be omitted. Omitted values get the population defaults below for the content hash
+ *   only; `keepMeasuredBlinkBaseline` then stores every unmeasured blink value as NULL. None of
+ *   these fields drive a live decision except blink amplitude, which the runtime only uses when
+ *   `temporalBlinksSampled` is at least the measured-amplitude minimum.
  *   Hence the guard below: sampled blinks without a sent amplitude are rejected.
  */
 
 import { z } from "zod";
+import { POPULATION_BLINK_BASELINE } from "./blink-baseline";
 
 /** Population defaults for omitted, unmeasured temporal fields (unchanged from the previous route). */
 export const UNMEASURED_TEMPORAL_DEFAULTS = {
   centerEarMadScaled: 0.018,
-  blinkDurationMedianMs: 235.0,
-  blinkDurationMadMs: 40.0,
-  blinkRcrMedian: 0.95,
-  blinkRcrMad: 0.18,
-  blinkFreqMedianPerMin: 16.0,
-  blinkFreqMadPerMin: 4.5,
-  baselinePerclosPct: 3.5,
-  blinkAmplitudeMedian: 0.14,
+  ...POPULATION_BLINK_BASELINE,
   temporalBlinksSampled: 0,
   temporalWindowSec: 120.0,
 } as const;

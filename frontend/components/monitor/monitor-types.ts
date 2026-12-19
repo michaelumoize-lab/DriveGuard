@@ -1,3 +1,4 @@
+import type { BlinkBaseline } from "@/lib/calibration/blink-baseline";
 import type { InspectorTab } from "./inspector-workspace";
 
 export type RuntimeMode = "browser" | "python-local";
@@ -8,10 +9,8 @@ export interface InitialDriverProfileData {
   calibrationMode: string;
   centerEarMedian: number;
   centerEarMadScaled: number;
-  blinkDurationMedianMs: number;
-  blinkDurationMadMs: number;
-  blinkRcrMedian: number;
-  blinkRcrMad: number;
+  /** Blink summary; a `null` value was not measured. */
+  blinkBaseline: BlinkBaseline;
   neutralPitchDeg: number;
   neutralYawDeg: number;
   neutralRotMat?: number[][] | null;

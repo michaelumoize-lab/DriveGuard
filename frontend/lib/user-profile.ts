@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { normalizeSensitivityLevel } from "@/lib/sensitivity-level";
 import type { UserProfile, SensitivityLevel } from "@prisma/client";
 
 export async function getUserProfile(userId: string): Promise<UserProfile | null> {
@@ -26,19 +27,6 @@ export async function getOrCreateUserProfile(userId: string): Promise<UserProfil
       completedSteps: [],
     },
   });
-}
-
-export function normalizeSensitivityLevel(raw?: string | null): SensitivityLevel | undefined {
-  if (!raw) return undefined;
-  const upper = raw.trim().toUpperCase();
-  if (upper === "RELAXED" || upper === "STANDARD" || upper === "HIGH") {
-    return upper as SensitivityLevel;
-  }
-  // Legacy enum compatibility: map deprecated HIGHWAY to STANDARD defensively
-  if (upper === "HIGHWAY") {
-    return "STANDARD";
-  }
-  return undefined;
 }
 
 export interface OnboardingUpdatePayload {

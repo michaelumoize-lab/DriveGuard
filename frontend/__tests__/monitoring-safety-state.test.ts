@@ -24,6 +24,7 @@ import { DecisionEngine, type ConfidenceAssessment } from "../lib/ai/decision-en
 import { DrowsinessState, OperationalState, ReasonCode, type TemporalMetrics } from "../lib/ai/types";
 import { resolveMonitorStatus } from "../lib/monitor/monitor-view-model";
 import { isBrowserMonitoringLost } from "../lib/monitor/monitor-safety";
+import { buildSavedProfileRecord } from "../lib/calibration/profile-record";
 import { parseCalibrationSavePayload, UNMEASURED_TEMPORAL_DEFAULTS } from "../lib/calibration/save-payload";
 
 const tests: { name: string; fn: () => void | Promise<void> }[] = [];
@@ -471,10 +472,15 @@ test("C6: sampled blinks without a measured amplitude are rejected", () => {
   assert.ok(ok.ok && ok.value.defaultedFields.includes("blinkAmplitudeMedian"));
 });
 
-test("C6: the save route uses the typed contract and stores defaultedFields", () => {
+test("C6: the save route uses the typed contract and the record stores defaultedFields", () => {
   const src = fs.readFileSync(path.resolve(__dirname, "../app/api/calibration/save/route.ts"), "utf8");
   assert.match(src, /parseCalibrationSavePayload\(body\)/);
-  assert.match(src, /defaultedFields,/);
+  const parsed = parseCalibrationSavePayload({ ...browserPayload(), blinkFreqMadPerMin: null });
+  assert.ok(parsed.ok);
+  const record = buildSavedProfileRecord(parsed.value, new Date(0));
+  const zones = record.fields.zoneBaselines as { _temporalBaseline: Record<string, unknown> };
+  assert.deepEqual(zones._temporalBaseline.defaultedFields, ["blinkFreqMadPerMin"]);
+  assert.equal(record.fields.blinkFreqMadPerMin, null, "an omitted value is stored as not measured");
   assert.doesNotMatch(src, /Legacy payloads omitting engineType default to PYTHON/);
 });
 
