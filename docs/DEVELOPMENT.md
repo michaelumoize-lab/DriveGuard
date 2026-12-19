@@ -131,7 +131,7 @@ npm run build
 `npx tsx scripts/run-tests.ts monitor` runs only the test files whose name contains `monitor`.
 `npm run test:e2e` is different: it writes temporary records to the database in `frontend/.env`.
 
-GitHub Actions runs the same checks on every pull request. The code style is described in
+Run all of these on your computer before every push: no hosted service repeats them. The code style is described in
 [`CODE_STYLE.md`](CODE_STYLE.md).
 
 Offline video evaluation and recording analysis are described in

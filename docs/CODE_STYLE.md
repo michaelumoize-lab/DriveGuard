@@ -11,7 +11,7 @@ behaviour. The rules follow published guides (listed at the end), adapted to thi
 | Linting | `ruff check .` (errors, unused code, import order) | `npm run lint` (Next.js, React hooks, type-only imports) |
 | Types | Type hints on public functions | `npm run typecheck` (strict mode) |
 
-GitHub Actions runs all of these on every pull request (`.github/workflows/checks.yml`).
+Run all of these before every push, together with the tests ([commands](DEVELOPMENT.md#5-tests-and-checks)).
 
 `frontend/components/ui/` (shadcn/ui) and `frontend/components/auth/` (Better Auth UI) are copied
 from their publishers and are not reformatted, so they stay easy to update. `backend/research/` and

@@ -3,7 +3,7 @@
 > **Authority & Hierarchy:** This root `AGENTS.md` is the authoritative workspace instruction file for DriveGuard.
 > - **Modular domain rules** live in `frontend/.agents/rules/` (and `.agents/rules/` if added) and are dynamically discovered on disk—currently including `ai-engineering.md`, `database-security.md`, `engineering-audit.md`, `frontend-engineering.md`, and `mobile-first-responsive.md`.
 > - **Next.js framework notice** lives in `frontend/AGENTS.md` (auto-maintained by `next dev`; always consult `frontend/node_modules/next/dist/docs/` before using Next.js 16 APIs).
-> - **Code style and organisation** for Python and TypeScript is defined in `docs/CODE_STYLE.md` and enforced by Ruff, Prettier, ESLint and GitHub Actions.
+> - **Code style and organisation** for Python and TypeScript is defined in `docs/CODE_STYLE.md` and enforced by Ruff, Prettier and ESLint.
 > - Live browser and local Python monitoring are geometric-authoritative via MediaPipe Face Landmarker; `mobilenetv3_eye.onnx` is research-only.
 
 ---
@@ -117,7 +117,7 @@ Use `.venv311\Scripts\python.exe` for Python (never system Python without `cv2`)
   - `parity_fixtures.json` is generated and not stored in Git: run step 1 once before `npm test` on a new machine.
 - **Frontend Tests:** `npm test` runs every `__tests__/*.test.ts`, the parity check and the Vitest screen tests in `__tests__/components/`. `npx tsx scripts/run-tests.ts <name>` runs matching files only.
 - **Style:** `ruff check .` and `ruff format .` (Python); `npm run lint` and `npm run format` (frontend). See `docs/CODE_STYLE.md`.
-- **CI:** `.github/workflows/checks.yml` runs all of the above and the production build on every pull request.
+- **Before every push:** run all of the above and the production build on this computer. There is no hosted CI (`docs/DEVELOPMENT.md` §5).
 - **Recording Audits:** `scripts/analyze_recording.py` (Python) and `npm run analyze:frontend --prefix frontend` (TypeScript replay + Browser AI `.jsonl` audit)
 - **Offline Video Evaluation:** `.\.venv311\Scripts\python.exe scripts/run_video_eval.py --dataset uta-rldd|yawdd --root <data/external/...> --out <study>` (or `--video <file> --preview --realtime`), then `cd frontend && npx tsx scripts/evaluate-study.ts --study <study>`; tests in `backend/tests/test_video_eval_runner.py`. Datasets and derived telemetry stay under git-ignored `data/` (see `docs/evaluation/EVALUATION_PROTOCOL.md` §10)
 - **Typecheck & Build:** `cd frontend && .\node_modules\.bin\tsc.cmd --noEmit && npm run build`
