@@ -186,44 +186,44 @@ class LocalDB:
         now = _utc_now_iso()
 
         with self._lock:
-            cur = self._conn.cursor()
-            cur.execute(
-                """
-                INSERT INTO local_sessions (
-                    session_id, session_code, driver_id, engine_type, camera_source,
-                    status, started_at, profile_uuid, profile_version, sync_status
-                ) VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, 'LOCAL_ONLY')
-                """,
-                (
-                    sid,
-                    scode,
-                    driver_id,
-                    engine_type,
-                    str(camera_source),
-                    now,
-                    profile_uuid,
-                    profile_version,
-                ),
-            )
-            outbox_payload = json.dumps(
-                {
-                    "clientSessionId": sid,
-                    "sessionCode": scode,
-                    "driverId": driver_id,
-                    "engineType": engine_type,
-                    "cameraSource": str(camera_source),
-                    "startedAt": now,
-                }
-            )
-            cur.execute(
-                """
-                INSERT OR IGNORE INTO local_sync_outbox (
-                    entity_type, entity_id, payload_json, status, created_at, updated_at
-                ) VALUES ('SESSION_START', ?, ?, 'PENDING', ?, ?)
-                """,
-                (sid, outbox_payload, now, now),
-            )
-            self._conn.commit()
+            with self._conn:
+                cur = self._conn.cursor()
+                cur.execute(
+                    """
+                    INSERT INTO local_sessions (
+                        session_id, session_code, driver_id, engine_type, camera_source,
+                        status, started_at, profile_uuid, profile_version, sync_status
+                    ) VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, 'LOCAL_ONLY')
+                    """,
+                    (
+                        sid,
+                        scode,
+                        driver_id,
+                        engine_type,
+                        str(camera_source),
+                        now,
+                        profile_uuid,
+                        profile_version,
+                    ),
+                )
+                outbox_payload = json.dumps(
+                    {
+                        "clientSessionId": sid,
+                        "sessionCode": scode,
+                        "driverId": driver_id,
+                        "engineType": engine_type,
+                        "cameraSource": str(camera_source),
+                        "startedAt": now,
+                    }
+                )
+                cur.execute(
+                    """
+                    INSERT OR IGNORE INTO local_sync_outbox (
+                        entity_type, entity_id, payload_json, status, created_at, updated_at
+                    ) VALUES ('SESSION_START', ?, ?, 'PENDING', ?, ?)
+                    """,
+                    (sid, outbox_payload, now, now),
+                )
             return self.get_session(sid) or {}
 
     def record_alert(
@@ -256,77 +256,77 @@ class LocalDB:
         reasons_json = json.dumps(reasons_list)
 
         with self._lock:
-            cur = self._conn.cursor()
-            cur.execute(
-                """
-                INSERT OR IGNORE INTO local_alerts (
-                    event_id, session_id, session_code, driver_id, engine_type,
-                    severity, previous_state, new_state, risk_score,
-                    ear_value, perclos_pct, pose_zone, reasons_json,
-                    timestamp_ms, created_at, sync_status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'LOCAL_ONLY')
-                """,
-                (
-                    event_id,
-                    session_id,
-                    session_code,
-                    driver_id,
-                    engine_type,
-                    sev_upper,
-                    previous_state,
-                    new_state,
-                    float(risk_score),
-                    float(ear_value) if ear_value is not None else None,
-                    float(perclos_pct) if perclos_pct is not None else None,
-                    pose_zone,
-                    reasons_json,
-                    int(timestamp_ms),
-                    now,
-                ),
-            )
-            inserted = cur.rowcount > 0
-
-            if inserted:
-                if sev_upper == "CRITICAL":
-                    cur.execute(
-                        "UPDATE local_sessions SET critical_alerts_count = critical_alerts_count + 1 WHERE session_id = ?",
-                        (session_id,),
-                    )
-                elif sev_upper == "WARNING":
-                    cur.execute(
-                        "UPDATE local_sessions SET warning_alerts_count = warning_alerts_count + 1 WHERE session_id = ?",
-                        (session_id,),
-                    )
-
-                outbox_payload = json.dumps(
-                    {
-                        "eventId": event_id,
-                        "clientSessionId": session_id,
-                        "sessionCode": session_code,
-                        "driverId": driver_id,
-                        "engineType": engine_type,
-                        "severity": sev_upper,
-                        "newState": new_state,
-                        "previousState": previous_state,
-                        "riskScore": float(risk_score),
-                        "earValue": ear_value,
-                        "perclosPct": perclos_pct,
-                        "poseZone": pose_zone,
-                        "reasons": reasons_list,
-                        "timestampMs": int(timestamp_ms),
-                    }
-                )
+            with self._conn:
+                cur = self._conn.cursor()
                 cur.execute(
                     """
-                    INSERT OR IGNORE INTO local_sync_outbox (
-                        entity_type, entity_id, payload_json, status, created_at, updated_at
-                    ) VALUES ('ALERT', ?, ?, 'PENDING', ?, ?)
+                    INSERT OR IGNORE INTO local_alerts (
+                        event_id, session_id, session_code, driver_id, engine_type,
+                        severity, previous_state, new_state, risk_score,
+                        ear_value, perclos_pct, pose_zone, reasons_json,
+                        timestamp_ms, created_at, sync_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'LOCAL_ONLY')
                     """,
-                    (event_id, outbox_payload, now, now),
+                    (
+                        event_id,
+                        session_id,
+                        session_code,
+                        driver_id,
+                        engine_type,
+                        sev_upper,
+                        previous_state,
+                        new_state,
+                        float(risk_score),
+                        float(ear_value) if ear_value is not None else None,
+                        float(perclos_pct) if perclos_pct is not None else None,
+                        pose_zone,
+                        reasons_json,
+                        int(timestamp_ms),
+                        now,
+                    ),
                 )
+                inserted = cur.rowcount > 0
 
-            self._conn.commit()
-            row = cur.execute("SELECT * FROM local_alerts WHERE event_id = ?", (event_id,)).fetchone()
+                if inserted:
+                    if sev_upper == "CRITICAL":
+                        cur.execute(
+                            "UPDATE local_sessions SET critical_alerts_count = critical_alerts_count + 1 WHERE session_id = ?",
+                            (session_id,),
+                        )
+                    elif sev_upper == "WARNING":
+                        cur.execute(
+                            "UPDATE local_sessions SET warning_alerts_count = warning_alerts_count + 1 WHERE session_id = ?",
+                            (session_id,),
+                        )
+
+                    outbox_payload = json.dumps(
+                        {
+                            "eventId": event_id,
+                            "clientSessionId": session_id,
+                            "sessionCode": session_code,
+                            "driverId": driver_id,
+                            "engineType": engine_type,
+                            "severity": sev_upper,
+                            "newState": new_state,
+                            "previousState": previous_state,
+                            "riskScore": float(risk_score),
+                            "earValue": ear_value,
+                            "perclosPct": perclos_pct,
+                            "poseZone": pose_zone,
+                            "reasons": reasons_list,
+                            "timestampMs": int(timestamp_ms),
+                        }
+                    )
+                    cur.execute(
+                        """
+                        INSERT OR IGNORE INTO local_sync_outbox (
+                            entity_type, entity_id, payload_json, status, created_at, updated_at
+                        ) VALUES ('ALERT', ?, ?, 'PENDING', ?, ?)
+                        """,
+                        (event_id, outbox_payload, now, now),
+                    )
+
+            row = self._conn.execute("SELECT * FROM local_alerts WHERE event_id = ?", (event_id,)).fetchone()
             return inserted, self._row_to_alert(row) if row else {}
 
     def end_session(
@@ -392,102 +392,102 @@ class LocalDB:
         clean_avg_quality = _clean_opt_float(avg_quality_score, min_val=0.0, max_val=1.0)
 
         with self._lock:
-            cur = self._conn.cursor()
-            existing = cur.execute("SELECT * FROM local_sessions WHERE session_id = ?", (session_id,)).fetchone()
-            if existing is None:
-                return None
+            with self._conn:
+                cur = self._conn.cursor()
+                existing = cur.execute("SELECT * FROM local_sessions WHERE session_id = ?", (session_id,)).fetchone()
+                if existing is None:
+                    return None
 
-            if existing["status"] == "COMPLETED":
-                return dict(existing)
+                if existing["status"] == "COMPLETED":
+                    return dict(existing)
 
-            cur.execute(
-                """
-                UPDATE local_sessions
-                SET status = ?,
-                    ended_at = ?,
-                    duration_seconds = ?,
-                    total_frames = ?,
-                    normal_frames_count = ?,
-                    average_fps = ?,
-                    average_latency_ms = ?,
-                    average_perclos_pct = ?,
-                    max_perclos_pct = ?,
-                    total_blinks = ?,
-                    average_blink_rate = ?,
-                    mirror_suppressions = ?,
-                    attention_seconds = ?,
-                    warning_seconds = ?,
-                    critical_seconds = ?,
-                    degraded_seconds = ?,
-                    yawn_count = ?,
-                    off_road_seconds = ?,
-                    avg_quality_score = ?
-                WHERE session_id = ?
-                """,
-                (
-                    status_value,
-                    now,
-                    int(max(0, duration_seconds)),
-                    int(max(0, total_frames)),
-                    int(max(0, normal_frames_count)),
-                    float(round(average_fps, 2)),
-                    float(round(average_latency_ms, 2)),
-                    float(round(average_perclos_pct, 2)),
-                    float(round(max_perclos_pct, 2)),
-                    int(max(0, total_blinks)),
-                    float(round(average_blink_rate, 2)),
-                    int(max(0, mirror_suppressions)),
-                    clean_attention,
-                    clean_warning,
-                    clean_critical,
-                    clean_degraded,
-                    clean_yawn_count,
-                    clean_off_road,
-                    clean_avg_quality,
-                    session_id,
-                ),
-            )
+                cur.execute(
+                    """
+                    UPDATE local_sessions
+                    SET status = ?,
+                        ended_at = ?,
+                        duration_seconds = ?,
+                        total_frames = ?,
+                        normal_frames_count = ?,
+                        average_fps = ?,
+                        average_latency_ms = ?,
+                        average_perclos_pct = ?,
+                        max_perclos_pct = ?,
+                        total_blinks = ?,
+                        average_blink_rate = ?,
+                        mirror_suppressions = ?,
+                        attention_seconds = ?,
+                        warning_seconds = ?,
+                        critical_seconds = ?,
+                        degraded_seconds = ?,
+                        yawn_count = ?,
+                        off_road_seconds = ?,
+                        avg_quality_score = ?
+                    WHERE session_id = ?
+                    """,
+                    (
+                        status_value,
+                        now,
+                        int(max(0, duration_seconds)),
+                        int(max(0, total_frames)),
+                        int(max(0, normal_frames_count)),
+                        float(round(average_fps, 2)),
+                        float(round(average_latency_ms, 2)),
+                        float(round(average_perclos_pct, 2)),
+                        float(round(max_perclos_pct, 2)),
+                        int(max(0, total_blinks)),
+                        float(round(average_blink_rate, 2)),
+                        int(max(0, mirror_suppressions)),
+                        clean_attention,
+                        clean_warning,
+                        clean_critical,
+                        clean_degraded,
+                        clean_yawn_count,
+                        clean_off_road,
+                        clean_avg_quality,
+                        session_id,
+                    ),
+                )
 
-            updated = cur.execute("SELECT * FROM local_sessions WHERE session_id = ?", (session_id,)).fetchone()
-            updated_dict = dict(updated) if updated else {}
+                updated = cur.execute("SELECT * FROM local_sessions WHERE session_id = ?", (session_id,)).fetchone()
+                updated_dict = dict(updated) if updated else {}
 
-            outbox_payload = json.dumps(
-                {
-                    "clientSessionId": session_id,
-                    "sessionCode": updated_dict.get("session_code"),
-                    "driverId": updated_dict.get("driver_id"),
-                    "finalizeToken": f"fin_{updated_dict.get('session_code')}_{session_id[:8]}",
-                    "durationSeconds": updated_dict.get("duration_seconds", 0),
-                    "totalFrames": updated_dict.get("total_frames", 0),
-                    "normalFramesCount": updated_dict.get("normal_frames_count", 0),
-                    "averageFps": updated_dict.get("average_fps", 0.0),
-                    "averageLatencyMs": updated_dict.get("average_latency_ms", 0.0),
-                    "averagePerclosPct": updated_dict.get("average_perclos_pct", 0.0),
-                    "maxPerclosPct": updated_dict.get("max_perclos_pct", 0.0),
-                    "totalBlinks": updated_dict.get("total_blinks", 0),
-                    "averageBlinkRate": updated_dict.get("average_blink_rate", 0.0),
-                    "warningAlertsCount": updated_dict.get("warning_alerts_count", 0),
-                    "criticalAlertsCount": updated_dict.get("critical_alerts_count", 0),
-                    "mirrorSuppressions": updated_dict.get("mirror_suppressions", 0),
-                    "attentionSeconds": updated_dict.get("attention_seconds"),
-                    "warningSeconds": updated_dict.get("warning_seconds"),
-                    "criticalSeconds": updated_dict.get("critical_seconds"),
-                    "degradedSeconds": updated_dict.get("degraded_seconds"),
-                    "yawnCount": updated_dict.get("yawn_count"),
-                    "offRoadSeconds": updated_dict.get("off_road_seconds"),
-                    "avgQualityScore": updated_dict.get("avg_quality_score"),
-                    "endedAt": now,
-                }
-            )
-            cur.execute(
-                """
-                INSERT OR IGNORE INTO local_sync_outbox (
-                    entity_type, entity_id, payload_json, status, created_at, updated_at
-                ) VALUES ('SESSION_END', ?, ?, 'PENDING', ?, ?)
-                """,
-                (session_id, outbox_payload, now, now),
-            )
-            self._conn.commit()
+                outbox_payload = json.dumps(
+                    {
+                        "clientSessionId": session_id,
+                        "sessionCode": updated_dict.get("session_code"),
+                        "driverId": updated_dict.get("driver_id"),
+                        "finalizeToken": f"fin_{updated_dict.get('session_code')}_{session_id[:8]}",
+                        "durationSeconds": updated_dict.get("duration_seconds", 0),
+                        "totalFrames": updated_dict.get("total_frames", 0),
+                        "normalFramesCount": updated_dict.get("normal_frames_count", 0),
+                        "averageFps": updated_dict.get("average_fps", 0.0),
+                        "averageLatencyMs": updated_dict.get("average_latency_ms", 0.0),
+                        "averagePerclosPct": updated_dict.get("average_perclos_pct", 0.0),
+                        "maxPerclosPct": updated_dict.get("max_perclos_pct", 0.0),
+                        "totalBlinks": updated_dict.get("total_blinks", 0),
+                        "averageBlinkRate": updated_dict.get("average_blink_rate", 0.0),
+                        "warningAlertsCount": updated_dict.get("warning_alerts_count", 0),
+                        "criticalAlertsCount": updated_dict.get("critical_alerts_count", 0),
+                        "mirrorSuppressions": updated_dict.get("mirror_suppressions", 0),
+                        "attentionSeconds": updated_dict.get("attention_seconds"),
+                        "warningSeconds": updated_dict.get("warning_seconds"),
+                        "criticalSeconds": updated_dict.get("critical_seconds"),
+                        "degradedSeconds": updated_dict.get("degraded_seconds"),
+                        "yawnCount": updated_dict.get("yawn_count"),
+                        "offRoadSeconds": updated_dict.get("off_road_seconds"),
+                        "avgQualityScore": updated_dict.get("avg_quality_score"),
+                        "endedAt": now,
+                    }
+                )
+                cur.execute(
+                    """
+                    INSERT OR IGNORE INTO local_sync_outbox (
+                        entity_type, entity_id, payload_json, status, created_at, updated_at
+                    ) VALUES ('SESSION_END', ?, ?, 'PENDING', ?, ?)
+                    """,
+                    (session_id, outbox_payload, now, now),
+                )
             return updated_dict
 
     def get_session(self, session_id: str) -> Optional[Dict[str, Any]]:
@@ -842,53 +842,52 @@ class LocalDB:
         now = _utc_now_iso()
 
         with self._lock:
-            cur = self._conn.cursor()
-            for sid in unique_ids:
-                row = cur.execute(
-                    "SELECT session_id, driver_id FROM local_sessions WHERE session_id = ?",
-                    (sid,),
-                ).fetchone()
-                if row is None or not is_unowned_driver_id(row["driver_id"]):
-                    skipped.append(sid)
-                    continue
+            with self._conn:
+                cur = self._conn.cursor()
+                for sid in unique_ids:
+                    row = cur.execute(
+                        "SELECT session_id, driver_id FROM local_sessions WHERE session_id = ?",
+                        (sid,),
+                    ).fetchone()
+                    if row is None or not is_unowned_driver_id(row["driver_id"]):
+                        skipped.append(sid)
+                        continue
 
-                cur.execute(
-                    "UPDATE local_sessions SET driver_id = ? WHERE session_id = ?",
-                    (cleaned_driver, sid),
-                )
-                cur.execute(
-                    "UPDATE local_alerts SET driver_id = ? WHERE session_id = ?",
-                    (cleaned_driver, sid),
-                )
-
-                outbox_rows = cur.execute(
-                    """
-                    SELECT o.id, o.payload_json
-                    FROM local_sync_outbox o
-                    LEFT JOIN local_alerts a
-                        ON o.entity_type = 'ALERT' AND o.entity_id = a.event_id
-                    WHERE (o.entity_type IN ('SESSION_START', 'SESSION_END') AND o.entity_id = ?)
-                       OR (o.entity_type = 'ALERT' AND a.session_id = ?)
-                    """,
-                    (sid, sid),
-                ).fetchall()
-
-                for orow in outbox_rows:
-                    try:
-                        payload = json.loads(orow["payload_json"] or "{}")
-                        if not isinstance(payload, dict):
-                            payload = {}
-                    except json.JSONDecodeError:
-                        payload = {}
-                    payload["driverId"] = cleaned_driver
                     cur.execute(
-                        "UPDATE local_sync_outbox SET payload_json = ?, updated_at = ? WHERE id = ?",
-                        (json.dumps(payload), now, orow["id"]),
+                        "UPDATE local_sessions SET driver_id = ? WHERE session_id = ?",
+                        (cleaned_driver, sid),
+                    )
+                    cur.execute(
+                        "UPDATE local_alerts SET driver_id = ? WHERE session_id = ?",
+                        (cleaned_driver, sid),
                     )
 
-                claimed.append(sid)
+                    outbox_rows = cur.execute(
+                        """
+                        SELECT o.id, o.payload_json
+                        FROM local_sync_outbox o
+                        LEFT JOIN local_alerts a
+                            ON o.entity_type = 'ALERT' AND o.entity_id = a.event_id
+                        WHERE (o.entity_type IN ('SESSION_START', 'SESSION_END') AND o.entity_id = ?)
+                           OR (o.entity_type = 'ALERT' AND a.session_id = ?)
+                        """,
+                        (sid, sid),
+                    ).fetchall()
 
-            self._conn.commit()
+                    for orow in outbox_rows:
+                        try:
+                            payload = json.loads(orow["payload_json"] or "{}")
+                            if not isinstance(payload, dict):
+                                payload = {}
+                        except json.JSONDecodeError:
+                            payload = {}
+                        payload["driverId"] = cleaned_driver
+                        cur.execute(
+                            "UPDATE local_sync_outbox SET payload_json = ?, updated_at = ? WHERE id = ?",
+                            (json.dumps(payload), now, orow["id"]),
+                        )
+
+                    claimed.append(sid)
 
         return {
             "claimedSessionIds": claimed,

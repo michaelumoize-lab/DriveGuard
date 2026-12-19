@@ -316,19 +316,26 @@ class LocalCameraController:
             thread_to_join = self._capture_thread
 
         # Join outside lock so capture loop can exit cleanly if waiting on lock
+        capture_thread_exited = True
         if thread_to_join is not None and thread_to_join.is_alive():
             if thread_to_join is not threading.current_thread():
                 thread_to_join.join(timeout=5.0)
                 if thread_to_join.is_alive():
+                    capture_thread_exited = False
                     logger.warning("Local camera capture thread did not terminate within 5.0s.")
 
+        camera_closed = True
         with self._service_lock, self._lock:
             self._capture_thread = None
 
             if self._camera is not None:
                 try:
                     self._camera.close()
+                    if hasattr(self._camera, "is_opened") and self._camera.is_opened():
+                        camera_closed = False
+                        logger.warning("Local camera handle remained open after close().")
                 except Exception as exc:
+                    camera_closed = False
                     logger.warning("Error closing local camera: %s", exc)
                 self._camera = None
 
@@ -383,11 +390,13 @@ class LocalCameraController:
             self._latest_jpeg = None
             self._mjpeg_cond.notify_all()
 
+        camera_released = capture_thread_exited and camera_closed
+
         self._broadcast_ws(
             {
                 "type": "STATUS",
                 "running": False,
-                "camera_released": True,
+                "camera_released": camera_released,
                 "session": finalized_session,
             },
             critical=True,
@@ -395,7 +404,7 @@ class LocalCameraController:
 
         return {
             "stopped": True,
-            "camera_released": True,
+            "camera_released": camera_released,
             "session": finalized_session,
         }
 

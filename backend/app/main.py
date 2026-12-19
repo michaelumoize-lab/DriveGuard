@@ -33,6 +33,7 @@ from backend.app.api.routes.local_monitor import (
 )
 from backend.app.core.config import settings
 from backend.app.services.local_camera_controller import local_camera_controller
+from backend.app.services.local_db import local_db
 from backend.app.vision.face_landmarker import ensure_face_landmarker_model
 
 logger = logging.getLogger("driveguard.app")
@@ -54,6 +55,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         await asyncio.to_thread(local_camera_controller.stop)
     except Exception as exc:
         logger.warning("Error stopping local_camera_controller during shutdown: %s", exc)
+    try:
+        local_db.close()
+    except Exception as exc:
+        logger.warning("Error closing local_db during shutdown: %s", exc)
 
 
 app = FastAPI(
