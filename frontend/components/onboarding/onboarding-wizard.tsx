@@ -18,7 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { GuidedCalibrationWizard } from "@/components/calibration/guided-calibration-wizard";
-import { InitialDriverProfileData } from "@/components/monitor/unified-live-monitor";
+import type { InitialDriverProfileData } from "@/components/monitor/monitor-types";
 import {
   User,
   Car,

@@ -3,7 +3,8 @@ import { getServerSession } from "@/lib/get-session";
 import { getOrCreateUserProfile } from "@/lib/user-profile";
 import { prisma } from "@/lib/prisma";
 import { mapDriverProfileData } from "@/lib/api/driver-profile-mapper";
-import { UnifiedLiveMonitor, InitialUserPreferencesData } from "@/components/monitor/unified-live-monitor";
+import type { InitialUserPreferencesData } from "@/components/monitor/monitor-types";
+import { UnifiedLiveMonitor } from "@/components/monitor/unified-live-monitor";
 
 export const metadata = {
   title: "Live Driver Telemetry Monitor | DriveGuard",

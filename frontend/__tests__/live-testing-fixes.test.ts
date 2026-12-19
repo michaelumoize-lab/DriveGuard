@@ -223,24 +223,26 @@ test("7. DriveGuardAudioEngine.resetSilent() stops the CRITICAL siren and makes 
 });
 
 test("8. UnifiedLiveMonitor gates audio behind isMonitoringAudioAllowedRef and calls resetSilent() on teardown", () => {
-  const src = fs.readFileSync(
-    path.resolve(__dirname, "../components/monitor/unified-live-monitor.tsx"),
-    "utf-8"
-  );
+  const read = (rel: string) => fs.readFileSync(path.resolve(__dirname, rel), "utf-8");
+  const src = read("../components/monitor/unified-live-monitor.tsx");
+  const actions = read("../hooks/use-monitor-session-actions.ts");
+  const flush = read("../hooks/use-session-flush.ts");
 
   assert.ok(
     src.includes("const isMonitoringAudioAllowedRef = useRef<boolean>(false);"),
     "UnifiedLiveMonitor must track isMonitoringAudioAllowedRef"
   );
   assert.ok(
-    src.includes("audioEngineRef.current?.resetSilent();"),
-    "Unmount cleanup must call audioEngineRef.current?.resetSilent() via ref (never stale closure)"
+    /= latestRef\.current;\s*isMonitoringAudioAllowedRef\.current = false;\s*audioEngine\?\.resetSilent\(\);/.test(flush),
+    "Unmount cleanup must silence the latest audio engine, read through a ref (never stale closure)"
   );
-  const resetSilentCalls = (src.match(/\.resetSilent\(\)/g) || []).length;
-  assert.ok(
-    resetSilentCalls >= 5,
-    `Expected resetSilent() across stop/pause/switch/start/unmount (>=5 calls), found ${resetSilentCalls}`
+  assert.match(
+    actions,
+    /silenceAudio = useCallback\(\(\) => \{\s*isMonitoringAudioAllowedRef\.current = false;\s*audioEngine\?\.resetSilent\(\);/
   );
+  const silenceCalls = (actions.match(/^\s*silenceAudio\(\);/gm) || []).length;
+  assert.equal(silenceCalls, 5, "start once, stop twice, engine switch twice (before and after teardown)");
+  assert.match(src, /\.resetSilent\(\)/, "Pause must silence the alarm");
 });
 
 // ---------------------------------------------------------------------------

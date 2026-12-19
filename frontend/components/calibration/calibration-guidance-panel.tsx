@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import type { CameraResolution, CameraState, OpticalFrameQuality } from "@/types/camera";
 import type { BackendProcessingStatus, CalibrationPhase } from "@/types/telemetry";
-import type { InitialDriverProfileData } from "@/components/monitor/unified-live-monitor";
+import type { InitialDriverProfileData } from "@/components/monitor/monitor-types";
 import {
   formatCalibrationRejection,
   formatQualityWarning,

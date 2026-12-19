@@ -11,7 +11,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, ChevronDown, RotateCcw } from "lucide-react";
-import type { InitialDriverProfileData } from "@/components/monitor/unified-live-monitor";
+import type { InitialDriverProfileData } from "@/components/monitor/monitor-types";
 import type { ZoneBaselineEntry } from "@/types/telemetry";
 import { CALIBRATION_ZONES } from "./calibration-zones";
 
