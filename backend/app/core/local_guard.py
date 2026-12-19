@@ -2,8 +2,7 @@
 DriveGuard — Strict Loopback Access Guard for Local Python Camera & Telemetry API.
 
 Security guarantees (Decision B1):
-1. Hard opt-in flag (`settings.LOCAL_CAMERA_API_ENABLED`) that defaults to False
-   in cloud/production deployments (e.g. Render).
+1. Hard opt-in flag (`settings.LOCAL_CAMERA_API_ENABLED`) that defaults to False.
 2. Unconditional rejection of reverse-proxied requests carrying forwarding headers
    (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP`,
    `X-Client-IP`).

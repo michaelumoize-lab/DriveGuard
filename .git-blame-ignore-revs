@@ -1,0 +1,3 @@
+# Commits that only change formatting. GitHub skips them in blame. Locally, run once:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+7874b137abd8f77b5c08642b6183aea1f7d1a097
