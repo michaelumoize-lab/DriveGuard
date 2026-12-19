@@ -1,0 +1,15 @@
+# Build output and generated files
+.next/
+coverage/
+next-env.d.ts
+package-lock.json
+skills-lock.json
+public/
+prisma/
+
+# Components copied from shadcn/ui and Better Auth UI: kept as published, so updates stay easy
+components/ui/
+components/auth/
+
+.agents/
+*.md

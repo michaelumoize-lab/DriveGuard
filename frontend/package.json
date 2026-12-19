@@ -18,7 +18,9 @@
     "test:camera": "tsx __tests__/camera-webcam.test.ts",
     "test:security": "tsx __tests__/security-and-telemetry.test.ts",
     "typecheck": "tsc --noEmit",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
@@ -80,8 +82,10 @@
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9",
     "eslint-config-next": "16.5.1",
+    "eslint-config-prettier": "^10.2.0",
     "jsdom": "^31.3.0",
     "pglite-prisma-adapter": "^0.7.2",
+    "prettier": "^3.10.3",
     "prisma": "^7.10.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.11",
