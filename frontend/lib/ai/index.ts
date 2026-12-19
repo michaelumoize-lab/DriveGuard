@@ -18,3 +18,4 @@ export * from "./browser-detection-engine";
 export * from "./telemetry-adapter";
 export * from "./severity";
 export * from "./session-aggregates";
+export * from "./monitoring-state";

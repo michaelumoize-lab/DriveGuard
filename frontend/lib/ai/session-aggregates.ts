@@ -86,7 +86,15 @@ export class SessionAggregateAccumulator {
     const isMonitoringActive =
       opState === "MONITORING_ACTIVE" && drowsyState !== "INSUFFICIENT_DATA";
 
-    if (!isMonitoringActive) {
+    // A live alert on a visible driver counts as alert time even when the camera is degraded (for
+    // example too slow). Time without a face stays degraded time.
+    const isAlertLive =
+      input.hasFace &&
+      (opState === "MONITORING_ACTIVE" || opState === "DEGRADED") &&
+      drowsyState !== "NORMAL" &&
+      drowsyState !== "INSUFFICIENT_DATA";
+
+    if (!isMonitoringActive && !isAlertLive) {
       this._degradedSeconds += dtSec;
     } else if (emittedAlert === "CRITICAL") {
       this._criticalSeconds += dtSec;

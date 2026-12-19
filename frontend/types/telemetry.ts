@@ -861,14 +861,14 @@ export function resolveEffectiveDisplayState(
     return "CALIBRATING";
   }
 
-  // An alert the engine is still raising without a visible face outranks the "no face" status.
-  if (
-    telemetry.state === "MONITORING_UNAVAILABLE" &&
-    resolveActiveAlertState(telemetry) !== "MONITORING_UNAVAILABLE"
-  ) {
+  // An alert the engine is still raising outranks a sensor problem (no face, slow camera).
+  const activeAlert = resolveActiveAlertState(telemetry);
+  const isSensorProblem =
+    telemetry.state === "MONITORING_UNAVAILABLE" || telemetry.operational_state === "DEGRADED";
+  if (isSensorProblem && (activeAlert === "WARNING" || activeAlert === "CRITICAL")) {
     if (telemetry.drowsiness_state === "CRITICAL_WARNING") return "CRITICAL";
-    if (telemetry.drowsiness_state === "DROWSINESS_WARNING") return "WARNING";
-    return "ATTENTION";
+    if (telemetry.drowsiness_state === "ATTENTION") return "ATTENTION";
+    return activeAlert;
   }
 
   if (telemetry.operational_state === "DEGRADED") {

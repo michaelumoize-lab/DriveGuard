@@ -11,7 +11,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, Optional, Tuple
 
-from backend.app.intelligence.reason_codes import DrowsinessState, ExplainableReason
+from backend.app.intelligence.reason_codes import DrowsinessState, ExplainableReason, OperationalState
+
+MONITORING_UNAVAILABLE = "MONITORING_UNAVAILABLE"
 
 
 class AlertState(str, Enum):
@@ -70,6 +72,36 @@ def map_drowsiness_state_to_alert_state(state: DrowsinessState) -> Optional[Aler
     elif state == DrowsinessState.CRITICAL_WARNING:
         return AlertState.CRITICAL
     return None
+
+
+def can_judge_driver(operational_state: Any, drowsiness_state: Any) -> bool:
+    """True when the engine has enough signal to say that the driver is alert."""
+    operational = getattr(operational_state, "value", operational_state)
+    drowsiness = getattr(drowsiness_state, "value", drowsiness_state)
+    return (
+        operational == OperationalState.MONITORING_ACTIVE.value
+        and drowsiness != DrowsinessState.INSUFFICIENT_DATA.value
+    )
+
+
+def resolve_monitoring_state(operational_state: Any, drowsiness_state: Any, alert_state: AlertState) -> str:
+    """
+    The one status to show for a frame (mirrors `resolveMonitoringState` in frontend/lib/ai).
+
+    `AlertState` alone is not a status: it stays at its last value while the driver cannot be
+    judged, so NORMAL may only mean "no alert was raised before tracking was lost". Order:
+      1. calibration and errors: no alert is possible, so monitoring is unavailable
+      2. a raised alert is never hidden behind a sensor problem
+      3. NORMAL only when the engine can judge the driver
+    """
+    operational = getattr(operational_state, "value", operational_state)
+    if operational not in (OperationalState.MONITORING_ACTIVE.value, OperationalState.DEGRADED.value):
+        return MONITORING_UNAVAILABLE
+    if alert_state != AlertState.NORMAL:
+        return alert_state.value
+    if can_judge_driver(operational_state, drowsiness_state):
+        return AlertState.NORMAL.value
+    return MONITORING_UNAVAILABLE
 
 
 @dataclass(frozen=True)

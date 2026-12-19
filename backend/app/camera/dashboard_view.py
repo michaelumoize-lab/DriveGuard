@@ -33,7 +33,7 @@ from typing import Any, Callable, Deque, List, Optional, Sequence, Tuple
 import cv2
 import numpy as np
 
-from backend.app.alerts import AlertState
+from backend.app.alerts import AlertState, can_judge_driver
 from backend.app.camera.desktop_hud import sanitize_ascii, truncate_middle
 from backend.app.camera.hud_text import cap_height, draw_text, text_width
 from backend.app.intelligence.reason_codes import DrowsinessState, OperationalState, ReasonCode
@@ -255,7 +255,7 @@ def resolve_status_card(
     """
     op_value = getattr(operational_state, "value", operational_state)
     drowsy_value = getattr(drowsiness_state, "value", drowsiness_state)
-    can_judge = op_value != OperationalState.DEGRADED.value and drowsy_value != DrowsinessState.INSUFFICIENT_DATA.value
+    can_judge = can_judge_driver(operational_state, drowsiness_state)
 
     if op_value == OperationalState.ERROR.value:
         return StatusCard("ERROR", "error", lines=(sanitize_ascii(primary_reason_text or "Monitoring stopped"),))

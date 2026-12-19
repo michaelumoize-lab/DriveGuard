@@ -111,6 +111,9 @@ interface FixturePayload {
   >;
 }
 
+const MATRIX_TOLERANCE_DEG = 0.01;
+const FALLBACK_TOLERANCE_DEG = 1.0;
+
 async function runParityVerification() {
   const fixturePath = path.resolve(__dirname, "../../scripts/validation/parity_fixtures.json");
   if (!fs.existsSync(fixturePath)) {
@@ -127,7 +130,8 @@ async function runParityVerification() {
   let passedAssertions = 0;
   let maxEarDiff = 0;
   let maxMarDiff = 0;
-  let maxEulerDiff = 0;
+  let maxMatrixDiff = 0;
+  let maxFallbackDiff = 0;
   const failures: string[] = [];
 
   const check = (cond: boolean, label: string, detail?: string) => {
@@ -185,32 +189,27 @@ async function runParityVerification() {
     const matPitchDiff = Math.abs(poseMatrix.pitchDeg - py.pitch_deg);
     const matRollDiff = Math.abs(poseMatrix.rollDeg - py.roll_deg);
 
-    maxEulerDiff = Math.max(
-      maxEulerDiff,
-      kabschYawDiff,
-      kabschPitchDiff,
-      kabschRollDiff,
-      matYawDiff,
-      matPitchDiff,
-      matRollDiff
-    );
+    // Two different things, reported apart. The matrix path is what both live engines use and must
+    // agree. The landmark fallbacks use different models (Python solvePnP has perspective, the
+    // browser's Kabsch fit does not), so they can only be compared loosely.
+    maxMatrixDiff = Math.max(maxMatrixDiff, matYawDiff, matPitchDiff, matRollDiff);
+    maxFallbackDiff = Math.max(maxFallbackDiff, kabschYawDiff, kabschPitchDiff, kabschRollDiff);
 
-    check(kabschYawDiff <= 1.0, `${name} Kabsch yaw <= 1.0°`, `TS=${poseKabsch.yawDeg.toFixed(2)} PY=${py.yaw_deg.toFixed(2)}`);
-    check(kabschPitchDiff <= 1.0, `${name} Kabsch pitch <= 1.0°`, `TS=${poseKabsch.pitchDeg.toFixed(2)} PY=${py.pitch_deg.toFixed(2)}`);
-    check(kabschRollDiff <= 1.0, `${name} Kabsch roll <= 1.0°`, `TS=${poseKabsch.rollDeg.toFixed(2)} PY=${py.roll_deg.toFixed(2)}`);
+    check(kabschYawDiff <= FALLBACK_TOLERANCE_DEG, `${name} Kabsch yaw <= 1.0°`, `TS=${poseKabsch.yawDeg.toFixed(2)} PY=${py.yaw_deg.toFixed(2)}`);
+    check(kabschPitchDiff <= FALLBACK_TOLERANCE_DEG, `${name} Kabsch pitch <= 1.0°`, `TS=${poseKabsch.pitchDeg.toFixed(2)} PY=${py.pitch_deg.toFixed(2)}`);
+    check(kabschRollDiff <= FALLBACK_TOLERANCE_DEG, `${name} Kabsch roll <= 1.0°`, `TS=${poseKabsch.rollDeg.toFixed(2)} PY=${py.roll_deg.toFixed(2)}`);
     check(poseKabsch.zone === py.zone, `${name} Kabsch zone`, `TS=${poseKabsch.zone} PY=${py.zone}`);
 
-    check(matYawDiff <= 1.0, `${name} Float32Array yaw <= 1.0°`, `TS=${poseMatrix.yawDeg.toFixed(2)} PY=${py.yaw_deg.toFixed(2)}`);
-    check(matPitchDiff <= 1.0, `${name} Float32Array pitch <= 1.0°`, `TS=${poseMatrix.pitchDeg.toFixed(2)} PY=${py.pitch_deg.toFixed(2)}`);
-    check(matRollDiff <= 1.0, `${name} Float32Array roll <= 1.0°`, `TS=${poseMatrix.rollDeg.toFixed(2)} PY=${py.roll_deg.toFixed(2)}`);
+    check(matYawDiff <= MATRIX_TOLERANCE_DEG, `${name} matrix yaw`, `TS=${poseMatrix.yawDeg.toFixed(2)} PY=${py.yaw_deg.toFixed(2)}`);
+    check(matPitchDiff <= MATRIX_TOLERANCE_DEG, `${name} matrix pitch`, `TS=${poseMatrix.pitchDeg.toFixed(2)} PY=${py.pitch_deg.toFixed(2)}`);
+    check(matRollDiff <= MATRIX_TOLERANCE_DEG, `${name} matrix roll`, `TS=${poseMatrix.rollDeg.toFixed(2)} PY=${py.roll_deg.toFixed(2)}`);
     check(poseMatrix.zone === py.zone, `${name} Float32Array zone`, `TS=${poseMatrix.zone} PY=${py.zone}`);
 
     // C. Matrix path vs Python's matrix path: identical input, so the conversion must agree exactly.
     if (py.matrix_yaw_deg !== undefined && py.matrix_pitch_deg !== undefined && py.matrix_roll_deg !== undefined) {
-      const tol = 0.01;
-      check(Math.abs(poseMatrix.yawDeg - py.matrix_yaw_deg) <= tol, `${name} matrix yaw TS==PY`, `TS=${poseMatrix.yawDeg.toFixed(4)} PY=${py.matrix_yaw_deg.toFixed(4)}`);
-      check(Math.abs(poseMatrix.pitchDeg - py.matrix_pitch_deg) <= tol, `${name} matrix pitch TS==PY`, `TS=${poseMatrix.pitchDeg.toFixed(4)} PY=${py.matrix_pitch_deg.toFixed(4)}`);
-      check(Math.abs(poseMatrix.rollDeg - py.matrix_roll_deg) <= tol, `${name} matrix roll TS==PY`, `TS=${poseMatrix.rollDeg.toFixed(4)} PY=${py.matrix_roll_deg.toFixed(4)}`);
+      check(Math.abs(poseMatrix.yawDeg - py.matrix_yaw_deg) <= MATRIX_TOLERANCE_DEG, `${name} matrix yaw TS==PY`, `TS=${poseMatrix.yawDeg.toFixed(4)} PY=${py.matrix_yaw_deg.toFixed(4)}`);
+      check(Math.abs(poseMatrix.pitchDeg - py.matrix_pitch_deg) <= MATRIX_TOLERANCE_DEG, `${name} matrix pitch TS==PY`, `TS=${poseMatrix.pitchDeg.toFixed(4)} PY=${py.matrix_pitch_deg.toFixed(4)}`);
+      check(Math.abs(poseMatrix.rollDeg - py.matrix_roll_deg) <= MATRIX_TOLERANCE_DEG, `${name} matrix roll TS==PY`, `TS=${poseMatrix.rollDeg.toFixed(4)} PY=${py.matrix_roll_deg.toFixed(4)}`);
       check(poseMatrix.zone === py.matrix_zone, `${name} matrix zone TS==PY`, `TS=${poseMatrix.zone} PY=${py.matrix_zone}`);
     } else {
       check(false, `${name} python matrix reference present`, "regenerate parity_fixtures.json");
@@ -411,7 +410,8 @@ async function runParityVerification() {
   console.log("==========================================================================================================");
   console.log(`Max Observed EAR Diff   : ${maxEarDiff.toExponential(3)} (limit <= 1e-4)`);
   console.log(`Max Observed MAR Diff   : ${maxMarDiff.toExponential(3)} (limit <= 1e-4)`);
-  console.log(`Max Observed Euler Diff : ${maxEulerDiff.toFixed(4)}° (limit <= 1.0°)`);
+  console.log(`Max Head Angle Diff     : ${maxMatrixDiff.toFixed(4)}° live matrix path (limit <= ${MATRIX_TOLERANCE_DEG}°)`);
+  console.log(`                          ${maxFallbackDiff.toFixed(4)}° landmark fallback (limit <= ${FALLBACK_TOLERANCE_DEG}°)`);
   console.log(
     `Total Golden Parity Assertions Passed: ${passedAssertions}/${totalAssertions} (${((passedAssertions / Math.max(1, totalAssertions)) * 100).toFixed(2)}%)`
   );

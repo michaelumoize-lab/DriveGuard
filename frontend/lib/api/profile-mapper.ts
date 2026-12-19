@@ -7,6 +7,7 @@
  * backend-computed `dynamic_closure_threshold` without re-deriving thresholds in JS.
  */
 
+import { computeZoneThresholds } from "@/lib/ai/pdbp-calibration";
 import type { CalibratedProfilePayload, ZoneBaselineEntry } from "@/types/telemetry";
 
 export interface DriverProfileSource {
@@ -109,7 +110,7 @@ export function extractSpatialZoneBaselines(
     const dynamicThreshold =
       Number.isFinite(storedThreshold) && storedThreshold >= 0.0 && storedThreshold <= 1.0
         ? storedThreshold
-        : Math.min(0.22, Math.max(0.12, Math.min(earMedian * 0.76, earMedian - 2.3 * earMad)));
+        : computeZoneThresholds(earMedian, earMad).closureThreshold;
 
     const entry: ZoneBaselineEntry = {
       zone: zoneKey,

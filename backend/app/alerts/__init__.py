@@ -14,7 +14,9 @@ from backend.app.alerts.alert_dispatcher import AlertDispatcher
 from backend.app.alerts.alert_state import (
     AlertState,
     AlertTransition,
+    can_judge_driver,
     map_drowsiness_state_to_alert_state,
+    resolve_monitoring_state,
 )
 from backend.app.alerts.alert_state_manager import AlertStateManager
 from backend.app.alerts.audio_settings import AudioSettingsStore, audio_settings_store
@@ -41,5 +43,7 @@ __all__ = [
     "MockAudioBackend",
     "SoundDeviceAudioBackend",
     "audio_settings_store",
+    "can_judge_driver",
     "map_drowsiness_state_to_alert_state",
+    "resolve_monitoring_state",
 ]

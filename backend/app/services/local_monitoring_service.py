@@ -360,7 +360,15 @@ class SessionAggregateAccumulator:
             op_state == "MONITORING_ACTIVE" and drowsy_state != "INSUFFICIENT_DATA"
         )
 
-        if not is_monitoring_active:
+        # A live alert on a visible driver counts as alert time even when the camera is degraded
+        # (for example too slow). Time without a face stays degraded time.
+        is_alert_live = (
+            has_face
+            and op_state in ("MONITORING_ACTIVE", "DEGRADED")
+            and drowsy_state not in ("NORMAL", "INSUFFICIENT_DATA")
+        )
+
+        if not is_monitoring_active and not is_alert_live:
             self._degraded_seconds += dt_sec
         elif emitted_alert == "CRITICAL":
             self._critical_seconds += dt_sec
@@ -526,18 +534,15 @@ class LocalMonitoringService:
         self.shadow_policy: Optional[EyeCNNInvocationPolicy] = None
         self.shadow_worker: Optional[EyeCNNShadowWorker] = None
         if enable_shadow_worker:
-            from backend.app.ai.eye_shadow_observer import (
-                EyeCNNInvocationPolicy,
-                EyeCNNShadowWorker,
-            )
+            from backend.app.ai.eye_shadow_observer import EyeCNNInvocationPolicy
 
             self.shadow_policy = EyeCNNInvocationPolicy(
                 enabled=self.config.cnn_shadow_enabled,
                 max_frequency_hz=self.config.cnn_shadow_hz,
                 max_staleness_ms=200.0,
             )
-            self.shadow_worker = EyeCNNShadowWorker(policy=self.shadow_policy)
-            self.shadow_worker.start()
+            if self.shadow_policy.enabled:
+                self._start_shadow_worker()
 
         # 4. Guided calibration state
         self.calibration_session: Optional[GuidedCalibrationSession] = None
@@ -878,7 +883,17 @@ class LocalMonitoringService:
         if self.shadow_policy is None:
             return False
         self.shadow_policy.enabled = not self.shadow_policy.enabled
+        if self.shadow_policy.enabled:
+            self._start_shadow_worker()
         return self.shadow_policy.enabled
+
+    def _start_shadow_worker(self) -> None:
+        """Load the research eye model and start its thread on first use, not at start-up."""
+        if self.shadow_worker is None:
+            from backend.app.ai.eye_shadow_observer import EyeCNNShadowWorker
+
+            self.shadow_worker = EyeCNNShadowWorker(policy=self.shadow_policy)
+        self.shadow_worker.start()
 
     def get_latest_telemetry(self) -> Optional[ProcessedTelemetrySnapshot]:
         """Return the most recent processed telemetry snapshot (never contains raw video)."""

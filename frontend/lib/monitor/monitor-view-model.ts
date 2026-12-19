@@ -1,4 +1,6 @@
 import type { CalibrationProgress } from "@/lib/ai";
+import { canJudgeDriver } from "@/lib/ai/monitoring-state";
+import { OperationalState } from "@/lib/ai/types";
 import type { CameraState } from "@/types/camera";
 import {
   resolveActiveAlertState,
@@ -167,9 +169,8 @@ export function resolveMonitorStatus(
     ? `No face for ${Math.round(display.face_lost_ms / 1000)} s`
     : "Face not visible";
   const canJudge =
-    op !== "DEGRADED" &&
     telemetry.state !== "MONITORING_UNAVAILABLE" &&
-    telemetry.drowsiness_state !== "INSUFFICIENT_DATA";
+    canJudgeDriver(op ?? OperationalState.MONITORING_ACTIVE, telemetry.drowsiness_state);
 
   // Face tracked but eyes unmeasurable: never present this as "Normal" (C3).
   const eyesUnmeasurable =

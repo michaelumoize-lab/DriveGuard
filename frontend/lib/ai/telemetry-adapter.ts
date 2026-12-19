@@ -10,7 +10,8 @@ import {
   MonitoringStatus,
   OperationalState as TelemetryOperationalState,
 } from "@/types/telemetry";
-import { DetectionTelemetry, DrowsinessState, OperationalState } from "./types";
+import { resolveMonitoringState } from "./monitoring-state";
+import { DetectionTelemetry, OperationalState } from "./types";
 import { severityScoreForState } from "./severity";
 
 export function convertBrowserTelemetryToFrameTelemetry(
@@ -22,33 +23,16 @@ export function convertBrowserTelemetryToFrameTelemetry(
     t.operationalState ??
     (t.hasFace ? OperationalState.MONITORING_ACTIVE : OperationalState.DEGRADED);
 
-  const isUnavailable =
-    !t.hasFace ||
-    operationalState === OperationalState.CALIBRATION_REQUIRED ||
-    operationalState === OperationalState.CALIBRATING ||
-    operationalState === OperationalState.DEGRADED ||
-    operationalState === OperationalState.ERROR ||
-    t.alertState === DrowsinessState.INSUFFICIENT_DATA;
-
-  let displayState: AlertState = "NORMAL";
-  let authAlertState: AuthoritativeAlertState | null = "NORMAL";
-
-  if (isUnavailable) {
-    displayState = "MONITORING_UNAVAILABLE";
-    authAlertState = null;
-  } else if (t.alertState === DrowsinessState.CRITICAL_WARNING) {
-    displayState = "CRITICAL";
-    authAlertState = "CRITICAL";
-  } else if (t.alertState === DrowsinessState.DROWSINESS_WARNING) {
-    displayState = "WARNING";
-    authAlertState = "WARNING";
-  } else if (t.alertState === DrowsinessState.ATTENTION) {
-    displayState = "WARNING";
-    authAlertState = "ATTENTION";
-  } else {
-    displayState = "NORMAL";
-    authAlertState = "NORMAL";
-  }
+  const monitoringState = resolveMonitoringState(
+    t.hasFace || operationalState !== OperationalState.MONITORING_ACTIVE
+      ? operationalState
+      : OperationalState.DEGRADED,
+    t.alertState
+  );
+  const authAlertState: AuthoritativeAlertState | null =
+    monitoringState === "MONITORING_UNAVAILABLE" ? null : monitoringState;
+  // The older four-value display state has no ATTENTION.
+  const displayState: AlertState = monitoringState === "ATTENTION" ? "WARNING" : monitoringState;
 
   const monitoringStatus: MonitoringStatus =
     operationalState === OperationalState.MONITORING_ACTIVE && t.hasFace
@@ -57,16 +41,7 @@ export function convertBrowserTelemetryToFrameTelemetry(
 
   // G8: `risk_score` is the normalised severity level (NORMAL 0, ATTENTION 0.33, WARNING 0.67,
   // CRITICAL 1.0), not a risk probability. Same scale as backend/app/ai/severity.py.
-  // While the face is lost the engine can still hold a live alert; keep its severity.
-  const liveAlertWithoutFace =
-    operationalState === OperationalState.DEGRADED &&
-    t.alertState !== DrowsinessState.INSUFFICIENT_DATA;
-  const riskScore =
-    displayState !== "MONITORING_UNAVAILABLE"
-      ? severityScoreForState(authAlertState)
-      : liveAlertWithoutFace
-        ? severityScoreForState(t.alertState)
-        : 0.0;
+  const riskScore = authAlertState === null ? 0.0 : severityScoreForState(authAlertState);
 
   const closureThreshold = t.earClosureThreshold ?? 0.20;
   const blinkRatePerMin = t.blinkCount60s ?? 0;

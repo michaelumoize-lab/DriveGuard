@@ -49,6 +49,13 @@ class Settings(BaseSettings):
     # Standalone Local Python Camera API (Loopback-only, hard opt-in; defaults False for cloud safety)
     LOCAL_CAMERA_API_ENABLED: bool = False
 
+    # Pages allowed to use the local camera API: the dashboard when it runs on this machine.
+    # Set this in backend/.env if the dashboard uses another port.
+    LOCAL_DASHBOARD_ORIGINS: List[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
+
     # The remote frame-ingest routes (and their REMOTE_FRAME_INGEST_ENABLED gate and bearer-token
     # settings) were retired with the cloud session architecture: no route accepts camera
     # frames over the network, so raw video can only be read on this machine.

@@ -23,7 +23,7 @@ import cv2
 import numpy as np
 
 from backend.app.ai.profile_adapter import dto_to_profile, profile_to_dto
-from backend.app.alerts.alert_state import AlertState
+from backend.app.alerts.alert_state import AlertState, resolve_monitoring_state
 from backend.app.ai.severity import severity_score_for_state
 from backend.app.camera.base import BaseCamera
 from backend.app.camera.camera_manager import create_camera, discover_local_devices
@@ -521,7 +521,10 @@ class LocalCameraController:
 
         snap = result.telemetry
         self._stats["total_frames"] += 1
-        if snap.alert_state == AlertState.NORMAL.value and snap.operational_state == OperationalState.MONITORING_ACTIVE.value:
+        monitoring_state = resolve_monitoring_state(
+            snap.operational_state, snap.drowsiness_state, result.alert_state
+        )
+        if monitoring_state == AlertState.NORMAL.value:
             self._stats["normal_frames_count"] += 1
         self._stats["fps_sum"] += min(60.0, inst_fps)
         self._stats["latency_sum"] += float(snap.inference_latency_ms)
@@ -611,11 +614,7 @@ class LocalCameraController:
             "quality_score": round(float(snap.quality_score), 3),
             "face_detected": bool(snap.face_detected),
             "operational_state": snap.operational_state,
-            "state": (
-                snap.alert_state
-                if snap.operational_state == OperationalState.MONITORING_ACTIVE.value
-                else "MONITORING_UNAVAILABLE"
-            ),
+            "state": monitoring_state,
             "drowsiness_state": snap.drowsiness_state,
             "monitoring_status": snap.operational_state,
             "is_calibrated": snap.calibrated_profile_id is not None,
