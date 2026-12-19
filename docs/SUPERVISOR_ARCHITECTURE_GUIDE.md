@@ -26,66 +26,30 @@ The repository is structured to enforce strict **Separation of Concerns (SoC)**:
 
 ```text
 DriveGuard/
-├── AGENT-GUIDE.MD              # Core engineering and development rules
-├── README.md                   # Repository overview & setup guide
+├── backend/app/                # Local Python engine
+│   ├── camera/                 # Webcam and phone cameras, frame quality, recorder, desktop views
+│   ├── vision/                 # MediaPipe Face Landmarker (478 points and head matrix)
+│   ├── features/               # EAR, MAR, blinks, PERCLOS and head pose
+│   ├── intelligence/           # Signal confidence, timing and the decision rules
+│   ├── ai/                     # 4-zone calibration; passive eye model; legacy/ is research only
+│   ├── alerts/                 # Alert states, sounds and alert log
+│   ├── services/               # Monitoring service, camera controller, profiles, SQLite
+│   ├── api/routes/             # Loopback-only local API
+│   └── core/                   # Settings and access guard
+├── backend/tests/              # pytest suite
 │
-├── docs/                       # Project documentation & academic guides
-│   ├── PHASE_BY_PHASE_PLAN.md  # 15-phase implementation roadmap
-│   └── SUPERVISOR_ARCHITECTURE_GUIDE.md # This architecture & viva guide
+├── frontend/                   # Next.js web app
+│   ├── app/                    # Pages and API routes
+│   ├── components/             # What the user sees, grouped by feature
+│   ├── hooks/                  # Camera, engine, alert and session state
+│   ├── lib/ai/                 # The browser engine, kept equal to backend/app
+│   ├── lib/                    # Audio, reports, calibration storage, monitor rules
+│   ├── prisma/                 # Database schema and migrations
+│   └── __tests__/              # Engine, contract, parity and screen tests
 │
-├── backend/                    # Core Python 3.11 AI Engine
-│   ├── app/
-│   │   ├── camera/             # Frame acquisition abstraction layer
-│   │   │   ├── base.py         # Abstract camera interface
-│   │   │   ├── camera_config.py# Capture settings (resolution, FPS, backend)
-│   │   │   ├── opencv_camera.py# Threaded OpenCV DirectShow capture adapter
-│   │   │   ├── phone_camera.py # Phone IP/USB camera adapter (Phase 2)
-│   │   │   └── frame_buffer.py # Thread-safe 1-slot latest-frame queue
-│   │   │
-│   │   ├── vision/             # Computer vision & landmark detection (Phase 4)
-│   │   │   ├── face_landmarker.py # MediaPipe 478 face & iris mesh wrapper
-│   │   │   └── face_quality.py    # Lighting & landmark confidence validator
-│   │   │
-│   │   ├── features/           # Mathematical physiological extraction (Phase 5)
-│   │   │   ├── ear.py          # Left/Right Eye Aspect Ratio
-│   │   │   ├── blink.py        # Sub-frame blink duration & reopening velocity
-│   │   │   ├── perclos.py      # Rolling 60s Percentage of Eye Closure
-│   │   │   ├── mar.py          # Mouth Aspect Ratio (yawning)
-│   │   │   └── head_pose.py    # 6-DoF head orientation from MediaPipe's transformation matrix (solvePnP fallback)
-│   │   │
-│   │   ├── intelligence/       # Temporal reasoning & decision engine (Phase 6)
-│   │   │   ├── drowsiness_engine.py # Multi-indicator temporal fusion
-│   │   │   ├── decision_engine.py   # 5-state hysteresis decision FSM
-│   │   │   └── confidence.py        # Evidence reliability weighting
-│   │   │
-│   │   ├── personalization/    # Driver-specific calibration (Phase 7)
-│   │   │   ├── calibration.py       # 4-zone guided baseline acquisition
-│   │   │   └── adaptive_thresholds.py # Bounded mathematical clamps
-│   │   │
-│   │   ├── alerts/             # Alert dispatch & warning hierarchy (Phase 8)
-│   │   │   ├── alert_levels.py      # Severity enums (Normal to Critical)
-│   │   │   └── alert_manager.py     # Cooldowns, sound chimes, visual alerts
-│   │   │
-│   │   ├── hardware/           # Microcontroller communication (Phase 9)
-│   │   │   ├── esp32_controller.py  # Threaded serial worker & watchdog
-│   │   │   └── serial_protocol.py   # Frame packet formatting
-│   │   │
-│   │   ├── storage/            # Local data persistence (Phase 10)
-│   │   │   ├── database.py          # SQLite session manager
-│   │   │   └── models.py            # SQLAlchemy schemas
-│   │   │
-│   │   ├── monitoring/         # Operational metrics (Phase 1, 3, 13)
-│   │   │   └── metrics.py           # Capture FPS, inference latency, frame age
-│   │   │
-│   │   ├── api/                # Optional localhost server (Phase 11)
-│   │   └── main.py             # Local application entrypoint
-│   │
-│   └── requirements.txt        # Pinned Python dependencies
-│
-├── frontend/                   # Optional Next.js 16 Web Dashboard (Phase 11)
-├── esp32/                      # C++ Firmware for ESP32 warning module (Phase 9)
-└── scripts/                    # Standalone test runners and benchmarks
-    └── run_camera_test.py      # Phase 1 camera verification runner
+├── scripts/                    # Desktop monitor, parity harness, video evaluation
+├── launchers/                  # Double-click Windows launchers
+└── docs/                       # Documentation (start at docs/README.md)
 ```
 
 ---

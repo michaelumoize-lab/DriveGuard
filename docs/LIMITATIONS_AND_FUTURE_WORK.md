@@ -1,9 +1,9 @@
 # DriveGuard — Limitations and Future Work
 
 Material for the report's *Limitations* and *Future Work* chapters. Section 4 is a condensed,
-ready-to-paste version. Every statement here was checked against the code on branch
-`feat/evaluation-study` (December 2026). Gap ids (G…, L…) refer to
-[`GRADUATE_REPORT_1_TECHNICAL_AUDIT.md`](GRADUATE_REPORT_1_TECHNICAL_AUDIT.md).
+ready-to-paste version. The statements were checked against the code in
+December 2026. Gap ids (G…, L…) refer to
+[`GRADUATE_REPORT_1_TECHNICAL_AUDIT.md`](archive/GRADUATE_REPORT_1_TECHNICAL_AUDIT.md).
 
 DriveGuard is an academic research prototype. It is not certified to ISO 26262, Euro NCAP or any
 other automotive safety standard, and it must not be relied on to keep a driver safe.
@@ -35,7 +35,7 @@ other automotive safety standard, and it must not be relied on to keep a driver 
 | L2 | **Yawn detection relies on mouth opening over time.** | A long laugh or a sung note can count as a yawn; a yawn behind a hand is missed. | Yawns only raise ATTENTION on their own, never a critical alarm. |
 | G7 | **Low frame rate for blink measurement in the browser** (12 FPS, one sample every 83 ms). | Blink duration is coarse; eyelid speed and reopening ratio are unreliable. | 12 FPS keeps MediaPipe WASM from overloading laptop CPUs. These blink-speed values are diagnostic telemetry only and never decide an alert. The Python engine targets 30 FPS. |
 | L7 | **Head roll and several blink statistics are computed but not used** in decisions (roll, eyelid velocity, reopening ratio, blink rate). | — | Kept as diagnostic telemetry, not presented as detection inputs. |
-| E1 | **Personalisation covers eye thresholds and head angles, not alert timing.** Live decisions use the driver's per-zone EAR closure/reopen thresholds, neutral head pose and rotation, the personal dashboard pitch boundary and (when at least the minimum number of blinks were sampled) the measured blink amplitude for the P80 PERCLOS line. The stored blink duration, blink rate, reopening ratio (RCR) and baseline PERCLOS summaries are **informational only**. | Alert time limits (closure, PERCLOS, distraction) are the same for every driver within a sensitivity preset. | Deliberately not turned into ad-hoc personal formulas without evidence; validating personal timing rules needs the recorded study (G2). When a client omits these summaries, population defaults are stored and listed in `_temporalBaseline.defaultedFields`. |
+| E1 | **Personalisation covers eye thresholds and head angles, not alert timing.** Live decisions use the driver's per-zone EAR closure/reopen thresholds, neutral head pose and rotation, the personal dashboard pitch boundary and (when at least the minimum number of blinks were sampled) the measured blink amplitude for the P80 PERCLOS line. The stored blink duration, blink rate, reopening ratio (RCR) and baseline PERCLOS summaries are **informational only**. | Alert time limits (closure, PERCLOS, distraction) are the same for every driver within a sensitivity preset. | Deliberately not turned into ad-hoc personal formulas without evidence; validating personal timing rules needs the recorded study (G2). A summary that was not measured is stored as empty (`NULL`) and shown as "Not measured". |
 | G13 | **No handling of baseline drift on long drives.** Lighting and posture change over an hour, but the personal baseline stays fixed until the driver recalibrates. | Thresholds can become less suitable during a long trip. | — |
 | G14 | **Some fatigue cues from research are not used:** a change in blink rate relative to the driver's own baseline, and learned temporal models. | — | Kept out to keep the system explainable and rule-based. |
 
@@ -46,7 +46,7 @@ other automotive safety standard, and it must not be relied on to keep a driver 
 | G2 | **Detection accuracy has not yet been measured on real recordings.** The protocol and analysis tools are complete and tested ([`evaluation/EVALUATION_PROTOCOL.md`](evaluation/EVALUATION_PROTOCOL.md)); the participant recordings are still to be made. | Until then, no accuracy, false-alarm or delay figure may be claimed. |
 | — | **The planned study uses acted events** (deliberate eye closures, forced yawns) in a stationary setting. | It shows how the system responds to the signs it targets, not its accuracy on genuinely drowsy drivers in a moving car. |
 | — | **Small, local sample** (target 10 participants). | Results cannot be generalised to all drivers, ages, ethnicities or eyewear. |
-| — | **No public-dataset evaluation yet.** YawDD and UTA-RLDD would add outside evidence, but running the engine on their videos is not built yet. | — |
+| — | **No public-dataset results yet.** The video runner for YawDD and UTA-RLDD is built and tested (`scripts/run_video_eval.py`), but the datasets have not been evaluated. | These would add outside evidence. |
 
 ### 1.4 Hardware and alerts
 
@@ -61,6 +61,7 @@ other automotive safety standard, and it must not be relied on to keep a driver 
 | Limitation | Note |
 |---|---|
 | The Python launchers can save raw video (MP4) to the local disk when recording is switched on (`--record` or the `r` key; off by default). | Local only, but it is video at rest; delete recordings after analysis. |
+| **Software on the same computer can reach the local Python API.** It accepts only this computer and the dashboard's own address, which stops other web pages. A program running on the computer can imitate the dashboard. | A per-start access token would close this gap. The API is off unless `LOCAL_CAMERA_API_ENABLED=true`. |
 | The browser engine needs the MediaPipe model and runtime files once (from the app or a version-pinned CDN). | After that, detection works without internet; only session summaries and alert events are synced. |
 
 ### 1.6 Issues found and fixed during the project
@@ -79,7 +80,8 @@ Reported for transparency; these are **no longer** limitations.
 | C2 | The dashboard monitor kept a frozen last reading while its tab was hidden (browsers stop animation frames in background tabs). | Browser AI pauses on `visibilitychange` (audio silenced, clock stopped) and says why; the driver resumes manually. |
 | C3 | With the face tracked but the eyes unmeasurable, both engines still reported "Driver alert … eye metrics within nominal ranges". | New `OCULAR_UNAVAILABLE` reason in Python and TypeScript; never `ALERT_NORMAL`, and `DEGRADED` after 1 s. Head-pose and yawn rules keep running. |
 | C4 | The Python controller kept reporting its last state and telemetry as current after the camera stopped delivering frames. | `/status` and a one-time WebSocket `STATUS` report `camera_stream_lost`, `DEGRADED` and stale telemetry; the first new frame reports recovery. |
-| C6 | `/api/calibration/save` defaulted a missing `engineType` to `PYTHON` and coerced any value with `Number()`. | Typed contract: `engineType` required, wrong types or implausible values rejected, omitted summaries recorded as defaulted. |
+| C6 | `/api/calibration/save` defaulted a missing `engineType` to `PYTHON` and coerced any value with `Number()`. | Typed contract: `engineType` required, wrong types or implausible values rejected, and blink values that were never measured stored as `NULL` instead of a population average. The database columns need migration `20261219000000_nullable_blink_baseline`. |
+| E6 | Below 4 frames per second the timers restarted on every frame, so no time-based alert could be raised. | Both engines now count time between frames up to 1.5 s apart, and report a slow camera as *degraded*. Not yet tried on a physically slow camera. |
 | G15 | Test results came from old commit messages. | Full suite re-run and recorded ([`verification/G15_VERIFICATION_RECORD.md`](verification/G15_VERIFICATION_RECORD.md)). |
 
 ---
@@ -104,7 +106,7 @@ Ordered by value to the project. "Short term" items fit within Graduation Projec
    A simple "sunglasses mode" that switches off the eye rules is **not** recommended: it would remove microsleep detection entirely. If ever added, it must be an explicit "head-pose only (reduced safety)" mode with a permanent warning.
 6. **Second yawn cue (L2).** Turn on MediaPipe blendshapes and require `jawOpen` agreement; validate against YawDD's yawning-vs-talking clips.
 7. **Eye-gaze cue (L1).** Use MediaPipe's iris landmarks to estimate eye direction within the head, so eye-only glances are seen.
-8. **Public-dataset evaluation.** Add a video-file input to the Python engine and evaluate on YawDD and UTA-RLDD (real, self-reported drowsiness).
+8. **Public-dataset evaluation.** Run the existing video runner on YawDD and UTA-RLDD (real, self-reported drowsiness) and report the results.
 9. **Long-drive re-baselining (G13).** Slowly update the personal baseline during periods verified as alert, with limits on how far it can move.
 10. **Align the engines further (G10, G12).** One head-pose method and one image-quality method for both engines, or a camera-calibration step for the Python engine.
 

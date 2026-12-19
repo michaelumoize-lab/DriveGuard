@@ -9,7 +9,7 @@ engineering rules live in the root [`AGENTS.md`](../AGENTS.md).
 | Tool | Version | Used for |
 | :--- | :--- | :--- |
 | Python | 3.11 | Local Python AI backend, desktop launchers, tests |
-| Node.js | 20.9 or newer (required by Next.js 16) | Next.js dashboard, browser AI, frontend tests |
+| Node.js | 22 (22.22.2 or newer; needed by the test tools) | Next.js dashboard, browser AI, frontend tests |
 | Git | any recent | Source control |
 | Webcam or phone camera app | — | Live monitoring (DroidCam / IP Webcam for a phone) |
 
@@ -18,14 +18,20 @@ engineering rules live in the root [`AGENTS.md`](../AGENTS.md).
 ```powershell
 # Python backend (from the repository root)
 py -3.11 -m venv .venv311
-.\.venv311\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv311\Scripts\python.exe -m pip install -r requirements-dev.txt -c constraints.txt
 # Optional: audible alarms for the desktop launchers
-.\.venv311\Scripts\python.exe -m pip install -r requirements-desktop-audio.txt
+.\.venv311\Scripts\python.exe -m pip install -r requirements-desktop-audio.txt -c constraints.txt
 
 # Frontend (runs `prisma generate` on postinstall)
 cd frontend
-npm install
+npm ci
 ```
+
+| File | Purpose |
+| :--- | :--- |
+| `requirements.txt` | What the Python engine needs to run |
+| `requirements-dev.txt` | The same, plus the test and lint tools |
+| `constraints.txt` | The exact versions that were tested |
 
 The Python engine downloads MediaPipe's `face_landmarker.task` into `backend/weights/`
 the first time it starts if the file is missing. The browser engine loads its own copy
@@ -54,6 +60,9 @@ Never commit a real `.env`. Start from [`.env.example`](../.env.example).
 | `REPORT_SIGNING_KEY_ID`, `REPORT_SIGNING_PRIVATE_KEY`, `REPORT_IP_SALT` | for signed session reports | Generate a key pair with `npx tsx scripts/generate-report-signing-key.ts`. |
 | `IMAGEKIT_URL_ENDPOINT` | optional | Image delivery. |
 | `NEXT_PUBLIC_ENABLE_DEV_SW` | optional | Enables the service worker in `next dev`. |
+
+**Database.** Schema changes and the steps to apply them to Neon are in
+[`frontend/prisma/README.md`](../frontend/prisma/README.md). Always create a backup branch first.
 
 ## 4. Running each mode
 
@@ -102,18 +111,28 @@ and `q` to quit. `--record` (or the `r` key) saves a local recording under `data
 ```powershell
 # Python
 .\.venv311\Scripts\python.exe -m pytest backend/tests
-.\.venv311\Scripts\python.exe -m ruff check backend scripts
+.\.venv311\Scripts\python.exe -m ruff check .
+.\.venv311\Scripts\python.exe -m ruff format .
 
-# Cross-language golden parity (after any change to detection maths or the decision FSM)
+# Parity fixtures: create them once before `npm test`, and again after any change to
+# detection maths or the decision rules. The file is about 20 MB and is not stored in Git.
 .\.venv311\Scripts\python.exe scripts/validation/cross_language_parity_harness.py
 cd frontend; .\node_modules\.bin\tsx.cmd scripts/verify-parity-harness.ts
 
 # Frontend (inside frontend/)
-npm test
-.\node_modules\.bin\tsc.cmd --noEmit
-.\node_modules\.bin\eslint.cmd .
+npm test                  # engine, contract, parity and screen tests
+npm run test:coverage     # screen tests with a coverage report
+npm run typecheck
+npm run lint
+npm run format
 npm run build
 ```
+
+`npx tsx scripts/run-tests.ts monitor` runs only the test files whose name contains `monitor`.
+`npm run test:e2e` is different: it writes temporary records to the database in `frontend/.env`.
+
+GitHub Actions runs the same checks on every pull request. The code style is described in
+[`CODE_STYLE.md`](CODE_STYLE.md).
 
 Offline video evaluation and recording analysis are described in
 [`evaluation/EVALUATION_PROTOCOL.md`](evaluation/EVALUATION_PROTOCOL.md).

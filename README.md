@@ -126,7 +126,7 @@ The same detection logic exists twice, once in **TypeScript** (runs in the brows
 
 **Frame rates.** The browser engine is deliberately limited to about 12 frames per second so it does not overload laptop processors. At that rate blink-speed details are rough, so they are shown for information only and never decide an alert on their own. The Python engine typically runs at about 14 FPS on a laptop webcam.
 
-**The web dashboard** (Next.js) also provides sign-in, calibration, the live monitor, driving session history and alert timelines, an FPS benchmark, and a synthetic signal testbench. The **hardware page is a simulation** of a planned alert unit; no physical hardware is connected.
+**The web dashboard** (Next.js) also provides sign-in, calibration, the live monitor, driving session history and alert timelines, and an FPS benchmark. The **hardware page is a simulation** of a planned alert unit; no physical hardware is connected.
 
 ---
 
@@ -135,7 +135,7 @@ The same detection logic exists twice, once in **TypeScript** (runs in the brows
 - **Video never leaves the device.** Frames are analysed in the browser or on the local machine. Only session summaries and alert events are synced to the cloud database, and only for a signed-in user.
 - **No video in the database.** PostgreSQL stores profiles, sessions and alerts, never images.
 - **Recordings are opt-in and local.** Browser telemetry stays in memory until the user exports it. Desktop recordings (video plus per-frame data) are only made when the user presses `r` or starts with `--record`, and are saved to the local `data/recordings/` folder.
-- **The local Python server only accepts connections from the same computer**, and only when explicitly enabled. Uploading frames to the server is switched off by default.
+- **The local Python server only accepts connections from the same computer**, and only when explicitly enabled. No part of the system accepts camera frames over the network.
 - **Every cloud request is checked against the signed-in user**, so drivers can only see their own data.
 
 ---
@@ -174,7 +174,7 @@ flowchart LR
 | :--- | :--- |
 | Web app | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui, Recharts |
 | Browser AI | MediaPipe Tasks Vision (WebAssembly), TypeScript pipeline in `frontend/lib/ai/`, Web Audio API |
-| Desktop AI | Python 3.11, MediaPipe, OpenCV, NumPy/SciPy, FastAPI + Uvicorn |
+| Desktop AI | Python 3.11, MediaPipe, OpenCV, NumPy, FastAPI + Uvicorn |
 | Sign-in | Better Auth |
 | Storage | Neon PostgreSQL via Prisma (cloud); IndexedDB (browser, offline); SQLite + JSON (desktop) |
 
@@ -186,9 +186,9 @@ Browser and Python calibration profiles are stored separately, because the two e
 
 ### Correctness checks
 
-- **Cross-language parity harness.** Feeds the same inputs to the Python and TypeScript engines and checks that every measurement, zone and alert decision matches: **6,070 assertions** across static head poses, multi-frame fatigue sequences and all three sensitivity settings.
+- **Cross-language parity harness.** Feeds the same inputs to the Python and TypeScript engines and checks that every measurement, zone and alert decision matches: **10,364 checks** across static head poses, multi-frame fatigue sequences and all three sensitivity settings.
 - **Automated tests.** Python and TypeScript test suites cover eye and mouth geometry, calibration limits, head-pose conversion, mirror-zone time limits, alert storm protection, the offline sync queue, camera hand-over and the session recorder.
-- **Synthetic signal testbench.** A dashboard page that plays scripted signals (microsleep, yawning, distraction) through the engine to check each state transition without a camera.
+- **Checks on every pull request.** GitHub Actions runs both test suites, the parity harness, the linters and a production build.
 
 ### Evaluation tooling
 
@@ -215,13 +215,13 @@ DriveGuard/
 ├── backend/                # FastAPI service, Python detection engine, camera + session recorder, tests
 ├── launchers/              # Double-click desktop launchers (phone camera, laptop webcam, tests, camera probe)
 ├── scripts/
-│   ├── validation/         # Python ↔ TypeScript parity harness and fixtures
+│   ├── validation/         # Python ↔ TypeScript parity harness (creates its fixtures)
 │   ├── video_eval/         # Offline video runner internals (used by run_video_eval.py)
-│   ├── benchmarks/         # Pipeline performance profiling
 │   ├── research/           # Research-only experiments, not used by live monitoring
 │   └── *.py                # Cue track, recording analyser, video runner, utilities
-├── docs/                   # Specifications, architecture, limitations, evaluation protocol
-│   └── evaluation/         # Study protocol, session script, label template
+├── docs/                   # Documentation (start at docs/README.md)
+│   ├── evaluation/         # Study protocol, session script, label template
+│   └── archive/            # Finished audits and plans
 └── data/                   # Local only (git-ignored): recordings, datasets, study results
 ```
 
@@ -229,8 +229,12 @@ DriveGuard/
 
 ## Documentation
 
+The full list is in the [documentation index](docs/README.md).
+
 | Document | What it covers |
 | :--- | :--- |
+| [Development Setup](docs/DEVELOPMENT.md) | Installing, configuring, running and testing the project |
+| [Code Style and Organisation](docs/CODE_STYLE.md) | Where code belongs and how it is written |
 | [Mathematical & Algorithmic Spec](docs/02_mathematical_and_algorithmic_spec.md) | EAR/MAR formulas, calibration statistics, head pose and PERCLOS |
 | [System Architecture & Schemas](docs/03_system_architecture_and_schemas.md) | Data flows, telemetry format and database design |
 | [Supervisor Architecture Guide](docs/SUPERVISOR_ARCHITECTURE_GUIDE.md) | Walk-through of the code for reviewers |

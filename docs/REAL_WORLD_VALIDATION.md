@@ -29,7 +29,7 @@ Evaluate each participant across at least **4 illumination regimes**:
 Record trials at:
 - **Center dash / instrument-top mount** (55–70 cm distance, 0°–10° upward pitch).
 - **Oblique vent / windshield mount** (60–80 cm distance, ±15°–25° horizontal offset — validates `neutral_rot_mat` & `calibration_is_mirrored` compensation).
-- **Resolution & frame rate:** 640×480 @ 25 FPS (primary browser LiveKit profile) and 1280×720 @ 30 FPS (desktop profile).
+- **Resolution & frame rate:** 640×480 @ 25 FPS (browser profile) and 1280×720 @ 30 FPS (desktop profile).
 
 ---
 

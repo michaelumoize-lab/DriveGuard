@@ -3,7 +3,8 @@
 > **Authority & Hierarchy:** This root `AGENTS.md` is the authoritative workspace instruction file for DriveGuard.
 > - **Modular domain rules** live in `frontend/.agents/rules/` (and `.agents/rules/` if added) and are dynamically discovered on disk—currently including `ai-engineering.md`, `database-security.md`, `engineering-audit.md`, `frontend-engineering.md`, and `mobile-first-responsive.md`.
 > - **Next.js framework notice** lives in `frontend/AGENTS.md` (auto-maintained by `next dev`; always consult `frontend/node_modules/next/dist/docs/` before using Next.js 16 APIs).
-> - **Legacy/academic reference** lives in `AGENT-GUIDE.MD` (preserved for historical context; where `AGENT-GUIDE.MD` mentions browser `onnxruntime-web` / `mobilenetv3_eye.onnx`, this `AGENTS.md` supersedes it—live browser and local Python monitoring are geometric-authoritative via MediaPipe Face Landmarker).
+> - **Code style and organisation** for Python and TypeScript is defined in `docs/CODE_STYLE.md` and enforced by Ruff, Prettier, ESLint and GitHub Actions.
+> - Live browser and local Python monitoring are geometric-authoritative via MediaPipe Face Landmarker; `mobilenetv3_eye.onnx` is research-only.
 
 ---
 
@@ -22,10 +23,10 @@
 | :--- | :--- |
 | **Frontend Web App** | Next.js `16.5.1` (App Router, Turbopack), React `19`, TypeScript `5`, Tailwind CSS v4, shadcn/ui (`radix-nova`, `lucide-react`, `@base-ui/react`), Recharts |
 | **Browser AI Engine** | `@mediapipe/tasks-vision` (WASM Face Landmarker, 478 3D landmarks + facial transformation matrix), pure TypeScript math/FSM in `frontend/lib/ai/`, Web Audio API (`frontend/lib/audio/`) |
-| **Authentication** | Better Auth (`1.6.x`) + `@better-auth-ui/react` (server-side session checks on every Next.js API route) |
-| **Cloud Persistence** | Neon Serverless PostgreSQL (PG 18) + Prisma ORM `7.9.x` (`@prisma/adapter-neon`) |
+| **Authentication** | Better Auth (`1.7.x`) + `@better-auth-ui/react` (server-side session checks on every Next.js API route) |
+| **Cloud Persistence** | Neon Serverless PostgreSQL (PG 18) + Prisma ORM `7.10.x` (`@prisma/adapter-neon`) |
 | **Offline Persistence** | Browser IndexedDB (`BrowserProfileStore`, `OfflineEventQueue`) + Python local SQLite & JSON `ProfileStore` |
-| **Python AI Backend** | Python `3.11` (`.venv311`), FastAPI, Uvicorn (`websockets`), MediaPipe Tasks Vision, OpenCV, NumPy/SciPy |
+| **Python AI Backend** | Python `3.11` (`.venv311`), FastAPI, Uvicorn (`websockets`), MediaPipe Tasks Vision, OpenCV, NumPy |
 
 ---
 
@@ -35,7 +36,7 @@
   - **Browser AI (Default, Offline-Ready):** Runs 100% on-device in `frontend/lib/ai/` using MediaPipe WASM, IndexedDB profile/event queuing, Web Audio alerts, JSONL telemetry export (`Export .jsonl`), and Neon PostgreSQL sync.
   - **Local Python AI (Offline-Ready):** FastAPI loopback-guarded API (`127.0.0.1:8000`, `LOCAL_CAMERA_API_ENABLED=true`) with direct OpenCV/IP-phone camera capture, WebSocket telemetry + `/api/v1/local/status` fallback, MJPEG preview, and local SQLite persistence (`backend/app/services/local_monitoring_service.py`).
   - **Standalone Desktop Launchers:** `launchers/01_run_phone_camera.bat` and `launchers/02_run_laptop_webcam.bat` with opt-in session recording (`--record` or the `r` key; saved to `data/recordings/`).
-  - **Validation Tooling:** Cross-language Python ↔ TypeScript golden parity harness (`scripts/validation/cross_language_parity_harness.py` + `frontend/scripts/verify-parity-harness.ts`, 6,070 assertions), backend recording analyzer (`scripts/analyze_recording.py`), frontend recording analyzer (`frontend/scripts/analyze-browser-recording.ts`), evaluation study & threshold sweep runner (`frontend/scripts/evaluate-study.ts`), offline video-file runner for the Python engine (`scripts/run_video_eval.py` + `scripts/video_eval/`: real MediaPipe + `LocalMonitoringService` on YawDD / UTA-RLDD or any video, center-only calibration, writes `evaluate-study.ts` study folders, optional live HUD preview shared with the webcam launcher via `backend/app/camera/monitor_view.py`), and Browser FPS Benchmark (`/dashboard/fps-benchmark`).
+  - **Validation Tooling:** Cross-language Python ↔ TypeScript golden parity harness (`scripts/validation/cross_language_parity_harness.py` + `frontend/scripts/verify-parity-harness.ts`, 10,364 assertions), backend recording analyzer (`scripts/analyze_recording.py`), frontend recording analyzer (`frontend/scripts/analyze-browser-recording.ts`), evaluation study & threshold sweep runner (`frontend/scripts/evaluate-study.ts`), offline video-file runner for the Python engine (`scripts/run_video_eval.py` + `scripts/video_eval/`: real MediaPipe + `LocalMonitoringService` on YawDD / UTA-RLDD or any video, center-only calibration, writes `evaluate-study.ts` study folders, optional live HUD preview shared with the webcam launcher via `backend/app/camera/monitor_view.py`), and Browser FPS Benchmark (`/dashboard/fps-benchmark`).
 - **Simulated / Planned (NOT Live Hardware):** `/dashboard/hardware` is explicitly a **Simulated Hardware Console**; physical ESP32/haptic/OLED/buzzer integration (`docs/05_embedded_hardware_subsystem.md`) is planned future work—never label it as live hardware.
 - **Legacy / Research-Only:** `backend/app/ai/legacy/` and `mobilenetv3_eye.onnx` shadow/benchmark scripts are research-only and not used by the authoritative live monitoring runtime.
 
@@ -74,6 +75,7 @@
 
 - Inspect `frontend/prisma/schema.prisma` and live Neon metadata before proposing schema changes.
 - Preserve existing foreign keys (`CASCADE` relations), composite unique keys (`[userId, engineType]`), and `driver_profile_history` audit records.
+- Every schema change gets a tracked migration in `frontend/prisma/migrations/`; follow `frontend/prisma/README.md` (Neon backup branch first).
 - Never execute destructive SQL (`DROP`, `TRUNCATE`, mass `DELETE`) or production schema pushes without explicit user approval.
 - Keep `SensitivityLevel` standardized on `RELAXED | STANDARD | HIGH` (never reintroduce deprecated `HIGHWAY`).
 
@@ -112,7 +114,10 @@ Use `.venv311\Scripts\python.exe` for Python (never system Python without `cv2`)
 - **Cross-Language Golden Parity (Mandatory after any AI math/FSM edit):**
   1. `.\.venv311\Scripts\python.exe scripts/validation/cross_language_parity_harness.py`
   2. `cd frontend && .\node_modules\.bin\tsx.cmd scripts/verify-parity-harness.ts`
-- **Frontend Regression Suites:** `live-testing-fixes.test.ts`, `phase6-performance-and-security.test.ts`, `phase5-ui-truthfulness.test.ts`, `phase4c-dual-engine-handoff.test.ts`, `phase1-browser-safety.test.ts`, `browser-ai-parity.test.ts`
+  - `parity_fixtures.json` is generated and not stored in Git: run step 1 once before `npm test` on a new machine.
+- **Frontend Tests:** `npm test` runs every `__tests__/*.test.ts`, the parity check and the Vitest screen tests in `__tests__/components/`. `npx tsx scripts/run-tests.ts <name>` runs matching files only.
+- **Style:** `ruff check .` and `ruff format .` (Python); `npm run lint` and `npm run format` (frontend). See `docs/CODE_STYLE.md`.
+- **CI:** `.github/workflows/checks.yml` runs all of the above and the production build on every pull request.
 - **Recording Audits:** `scripts/analyze_recording.py` (Python) and `npm run analyze:frontend --prefix frontend` (TypeScript replay + Browser AI `.jsonl` audit)
 - **Offline Video Evaluation:** `.\.venv311\Scripts\python.exe scripts/run_video_eval.py --dataset uta-rldd|yawdd --root <data/external/...> --out <study>` (or `--video <file> --preview --realtime`), then `cd frontend && npx tsx scripts/evaluate-study.ts --study <study>`; tests in `backend/tests/test_video_eval_runner.py`. Datasets and derived telemetry stay under git-ignored `data/` (see `docs/evaluation/EVALUATION_PROTOCOL.md` §10)
 - **Typecheck & Build:** `cd frontend && .\node_modules\.bin\tsc.cmd --noEmit && npm run build`
@@ -203,6 +208,7 @@ Before creating, amending, or drafting any git commit, read and follow `.agents/
 
 - Keep `README.md` concise and architecture-accurate (no fabricated hardware/ONNX claims, no step-by-step clone/setup bloat).
 - Keep `.agents/skills-registry.md` synchronized whenever skills are added, moved, or removed.
+- `docs/README.md` is the index. Finished audits and plans move to `docs/archive/`.
 - Update technical docs in `docs/` only when architecture or mathematical specifications materially change.
 
 ---
