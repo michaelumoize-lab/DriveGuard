@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app.alerts.alert_state import AlertState, resolve_monitoring_state
+from backend.app.alerts.alert_state import AlertState, AlertTransition, resolve_monitoring_state
+from backend.app.alerts.event_logger import AlertEventLogger
 from backend.app.core.config import settings
 from backend.app.main import app
 from backend.app.services.local_monitoring_service import LocalMonitoringService, SessionAggregateAccumulator
@@ -52,6 +55,30 @@ def test_alert_time_is_counted_while_the_camera_is_degraded() -> None:
     snapshot = aggregates.snapshot()
     assert snapshot["critical_seconds"] == 0.5
     assert snapshot["degraded_seconds"] == 0.5
+
+
+def test_alerts_are_logged_when_sound_is_off(tmp_path: Path) -> None:
+    event_logger = AlertEventLogger(log_file=tmp_path / "alerts.jsonl")
+    service = LocalMonitoringService(
+        enable_landmarker=False, enable_audio=False, event_logger=event_logger, auto_load_profile=False
+    )
+    try:
+        assert service.alert_dispatcher is not None
+        service.alert_dispatcher.dispatch(
+            AlertTransition(
+                timestamp_ms=1000.0,
+                previous_state=AlertState.NORMAL,
+                new_state=AlertState.CRITICAL,
+                severity=AlertState.CRITICAL.severity,
+                alert_active=True,
+            ),
+            current_state=AlertState.CRITICAL,
+            timestamp_ms=1000.0,
+        )
+        assert [entry.new_state for entry in event_logger.get_recent_entries()] == ["CRITICAL"]
+        assert service.alert_dispatcher.is_audio_available is False
+    finally:
+        service.close()
 
 
 def test_research_eye_model_starts_only_when_switched_on() -> None:

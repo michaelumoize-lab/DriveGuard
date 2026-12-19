@@ -1,0 +1,12 @@
+# Tests and linting, on top of the runtime packages. Install with:
+#   pip install -r requirements-dev.txt -c constraints.txt
+#
+# The offline scripts in backend/research also need matplotlib and psutil (and PyTorch for training).
+
+-r requirements.txt
+
+pytest>=8.0.0
+pytest-asyncio>=0.23.0
+pytest-cov>=5.0.0
+httpx2  # used by the FastAPI test client
+ruff>=0.17.0

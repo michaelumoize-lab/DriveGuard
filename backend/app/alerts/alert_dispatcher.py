@@ -18,7 +18,7 @@ Enforces:
 from __future__ import annotations
 
 import logging
-from typing import Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from backend.app.alerts.alert_state import AlertState, AlertTransition
 from backend.app.alerts.audio_settings import AudioSettingsStore, audio_settings_store
@@ -26,6 +26,29 @@ from backend.app.alerts.audio_warning_engine import AudioWarningEngine
 from backend.app.alerts.event_logger import AlertEventLogger
 
 logger = logging.getLogger("driveguard.alert_dispatcher")
+
+
+class _SilentAudioEngine:
+    """Stands in for the audio engine when alerts are logged but not played."""
+
+    voice_enabled = False
+
+    def set_enabled(self, enabled: bool) -> None:
+        """Nothing to enable."""
+
+    def cancel_obsolete(self, target_state: AlertState) -> None:
+        """Nothing is queued."""
+
+    def enqueue_alert(self, **_: Any) -> bool:
+        """Report that no sound was queued."""
+        return False
+
+    def enqueue_recovery(self, timestamp_ms: float) -> bool:
+        """Report that no sound was queued."""
+        return False
+
+    def shutdown(self) -> None:
+        """Nothing to stop."""
 
 
 class AlertDispatcher:
@@ -36,7 +59,7 @@ class AlertDispatcher:
 
     def __init__(
         self,
-        audio_engine: AudioWarningEngine,
+        audio_engine: Optional[AudioWarningEngine],
         settings_store: Optional[AudioSettingsStore] = None,
         event_logger: Optional[AlertEventLogger] = None,
         attention_cooldown_ms: float = 12000.0,
@@ -47,7 +70,7 @@ class AlertDispatcher:
         recovery_voice_cooldown_ms: float = 30000.0,
         recovery_voice_after_attention: bool = False,
     ) -> None:
-        self.audio_engine = audio_engine
+        self.audio_engine = audio_engine if audio_engine is not None else _SilentAudioEngine()
         # Fix 7: while CRITICAL is active and the driver has not started recovering,
         # loop the critical tone continuously (voice reminders still play in between).
         self.continuous_critical_alarm = bool(continuous_critical_alarm)

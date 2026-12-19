@@ -40,7 +40,6 @@ Never commit a real `.env`. Start from [`.env.example`](../.env.example).
 | Variable | Default | Notes |
 | :--- | :--- | :--- |
 | `LOCAL_CAMERA_API_ENABLED` | `false` | Must be `true` to serve `/api/v1/local/*` and `/ws/local/telemetry`. The launch scripts set it. |
-| `HOST` / `PORT` | `0.0.0.0` / `8000` | The launch scripts bind `127.0.0.1:8000`; local camera routes accept loopback clients only. |
 | `CORS_ORIGINS` | localhost:3000 and the Vercel site | Comma-separated list. |
 | `DEBUG` | `false` | |
 

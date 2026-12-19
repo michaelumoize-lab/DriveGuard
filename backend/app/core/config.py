@@ -25,9 +25,6 @@ class Settings(BaseSettings):
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api/v1"
 
-    # Server Binding
-    HOST: str = "0.0.0.0"
-    PORT: int = 8000
     DEBUG: bool = False
 
     # CORS Allowed Origins (Wildcards removed; regex handles Vercel & localhost securely)
