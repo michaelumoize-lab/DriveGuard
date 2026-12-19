@@ -10,13 +10,13 @@
 
 Driver drowsiness and inattention contribute significantly to road traffic collisions globally. Traditional vehicle-based driver monitoring systems (DMS) often rely on fixed, population-wide thresholds for eye closure or require dedicated, expensive proprietary in-cabin ECUs.
 
-**DriveGuard** is an open, modular, local-first driver monitoring system designed to run on accessible consumer computing hardware (e.g., laptop or edge computing SBC) using standard UVC-compliant optical sensors (laptop webcam, phone camera, or near-infrared USB camera) and external microcontroller warning peripherals (ESP32).
+**DriveGuard** is an open, modular, local-first driver monitoring system designed to run on accessible consumer computing hardware (e.g., laptop or edge computing SBC) using standard UVC-compliant optical sensors (laptop webcam, phone camera, or near-infrared USB camera), with a planned future extension for external microcontroller warning peripherals (ESP32; currently simulated in the web dashboard).
 
 ### Core Research Contributions
 1. **Local-First Real-Time Edge Processing:** Eliminates cloud/network latency, ensuring immediate safety alerts and strict privacy preservation (zero video transmission to remote servers).
 2. **Personalized Driver Behaviour Profile (PDBP):** Calibrates individual baseline eye aspect ratio (EAR) and head orientation across 4 natural driving gaze zones (Center, Left Mirror, Right Mirror, Dashboard).
 3. **Bounded Adaptive Safety Bounds:** Combines statistical personalization (Median, MAD) with strict population safety limits, preventing the system from normalizing hazardous prolonged eye closures.
-4. **Hardware-Decoupled Warning Dispatch:** Fail-safe serial bridge to an ESP32 microcontroller with autonomous visual, acoustic, and haptic indicators.
+4. **Hardware-Decoupled Warning Dispatch (Planned Embedded Extension):** Modular alert dispatch architecture supporting live Web Audio / desktop audio today and designed for a future fail-safe serial bridge to an ESP32 microcontroller with visual, acoustic, and haptic indicators (simulated in `/dashboard/hardware`).
 
 ---
 

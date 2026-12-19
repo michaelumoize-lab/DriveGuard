@@ -133,7 +133,7 @@ echo      Press 'q' or ESC to exit
 echo ============================================================
 echo.
 
-".\.venv311\Scripts\python.exe" scripts/run_camera_test.py --url %PHONE_URL% %EXTRA_ARGS%
+".\.venv311\Scripts\python.exe" scripts/run_camera_test.py --url "%PHONE_URL%" %EXTRA_ARGS%
 
 if %ERRORLEVEL% NEQ 0 (
     echo.

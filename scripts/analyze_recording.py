@@ -125,8 +125,10 @@ class RecordingAnalyzer:
                 prev_zone = self.rows[i - 1].get("pose_zone")
                 next_zone = self.rows[j].get("pose_zone")
                 if prev_zone == next_zone and prev_zone not in (None, "UNKNOWN", zone):
-                    yaw = self.rows[i].get("rel_yaw_deg", 0.0)
-                    pitch = self.rows[i].get("rel_pitch_deg", 0.0)
+                    raw_yaw = self.rows[i].get("rel_yaw_deg")
+                    raw_pitch = self.rows[i].get("rel_pitch_deg")
+                    yaw = 0.0 if raw_yaw is None else float(raw_yaw)
+                    pitch = 0.0 if raw_pitch is None else float(raw_pitch)
                     self.anomalies.append(
                         AnomalyEvent(
                             frame_id=self.rows[i]["frame_id"],
@@ -198,8 +200,15 @@ class RecordingAnalyzer:
             if dt_ms <= 0 or dt_ms > 200:
                 continue
 
-            dyaw = abs(curr_r.get("yaw_deg", 0.0) - prev_r.get("yaw_deg", 0.0))
-            dpitch = abs(curr_r.get("pitch_deg", 0.0) - prev_r.get("pitch_deg", 0.0))
+            curr_yaw = curr_r.get("yaw_deg")
+            prev_yaw = prev_r.get("yaw_deg")
+            curr_pitch = curr_r.get("pitch_deg")
+            prev_pitch = prev_r.get("pitch_deg")
+            if curr_yaw is None or prev_yaw is None or curr_pitch is None or prev_pitch is None:
+                continue
+
+            dyaw = abs(float(curr_yaw) - float(prev_yaw))
+            dpitch = abs(float(curr_pitch) - float(prev_pitch))
             dt_s = dt_ms / 1000.0
 
             vel_yaw = dyaw / dt_s
@@ -256,7 +265,13 @@ class RecordingAnalyzer:
                 i += 1
 
     def _check_mirror_glance_safety_override(self) -> None:
-        """Rule 5: Checks if distraction warning fired during legitimate mirror check (< 1.5s)."""
+        """Rule 5: Checks if a distraction warning fired during a brief mirror check (<= 1.5s)."""
+        distraction_reasons = {
+            "PERSISTENT_DISTRACTION",
+            "OFF_ROAD_GAZE",
+            "MIRROR_CHECK_CONTEXT",
+            "DISTRACTION",
+        }
         n = len(self.rows)
         i = 0
         while i < n:
@@ -267,11 +282,14 @@ class RecordingAnalyzer:
                     j += 1
                 dwell_ms = self.rows[j - 1]["timestamp_ms"] - self.rows[i]["timestamp_ms"]
 
-                # If glance was brief (< 1500ms) but triggered WARNING or CRITICAL
+                # If glance was brief (<= 1500ms) but triggered a distraction WARNING or CRITICAL
                 if dwell_ms <= 1500.0:
                     for k in range(i, j):
                         state = self.rows[k].get("drowsiness_state")
-                        if state in ("WARNING", "CRITICAL"):
+                        reason = str(self.rows[k].get("primary_reason") or "").upper()
+                        if state in ("WARNING", "CRITICAL") and (
+                            reason in distraction_reasons or "DISTRACTION" in reason
+                        ):
                             self.anomalies.append(
                                 AnomalyEvent(
                                     frame_id=self.rows[k]["frame_id"],
@@ -284,7 +302,7 @@ class RecordingAnalyzer:
                                         "dwell_ms": dwell_ms,
                                         "reason": self.rows[k].get("primary_reason"),
                                     },
-                                    recommendation="Verify mirror glance safety context freezes distraction accumulation during allowable glance window.",
+                                    recommendation="Verify mirror-zone extended off-road dwell limits (HIGH 4000ms / STANDARD 5000ms / RELAXED 6000ms) are active.",
                                 )
                             )
                             break
@@ -327,8 +345,10 @@ class RecordingAnalyzer:
 
     def _check_optical_degradation(self) -> None:
         """Rule 7: Flags prolonged severe optical degradation (low light < 20 or blur < 40)."""
-        low_light_count = sum(1 for r in self.rows if (r.get("luminance") or 100) < 20.0)
-        blurry_count = sum(1 for r in self.rows if (r.get("blur_variance") or 500) < 40.0)
+        low_light_count = sum(1 for r in self.rows if r.get("luminance") is not None and float(r["luminance"]) < 20.0)
+        blurry_count = sum(
+            1 for r in self.rows if r.get("blur_variance") is not None and float(r["blur_variance"]) < 40.0
+        )
         total = len(self.rows)
         if total > 0:
             if (low_light_count / total) > 0.25:
@@ -432,7 +452,7 @@ class RecordingAnalyzer:
                 )
             if "FALSE_DISTRACTION_DURING_GLANCE" in cats:
                 lines.append(
-                    "- **Mirror Grace Window:** Ensure the distraction timer strictly respects the 1.5-second mirror check freeze."
+                    "- **Mirror Dwell Window:** Ensure distraction alerts respect the preset mirror-zone dwell limits (HIGH 4000 ms, STANDARD 5000 ms, RELAXED 6000 ms)."
                 )
             if "YAWN_SPEECH_FALSE_POSITIVE" in cats:
                 lines.append(

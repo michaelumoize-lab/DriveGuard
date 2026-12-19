@@ -174,11 +174,13 @@ DriveGuard demonstrates full-stack systems engineering by supporting two complem
 │     (Native Python / Embedded Edge)    │        (Zero-Install WebAssembly)       │
 ├────────────────────────────────────────┼─────────────────────────────────────────┤
 │ • Platform: Linux / Windows / Jetson   │ • Platform: Next.js on Vercel           │
-│ • Camera: Direct OpenCV USB / CSI      │ • Camera: HTML5 Browser MediaDevices    │
-│ • AI Engine: Native MediaPipe & ONNX   │ • AI Engine: @mediapipe/tasks-vision &  │
-│ • Network: 100% Offline (No Internet)  │   onnxruntime-web (WebGL / WebGPU)      │
-│ • Hardware: Direct UART to ESP32       │ • Network: Only JSON Telemetry to Neon  │
-│   Safety Co-Processor                  │ • Audio: Web Audio API (0 ms lag)       │
+│ • Camera: Direct OpenCV USB / IP Phone │ • Camera: HTML5 Browser MediaDevices    │
+│ • AI Engine: Native MediaPipe          │ • AI Engine: @mediapipe/tasks-vision    │
+│   (Geometric-Authoritative; ONNX       │   (WASM Geometric-Authoritative)        │
+│   research-only)                       │ • Network: Only JSON Telemetry to Neon  │
+│ • Network: 100% Offline (No Internet)  │ • Audio: Web Audio API (0 ms lag)       │
+│ • Hardware: ESP32 UART (Planned Future │ • Hardware Console: Simulated UI        │
+│   Work; not live hardware)             │   (for demonstration only)              │
 └────────────────────────────────────────┴─────────────────────────────────────────┘
 ```
 
