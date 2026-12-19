@@ -1,12 +1,6 @@
 import type { Metadata } from "next";
 import { ShieldAlert, WifiOff } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { OfflineActions } from "@/components/pwa/offline-actions";
 

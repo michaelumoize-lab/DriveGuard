@@ -52,7 +52,7 @@ def test_frame_packet_metadata() -> None:
     """Verifies FramePacket calculations for timestamp, age, and resolution."""
     dummy_frame = np.zeros((480, 640, 3), dtype=np.uint8)
     now_ns = time.monotonic_ns()
-    
+
     packet = FramePacket(
         frame=dummy_frame,
         timestamp_ns=now_ns,
@@ -123,19 +123,19 @@ def test_opencv_camera_mocked_lifecycle() -> None:
     """
     mock_cap = MagicMock()
     mock_cap.isOpened.return_value = True
-    
+
     # Simulate valid frames returned by read()
     dummy_img = np.zeros((720, 1280, 3), dtype=np.uint8)
     mock_cap.read.return_value = (True, dummy_img)
     mock_cap.get.side_effect = lambda prop: {
         3: 1280.0,  # cv2.CAP_PROP_FRAME_WIDTH
-        4: 720.0,   # cv2.CAP_PROP_FRAME_HEIGHT
-        5: 30.0,    # cv2.CAP_PROP_FPS
+        4: 720.0,  # cv2.CAP_PROP_FRAME_HEIGHT
+        5: 30.0,  # cv2.CAP_PROP_FPS
     }.get(prop, 0.0)
 
     with patch("cv2.VideoCapture", return_value=mock_cap):
         camera = OpenCVCamera(CameraConfig(device_index=0, warmup_frames=1))
-        
+
         opened = camera.open()
         assert opened is True
         try:
@@ -143,7 +143,7 @@ def test_opencv_camera_mocked_lifecycle() -> None:
 
             # Wait briefly for capture worker to push at least one frame
             time.sleep(0.1)
-            
+
             success, packet = camera.read(timeout_sec=0.5)
             assert success is True
             assert packet is not None

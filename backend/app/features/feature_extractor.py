@@ -28,7 +28,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, Optional, Tuple, Union, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Tuple, Union
 
 import numpy as np
 
@@ -48,8 +48,8 @@ from backend.app.features.ear import (
     extract_eye_aspect_ratio,
 )
 from backend.app.features.head_pose import (
-    HeadPoseResult,
     DEFAULT_DASHBOARD_PITCH_DEG,
+    HeadPoseResult,
     PoseZone,
     estimate_head_pose,
     is_valid_rotation_matrix,
@@ -67,10 +67,12 @@ from backend.app.features.profile_validation import (
     ActivationStatus,
     RuntimeSnapshot,
     compute_perclos_p80_threshold,
-    compute_zone_thresholds as compute_zone_thresholds,
     estimate_closed_fraction,
     evaluate_profile_feasibility,
     validate_profile_structure,
+)
+from backend.app.features.profile_validation import (
+    compute_zone_thresholds as compute_zone_thresholds,
 )
 from backend.app.vision.face_landmarker import (
     FaceLandmarkResult,
@@ -85,6 +87,7 @@ class DriverFeatures:
     """
     Unified immutable record of all physiological driver measurements for one frame.
     """
+
     timestamp_ms: float
     has_face: bool
     face_status: FaceLandmarkStatus
@@ -432,7 +435,7 @@ class DriverFeatureExtractor:
             self._next_zone_thresholds = dict(snap.next_zone_thresholds)
             self.neutral_pitch_deg = snap.neutral_pitch_deg
             self.neutral_yaw_deg = snap.neutral_yaw_deg
-            self.neutral_rot_mat = (snap.neutral_rot_mat.copy() if snap.neutral_rot_mat is not None else None)
+            self.neutral_rot_mat = snap.neutral_rot_mat.copy() if snap.neutral_rot_mat is not None else None
             self.neutral_is_mirrored = snap.neutral_is_mirrored
 
             bd = self._blink_detector
@@ -474,9 +477,7 @@ class DriverFeatureExtractor:
         """Atomically promote queued profile switch during safe latch window."""
         snap = self._take_snapshot()
         target_fp = (
-            self._next_snapshot.fingerprint
-            if self._next_snapshot is not None
-            else self._pending_rollback_fingerprint
+            self._next_snapshot.fingerprint if self._next_snapshot is not None else self._pending_rollback_fingerprint
         )
         try:
             self._profile = self._next_profile
@@ -508,9 +509,7 @@ class DriverFeatureExtractor:
                 )
                 self.neutral_is_mirrored = getattr(self._profile, "calibration_is_mirrored", None)
 
-            target_c, target_r = self._zone_thresholds.get(
-                current_zone, self._zone_thresholds[PoseZone.CENTER]
-            )
+            target_c, target_r = self._zone_thresholds.get(current_zone, self._zone_thresholds[PoseZone.CENTER])
             self._current_active_thresholds = (target_c, target_r)
             self._latched_thresholds = None
             self._pending_thresholds = None
@@ -593,9 +592,7 @@ class DriverFeatureExtractor:
         feasible, f_reason, _ = self._evaluate_profile_feasibility(profile)
         return feasible, f_reason
 
-    def _evaluate_profile_feasibility(
-        self, profile: Any
-    ) -> Tuple[bool, str, Dict[PoseZone, Tuple[float, float]]]:
+    def _evaluate_profile_feasibility(self, profile: Any) -> Tuple[bool, str, Dict[PoseZone, Tuple[float, float]]]:
         """
         Evaluate mathematical feasibility of CENTER and peripheral zones.
         Implements zone selection and fallback hierarchy.
@@ -825,9 +822,7 @@ class DriverFeatureExtractor:
 
         # Reject conflicting recalibration transactions while one is pending
         if self._pending_profile_switch and self._next_snapshot is not None:
-            logger.warning(
-                "Rejected set_profile(): another profile switch is already pending safe-latch activation."
-            )
+            logger.warning("Rejected set_profile(): another profile switch is already pending safe-latch activation.")
             return False
 
         # 1. Validation and preparation phase (no state changes)
@@ -864,11 +859,7 @@ class DriverFeatureExtractor:
                 self._next_zone_thresholds = {}
                 self.neutral_pitch_deg = snapshot.neutral_pitch_deg
                 self.neutral_yaw_deg = snapshot.neutral_yaw_deg
-                self.neutral_rot_mat = (
-                    snapshot.neutral_rot_mat.copy()
-                    if snapshot.neutral_rot_mat is not None
-                    else None
-                )
+                self.neutral_rot_mat = snapshot.neutral_rot_mat.copy() if snapshot.neutral_rot_mat is not None else None
                 self.neutral_is_mirrored = getattr(snapshot, "calibration_is_mirrored", None)
                 c_center, r_center = zone_thresh[PoseZone.CENTER]
                 self._current_active_thresholds = (c_center, r_center)
@@ -977,9 +968,7 @@ class DriverFeatureExtractor:
                     self._latched_thresholds = None
 
             if self._is_profile_feasible:
-                target_c, target_r = self._zone_thresholds.get(
-                    current_zone, self._zone_thresholds[PoseZone.CENTER]
-                )
+                target_c, target_r = self._zone_thresholds.get(current_zone, self._zone_thresholds[PoseZone.CENTER])
 
                 if is_in_blink:
                     # Latch thresholds during active blink
@@ -1084,9 +1073,7 @@ class DriverFeatureExtractor:
                 p80_threshold = self._perclos_p80_threshold(current_zone, active_c)
                 self.current_perclos_threshold = p80_threshold
                 perclos_is_closed: Optional[bool] = (
-                    bool(ear_res.weighted_ear < p80_threshold)
-                    if ear_res.is_valid
-                    else None
+                    bool(ear_res.weighted_ear < p80_threshold) if ear_res.is_valid else None
                 )
                 perclos_res = self._perclos_calculator.update(
                     timestamp_ms=ts_ms,
@@ -1191,5 +1178,3 @@ class DriverFeatureExtractor:
 
 
 validate_profile = DriverFeatureExtractor.validate_profile
-
-

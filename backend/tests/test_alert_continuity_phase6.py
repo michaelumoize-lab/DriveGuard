@@ -58,10 +58,10 @@ from backend.app.intelligence.reason_codes import DrowsinessState, ReasonCode
 from backend.app.intelligence.temporal_analyzer import TemporalMetrics
 from backend.app.vision.face_landmarker import FaceLandmarkStatus
 
-
 # ==============================================================================
 # Test Fixtures and Helpers
 # ==============================================================================
+
 
 def make_metrics(
     timestamp_ms: float,
@@ -185,6 +185,7 @@ def make_driver_features(
 # 1. Alert Activation During Normal Monitoring
 # ==============================================================================
 
+
 def test_1_transition_to_warning_activates_alert():
     """Initial transition to DROWSINESS_WARNING activates alert and records historical reason."""
     engine = DecisionEngine()
@@ -247,6 +248,7 @@ def test_3_attention_state_does_not_activate_alert():
 # 2. Escalation & Multi-Warning Scenarios
 # ==============================================================================
 
+
 def test_4_warning_to_critical_escalation():
     """Escalation from DROWSINESS_WARNING to CRITICAL_WARNING updates unresolved alert level and historical reason."""
     engine = DecisionEngine()
@@ -293,6 +295,7 @@ def test_5_critical_alert_not_downgraded_by_subsequent_warning():
 # ==============================================================================
 # 3. Face Loss and Continuity
 # ==============================================================================
+
 
 def test_6_face_loss_within_grace_preserves_alert():
     """Face loss within grace period (< 1000ms) preserves alert continuity and cancels recovery."""
@@ -381,6 +384,7 @@ def test_8_face_recovery_after_prolonged_face_loss_preserves_alert_until_cooldow
 # 4. Timer 2 Initiation Requirements
 # ==============================================================================
 
+
 def test_9_timer2_initiation_requires_verified_open_eyes():
     """Timer 2 cannot initiate when eyes are closed (is_eye_closed is True)."""
     engine = DecisionEngine()
@@ -456,6 +460,7 @@ def test_12_timer2_initiation_rejects_unreliable_confidence():
 # 5. Timer 2 Continuation & Blinking Under 500ms
 # ==============================================================================
 
+
 def test_13_normal_blinks_under_500ms_continue_timer2():
     """Normal physiological blinks (< 500ms) do NOT reset or cancel Timer 2."""
     engine = DecisionEngine()
@@ -507,6 +512,7 @@ def test_13_normal_blinks_under_500ms_continue_timer2():
 # ==============================================================================
 # 6. Timer 2 Cancellation Scenarios
 # ==============================================================================
+
 
 def test_14_prolonged_blink_ge_500ms_cancels_timer2():
     """Prolonged blink (active_closure_ms >= 500ms) cancels Timer 2."""
@@ -606,6 +612,7 @@ def test_17_sampling_gap_cancels_timer2():
 # 7. Cooldown Durations: Warning vs Critical
 # ==============================================================================
 
+
 def test_18_warning_cooldown_duration_1500ms():
     """DROWSINESS_WARNING alert resolves after exactly 1,500ms of unbroken recovery."""
     engine = DecisionEngine()
@@ -704,6 +711,7 @@ def test_20_warning_escalated_to_critical_requires_2000ms():
 # 8. Independence of Timer 1 and Timer 2
 # ==============================================================================
 
+
 def test_21_dual_timers_operate_independently():
     """Timer 1 (state de-escalation) and Timer 2 (alert resolution) operate on separate rules."""
     engine = DecisionEngine()
@@ -725,6 +733,7 @@ def test_21_dual_timers_operate_independently():
 # ==============================================================================
 # 9. DrowsinessEngine End-to-End & Property
 # ==============================================================================
+
 
 def test_22_drowsiness_engine_e2e_alert_continuity():
     """DrowsinessEngine properly exposes alert_active, is_alert_active, and unresolved_alert_state."""
@@ -774,6 +783,7 @@ def test_22_drowsiness_engine_e2e_alert_continuity():
 # 10. Clean Reset
 # ==============================================================================
 
+
 def test_23_clean_reset_clears_all_alert_continuity_state():
     """Engine reset clears all alert continuity fields and timers."""
     engine = DecisionEngine()
@@ -795,6 +805,7 @@ def test_23_clean_reset_clears_all_alert_continuity_state():
 # ==============================================================================
 # 11. Tri-State TemporalMetrics Eye Representation
 # ==============================================================================
+
 
 def test_24_temporal_metrics_tri_state_eye_representation():
     """TemporalMetrics tri-state eye properties behave as specified."""

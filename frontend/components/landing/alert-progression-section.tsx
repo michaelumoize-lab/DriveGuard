@@ -2,14 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import {
-  AlertTriangle,
-  BellRing,
-  Pause,
-  Play,
-  ShieldCheck,
-  Volume2,
-} from "lucide-react";
+import { AlertTriangle, BellRing, Pause, Play, ShieldCheck, Volume2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface AlertStage {
@@ -84,10 +77,7 @@ export function AlertProgressionSection() {
   const ActiveIcon = current.icon;
 
   return (
-    <section
-      id="alerts"
-      className="py-20 md:py-28 border-t border-border scroll-mt-24"
-    >
+    <section id="alerts" className="py-20 md:py-28 border-t border-border scroll-mt-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
@@ -105,7 +95,8 @@ export function AlertProgressionSection() {
               Escalated protection only when fatigue persists.
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-              Hysteresis state timers prevent jarring alarms from single slow blinks while reacting decisively to microsleeps.
+              Hysteresis state timers prevent jarring alarms from single slow blinks while reacting
+              decisively to microsleeps.
             </p>
           </div>
 
@@ -178,9 +169,7 @@ export function AlertProgressionSection() {
                   >
                     {stage.label}
                   </span>
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    {stage.headline}
-                  </span>
+                  <span className="mt-1 block text-xs text-muted-foreground">{stage.headline}</span>
                 </button>
               );
             })}
@@ -227,10 +216,7 @@ export function AlertProgressionSection() {
             <div className="shrink-0 w-full lg:w-56 space-y-2 rounded-xl border border-border bg-background/90 p-4">
               <div className="flex items-center justify-between text-[11px] font-mono">
                 <span className="text-muted-foreground">ALERT SEVERITY</span>
-                <span
-                  className="font-bold tabular-nums"
-                  style={{ color: current.color }}
-                >
+                <span className="font-bold tabular-nums" style={{ color: current.color }}>
                   {current.riskScore} / 100
                 </span>
               </div>

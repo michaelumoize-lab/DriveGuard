@@ -5,13 +5,14 @@ Unit tests for DriveGuard Camera Positioning and Framing Guide.
 from __future__ import annotations
 
 import unittest
+
 import numpy as np
 
-from backend.app.camera.frame_quality import FrameQualityResult, QualityStatus, BlurCondition, LightingCondition
+from backend.app.camera.frame_quality import BlurCondition, FrameQualityResult, LightingCondition, QualityStatus
 from backend.app.camera.positioning_guide import (
-    evaluate_camera_position,
-    draw_positioning_guide,
     CameraPositioningResult,
+    draw_positioning_guide,
+    evaluate_camera_position,
 )
 from backend.app.features.head_pose import HeadPoseResult, PoseZone
 from backend.app.vision.face_landmarker import FaceLandmarkResult, FaceLandmarkStatus
@@ -21,10 +22,10 @@ class TestCameraPositioningGuide(unittest.TestCase):
     def _create_mock_landmarks(self, top_y: float = 0.30, chin_y: float = 0.60, nose_x: float = 0.50) -> np.ndarray:
         lms = np.zeros((478, 3), dtype=np.float32)
         lms[1] = [nose_x, (top_y + chin_y) / 2.0, 0.0]  # nose tip
-        lms[10] = [nose_x, top_y, 0.0]                  # forehead
-        lms[152] = [nose_x, chin_y, 0.0]                # chin
+        lms[10] = [nose_x, top_y, 0.0]  # forehead
+        lms[152] = [nose_x, chin_y, 0.0]  # chin
         lms[33] = [nose_x - 0.12, (top_y + chin_y) / 2.0, 0.0]  # left eye outer
-        lms[263] = [nose_x + 0.12, (top_y + chin_y) / 2.0, 0.0] # right eye outer
+        lms[263] = [nose_x + 0.12, (top_y + chin_y) / 2.0, 0.0]  # right eye outer
         return lms
 
     def _make_lm_result(self, landmarks: np.ndarray, has_face: bool = True) -> FaceLandmarkResult:
@@ -139,7 +140,7 @@ class TestCameraPositioningGuide(unittest.TestCase):
         lm_res = self._make_lm_result(lms)
         pose_res = HeadPoseResult(
             pitch_deg=16.0,  # Typical low laptop webcam tilt (<= +22°)
-            yaw_deg=0.5,     # Centered PC webcam
+            yaw_deg=0.5,  # Centered PC webcam
             roll_deg=1.0,
             zone=PoseZone.CENTER,
             is_looking_away=False,

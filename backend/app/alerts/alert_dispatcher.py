@@ -18,7 +18,7 @@ Enforces:
 from __future__ import annotations
 
 import logging
-from typing import Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from backend.app.alerts.alert_state import AlertState, AlertTransition
 from backend.app.alerts.audio_settings import AudioSettingsStore, audio_settings_store
@@ -26,6 +26,29 @@ from backend.app.alerts.audio_warning_engine import AudioWarningEngine
 from backend.app.alerts.event_logger import AlertEventLogger
 
 logger = logging.getLogger("driveguard.alert_dispatcher")
+
+
+class _SilentAudioEngine:
+    """Stands in for the audio engine when alerts are logged but not played."""
+
+    voice_enabled = False
+
+    def set_enabled(self, enabled: bool) -> None:
+        """Nothing to enable."""
+
+    def cancel_obsolete(self, target_state: AlertState) -> None:
+        """Nothing is queued."""
+
+    def enqueue_alert(self, **_: Any) -> bool:
+        """Report that no sound was queued."""
+        return False
+
+    def enqueue_recovery(self, timestamp_ms: float) -> bool:
+        """Report that no sound was queued."""
+        return False
+
+    def shutdown(self) -> None:
+        """Nothing to stop."""
 
 
 class AlertDispatcher:
@@ -36,7 +59,7 @@ class AlertDispatcher:
 
     def __init__(
         self,
-        audio_engine: AudioWarningEngine,
+        audio_engine: Optional[AudioWarningEngine],
         settings_store: Optional[AudioSettingsStore] = None,
         event_logger: Optional[AlertEventLogger] = None,
         attention_cooldown_ms: float = 12000.0,
@@ -47,7 +70,7 @@ class AlertDispatcher:
         recovery_voice_cooldown_ms: float = 30000.0,
         recovery_voice_after_attention: bool = False,
     ) -> None:
-        self.audio_engine = audio_engine
+        self.audio_engine = audio_engine if audio_engine is not None else _SilentAudioEngine()
         # Fix 7: while CRITICAL is active and the driver has not started recovering,
         # loop the critical tone continuously (voice reminders still play in between).
         self.continuous_critical_alarm = bool(continuous_critical_alarm)
@@ -91,9 +114,7 @@ class AlertDispatcher:
         """Fix 5: CRITICAL bypasses the user mute (safety floor); other states obey it."""
         if audio_enabled:
             return True
-        return state == AlertState.CRITICAL and bool(
-            getattr(self.audio_engine, "critical_bypasses_mute", False)
-        )
+        return state == AlertState.CRITICAL and bool(getattr(self.audio_engine, "critical_bypasses_mute", False))
 
     def _update_siren(
         self,
@@ -248,15 +269,11 @@ class AlertDispatcher:
         # Check if periodic reminder is warranted for sustained CRITICAL alarm
         if current_state == AlertState.CRITICAL and not is_recovering:
             last_audio_ts = self._last_announced_ts_ms.get(AlertState.CRITICAL)
-            ref_candidates = [
-                t for t in (last_audio_ts, self._last_critical_reminder_log_ts_ms)
-                if t is not None
-            ]
+            ref_candidates = [t for t in (last_audio_ts, self._last_critical_reminder_log_ts_ms) if t is not None]
             last_ts = max(ref_candidates) if ref_candidates else None
             reminder_interval_ms = self.critical_reminder_cooldown_ms
             if self.siren_voice_reminder_ms is not None and (
-                bool(getattr(self.audio_engine, "is_siren_active", False))
-                or critical_condition_active is False
+                bool(getattr(self.audio_engine, "is_siren_active", False)) or critical_condition_active is False
             ):
                 # Siren running, or CRITICAL only latched (driver awake again): space out the
                 # long voice clip instead of repeating it every 10 s.
@@ -322,11 +339,7 @@ class AlertDispatcher:
         cooldown = self._get_cooldown_for_state(state)
 
         # Allow immediate dispatch on state escalation, first announcement, or if cooldown elapsed
-        if (
-            not force
-            and last_announced_ts is not None
-            and (timestamp_ms - last_announced_ts) < cooldown
-        ):
+        if not force and last_announced_ts is not None and (timestamp_ms - last_announced_ts) < cooldown:
             logger.debug("Suppressing audio alert (%s) due to active cooldown.", state.value)
             return False
 
@@ -356,10 +369,7 @@ class AlertDispatcher:
 
     def _recovery_voice_skip_reason(self, transition: AlertTransition) -> Optional[str]:
         """Fix 17: return why the recovery clip is skipped, or None to play it."""
-        if (
-            not self.recovery_voice_after_attention
-            and transition.previous_state == AlertState.ATTENTION
-        ):
+        if not self.recovery_voice_after_attention and transition.previous_state == AlertState.ATTENTION:
             return "SKIPPED_MINOR_EVENT"
         last = self._last_recovery_voice_ts_ms
         if last is not None and (transition.timestamp_ms - last) < self.recovery_voice_cooldown_ms:

@@ -1,8 +1,8 @@
 import {
-  CameraDevice,
-  CameraError,
-  CameraFacingMode,
-  CameraResolution,
+  type CameraDevice,
+  type CameraError,
+  type CameraFacingMode,
+  type CameraResolution,
 } from "@/types/camera";
 
 /**
@@ -21,7 +21,10 @@ export function checkMediaDevicesSupport(): {
     };
   }
 
-  const isSecure = window.isSecureContext || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+  const isSecure =
+    window.isSecureContext ||
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1";
   if (!isSecure) {
     return {
       isSupported: false,
@@ -232,8 +235,7 @@ export function mapMediaErrorToCameraError(err: unknown): CameraError {
         code: "unsupported",
         name,
         message: "Camera access is blocked due to security or protocol restrictions.",
-        recoveryAction:
-          "Ensure you are accessing DriveGuard over HTTPS or on localhost.",
+        recoveryAction: "Ensure you are accessing DriveGuard over HTTPS or on localhost.",
         technicalDetails: rawMessage,
       };
 

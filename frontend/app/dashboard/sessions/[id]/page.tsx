@@ -18,15 +18,7 @@ import {
   type SessionReportSummaryView,
   type VerificationLogRow,
 } from "@/components/dashboard/session-report-card";
-import {
-  Activity,
-  ArrowLeft,
-  CheckCircle2,
-  Clock,
-  Eye,
-  Gauge,
-  ShieldAlert,
-} from "lucide-react";
+import { Activity, ArrowLeft, CheckCircle2, Clock, Eye, Gauge, ShieldAlert } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -106,8 +98,7 @@ export default async function SessionDetailPage({ params }: SessionDetailPagePro
     sensitivityLevel: driverProfile?.sensitivityLevel ?? "STANDARD",
   };
 
-  const hasAlerts =
-    drivingSession.criticalAlertsCount > 0 || drivingSession.warningAlertsCount > 0;
+  const hasAlerts = drivingSession.criticalAlertsCount > 0 || drivingSession.warningAlertsCount > 0;
 
   const durationMins = Math.floor(drivingSession.durationSeconds / 60);
   const durationSecs = drivingSession.durationSeconds % 60;
@@ -154,7 +145,12 @@ export default async function SessionDetailPage({ params }: SessionDetailPagePro
       {/* Top Breadcrumb & Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1.5">
-          <Button asChild variant="ghost" size="sm" className="-ml-2 h-7 px-2 text-xs text-muted-foreground">
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="-ml-2 h-7 px-2 text-xs text-muted-foreground"
+          >
             <Link href="/dashboard/sessions">
               <ArrowLeft className="size-3.5 mr-1" />
               Back to Driving Sessions
@@ -168,7 +164,8 @@ export default async function SessionDetailPage({ params }: SessionDetailPagePro
             </h1>
             {hasAlerts ? (
               <Badge variant="destructive" className="font-mono text-xs">
-                {drivingSession.criticalAlertsCount} Critical / {drivingSession.warningAlertsCount} Warning
+                {drivingSession.criticalAlertsCount} Critical / {drivingSession.warningAlertsCount}{" "}
+                Warning
               </Badge>
             ) : (
               <Badge

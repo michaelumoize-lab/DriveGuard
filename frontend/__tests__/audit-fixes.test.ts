@@ -8,8 +8,6 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 
 import { NextRequest } from "next/server";
 import { createElement } from "react";
@@ -34,6 +32,7 @@ import {
 } from "../lib/monitor/telemetry-watchdog";
 import { EXPECTED_USER_HEADER } from "../lib/sessions/expected-user";
 import { resolveActiveAlertState, resolveEffectiveDisplayState } from "../types/telemetry";
+import { loadParityFixtures } from "./helpers/parity-fixtures";
 
 const tests: { name: string; fn: () => void | Promise<void> }[] = [];
 const test = (name: string, fn: () => void | Promise<void>) => tests.push({ name, fn });
@@ -63,9 +62,7 @@ function makeAudio() {
 }
 
 test("Siren keeps sounding when the face disappears with eyes closed (real engine replay)", () => {
-  const fixtures = JSON.parse(
-    fs.readFileSync(path.resolve(__dirname, "../../scripts/validation/parity_fixtures.json"), "utf8")
-  );
+  const fixtures = loadParityFixtures();
   const detector = new BrowserDetectionEngine({
     profile: fixtures.calibrated_profile,
     sensitivityLevel: "STANDARD",
@@ -161,11 +158,11 @@ test("Driver view never says 'Normal' when the driver is not being assessed", ()
         status: resolveMonitorStatus(
           "live",
           normalizeLocalTelemetryPayload({
-          session_id: "s",
-          frame_id: 1,
-          state,
-          drowsiness_state: state === "NORMAL" ? "NORMAL" : "INSUFFICIENT_DATA",
-          operational_state,
+            session_id: "s",
+            frame_id: 1,
+            state,
+            drowsiness_state: state === "NORMAL" ? "NORMAL" : "INSUFFICIENT_DATA",
+            operational_state,
           })
         ),
       })
@@ -237,7 +234,10 @@ test("User B never uploads user A's offline drive; A still can later", async () 
     queueB.enqueueSessionStart(startOf("B"));
     await settle();
     queueB.dispose();
-    assert.deepEqual(sent.map((s) => s.owner), ["user-b"]);
+    assert.deepEqual(
+      sent.map((s) => s.owner),
+      ["user-b"]
+    );
     assert.ok(store.get(`${OFFLINE_STARTS_STORAGE_KEY}:user-a`)?.includes("DRV-A"));
 
     const queueA2 = new OfflineEventQueue({ ownerId: "user-a" });

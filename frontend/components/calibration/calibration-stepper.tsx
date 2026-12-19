@@ -62,10 +62,7 @@ export function CalibrationStepper({
   return (
     <div className="space-y-3">
       {/* 3-Step Journey Header */}
-      <ol
-        aria-label="Calibration workflow steps"
-        className="grid grid-cols-1 sm:grid-cols-3 gap-2"
-      >
+      <ol aria-label="Calibration workflow steps" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         {highLevelSteps.map((step) => {
           const Icon = step.icon;
           return (
@@ -116,8 +113,7 @@ export function CalibrationStepper({
       >
         {CALIBRATION_ZONES.map((zone, idx) => {
           const isCurrent = isCalibrating && currentZone === zone.key;
-          const isCompletedZone =
-            isSuccess || (isCalibrating && activeZoneIndex > idx);
+          const isCompletedZone = isSuccess || (isCalibrating && activeZoneIndex > idx);
 
           return (
             <li
@@ -136,10 +132,7 @@ export function CalibrationStepper({
                   {zone.stepNumber}. {zone.shortTitle}
                 </span>
                 {isCompletedZone && (
-                  <CheckCircle2
-                    className="size-3.5 shrink-0 text-emerald-500"
-                    aria-hidden="true"
-                  />
+                  <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
                 )}
               </div>
               <div className="text-[11px] opacity-80 mt-0.5 leading-snug text-pretty">

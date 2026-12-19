@@ -94,9 +94,7 @@ class TestAudioWarningEngine:
 
             # Enqueue CRITICAL while WARNING is playing
             engine.enqueue_alert(state=AlertState.CRITICAL, timestamp_ms=1050.0)
-            assert _wait_until(
-                lambda: mock.stop_calls >= 1 and engine.current_playing_state == AlertState.CRITICAL
-            )
+            assert _wait_until(lambda: mock.stop_calls >= 1 and engine.current_playing_state == AlertState.CRITICAL)
 
             # Backend stop must have been invoked and state switched to CRITICAL
             assert mock.stop_calls >= 1

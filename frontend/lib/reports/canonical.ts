@@ -81,10 +81,7 @@ export interface SummarySourceSession {
   avgQualityScore?: number | null;
 }
 
-export function roundFixed(
-  val: number,
-  decimals: number = CANONICAL_DECIMAL_PLACES
-): number {
+export function roundFixed(val: number, decimals: number = CANONICAL_DECIMAL_PLACES): number {
   if (!Number.isFinite(val)) {
     throw new Error(`Cannot canonicalise non-finite numeric value: ${String(val)}`);
   }
@@ -132,9 +129,7 @@ function normalizeEngineType(val: string | null | undefined): "BROWSER" | "PYTHO
  * Locale-independent lexicographic UTF-16 code unit sort.
  */
 function sortReasons(reasons: readonly string[]): string[] {
-  return reasons
-    .map((r) => String(r))
-    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return reasons.map((r) => String(r)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
 /**
@@ -170,8 +165,7 @@ export function buildReportSummarySnapshot(
     ? roundFixed(
         Math.max(
           0,
-          durationSeconds -
-            (attentionSeconds + warningSeconds + criticalSeconds + degradedSeconds)
+          durationSeconds - (attentionSeconds + warningSeconds + criticalSeconds + degradedSeconds)
         )
       )
     : null;
@@ -253,7 +247,10 @@ export function canonicalizeSummary(summary: ReportSummarySnapshot): string {
 export function canonicalizeAlert(alert: CanonicalAlertInput): string {
   const entries: ReadonlyArray<readonly [string, unknown]> = [
     ["earValue", roundFixed(alert.earValue)],
-    ["eventId", alert.eventId === undefined || alert.eventId === null ? null : String(alert.eventId)],
+    [
+      "eventId",
+      alert.eventId === undefined || alert.eventId === null ? null : String(alert.eventId),
+    ],
     ["perclosPct", roundFixed(alert.perclosPct)],
     ["poseZone", String(alert.poseZone)],
     ["reasons", sortReasons(alert.reasons ?? [])],

@@ -27,6 +27,10 @@ from backend.app.features.ear import (
     calculate_yaw_weighted_ear,
     extract_eye_aspect_ratio,
 )
+from backend.app.features.feature_extractor import (
+    DriverFeatureExtractor,
+    DriverFeatures,
+)
 from backend.app.features.head_pose import (
     CANONICAL_3D_FACE_POINTS,
     MANDIBLE_SOLVEPNP_INDICES,
@@ -52,10 +56,6 @@ from backend.app.features.mar import (
 from backend.app.features.perclos import (
     PerclosCalculator,
     PerclosResult,
-)
-from backend.app.features.feature_extractor import (
-    DriverFeatureExtractor,
-    DriverFeatures,
 )
 
 __all__ = [

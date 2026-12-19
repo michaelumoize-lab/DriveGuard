@@ -1,5 +1,5 @@
-import type { usernameClient } from "better-auth/client/plugins"
-import type { createAuthClient } from "better-auth/react"
+import type { usernameClient } from "better-auth/client/plugins";
+import type { createAuthClient } from "better-auth/react";
 
 /**
  * Auth client typed with the username plugin.
@@ -9,6 +9,6 @@ import type { createAuthClient } from "better-auth/react"
  */
 export type UsernameAuthClient = ReturnType<
   typeof createAuthClient<{
-    plugins: [ReturnType<typeof usernameClient<{ displayUsername: true }>>]
+    plugins: [ReturnType<typeof usernameClient<{ displayUsername: true }>>];
   }>
->
+>;

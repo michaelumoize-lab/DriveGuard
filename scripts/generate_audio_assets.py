@@ -19,9 +19,9 @@ Zero cloud or internet dependencies. Pre-rendered assets are stored in:
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 import subprocess
 import wave
+from pathlib import Path
 
 import numpy as np
 
@@ -35,6 +35,7 @@ ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 # -----------------------------------------------------------------------------
 # Tone Synthesis (Pure NumPy + Wave)
 # -----------------------------------------------------------------------------
+
 
 def generate_tone_wav(
     filepath: Path,
@@ -53,23 +54,23 @@ def generate_tone_wav(
     for freq, dur, sil in zip(frequencies, durations_ms, silence_ms):
         n_samples = int((dur / 1000.0) * sample_rate)
         t = np.linspace(0, dur / 1000.0, n_samples, endpoint=False)
-        
+
         # Fundamental sine wave + subtle 2nd harmonic
         wave_data = np.sin(2 * np.pi * freq * t) + 0.25 * np.sin(2 * np.pi * (freq * 2) * t)
-        
+
         # Smooth attack (10ms) and exponential decay envelope
         attack_len = min(int(0.010 * sample_rate), n_samples // 4)
         if attack_len > 0:
             attack_env = np.linspace(0.0, 1.0, attack_len)
             wave_data[:attack_len] *= attack_env
-            
+
         decay_env = np.exp(-decay * t / (dur / 1000.0))
         wave_data *= decay_env
         # Short release so a firm (low-decay) pulse still ends without a click.
         release_len = min(int(0.008 * sample_rate), n_samples // 4)
         if release_len > 0:
             wave_data[-release_len:] *= np.linspace(1.0, 0.0, release_len)
-        
+
         # Normalize and scale
         max_val = np.max(np.abs(wave_data)) or 1.0
         wave_data = (wave_data / max_val) * amplitude
@@ -192,13 +193,13 @@ def tighten_silence(data: np.ndarray, sample_rate: int) -> np.ndarray:
     first, last = int(np.argmax(loud)), len(loud) - int(np.argmax(loud[::-1]))
     pad = int(EDGE_PAD_MS / 10.0)
     max_pause = int(MAX_PAUSE_MS / 10.0)
-    keep: list[np.ndarray] = [data[max(0, first - pad) * block:first * block]]
+    keep: list[np.ndarray] = [data[max(0, first - pad) * block : first * block]]
     quiet_run = 0
     for index in range(first, last):
         quiet_run = 0 if loud[index] else quiet_run + 1
         if quiet_run <= max_pause:
-            keep.append(data[index * block:(index + 1) * block])
-    keep.append(data[last * block:min(usable, (last + pad) * block)])
+            keep.append(data[index * block : (index + 1) * block])
+    keep.append(data[last * block : min(usable, (last + pad) * block)])
     return np.concatenate(keep)
 
 

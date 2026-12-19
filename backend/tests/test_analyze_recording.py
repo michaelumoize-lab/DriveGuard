@@ -5,9 +5,9 @@ Unit tests for DriveGuard Recording Analyzer and Anomaly Detection Rules.
 from __future__ import annotations
 
 import csv
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from scripts.analyze_recording import RecordingAnalyzer
 
@@ -34,30 +34,32 @@ class TestRecordingAnalyzer(unittest.TestCase):
     def test_clean_session_yields_zero_anomalies(self) -> None:
         rows = []
         for i in range(20):
-            rows.append({
-                "frame_id": i + 1,
-                "timestamp_ms": 1000.0 + i * 33.3,
-                "face_detected": True,
-                "face_status": "TRACKING",
-                "presence_confidence": 0.98,
-                "pose_zone": "CENTER",
-                "pitch_deg": -1.0,
-                "yaw_deg": 18.0,
-                "roll_deg": 0.0,
-                "rel_pitch_deg": 0.0,
-                "rel_yaw_deg": 0.0,
-                "rel_roll_deg": 0.0,
-                "ear_left": 0.28,
-                "ear_right": 0.28,
-                "ear_compensated": 0.28,
-                "ear_closure_threshold": 0.20,
-                "is_eye_closed": False,
-                "mar": 0.08,
-                "is_yawning": False,
-                "drowsiness_state": "NORMAL",
-                "luminance": 100.0,
-                "blur_variance": 400.0,
-            })
+            rows.append(
+                {
+                    "frame_id": i + 1,
+                    "timestamp_ms": 1000.0 + i * 33.3,
+                    "face_detected": True,
+                    "face_status": "TRACKING",
+                    "presence_confidence": 0.98,
+                    "pose_zone": "CENTER",
+                    "pitch_deg": -1.0,
+                    "yaw_deg": 18.0,
+                    "roll_deg": 0.0,
+                    "rel_pitch_deg": 0.0,
+                    "rel_yaw_deg": 0.0,
+                    "rel_roll_deg": 0.0,
+                    "ear_left": 0.28,
+                    "ear_right": 0.28,
+                    "ear_compensated": 0.28,
+                    "ear_closure_threshold": 0.20,
+                    "is_eye_closed": False,
+                    "mar": 0.08,
+                    "is_yawning": False,
+                    "drowsiness_state": "NORMAL",
+                    "luminance": 100.0,
+                    "blur_variance": 400.0,
+                }
+            )
         self._write_csv(rows)
 
         analyzer = RecordingAnalyzer(self.session_path)
@@ -71,30 +73,32 @@ class TestRecordingAnalyzer(unittest.TestCase):
         rows = []
         for i in range(10):
             zone = "LEFT_MIRROR" if i == 5 else "CENTER"
-            rows.append({
-                "frame_id": i + 1,
-                "timestamp_ms": 1000.0 + i * 33.3,
-                "face_detected": True,
-                "face_status": "TRACKING",
-                "presence_confidence": 0.98,
-                "pose_zone": zone,
-                "pitch_deg": -1.0,
-                "yaw_deg": 18.0,
-                "roll_deg": 0.0,
-                "rel_pitch_deg": 0.0,
-                "rel_yaw_deg": 14.1 if i == 5 else 0.0,
-                "rel_roll_deg": 0.0,
-                "ear_left": 0.28,
-                "ear_right": 0.28,
-                "ear_compensated": 0.28,
-                "ear_closure_threshold": 0.20,
-                "is_eye_closed": False,
-                "mar": 0.08,
-                "is_yawning": False,
-                "drowsiness_state": "NORMAL",
-                "luminance": 100.0,
-                "blur_variance": 400.0,
-            })
+            rows.append(
+                {
+                    "frame_id": i + 1,
+                    "timestamp_ms": 1000.0 + i * 33.3,
+                    "face_detected": True,
+                    "face_status": "TRACKING",
+                    "presence_confidence": 0.98,
+                    "pose_zone": zone,
+                    "pitch_deg": -1.0,
+                    "yaw_deg": 18.0,
+                    "roll_deg": 0.0,
+                    "rel_pitch_deg": 0.0,
+                    "rel_yaw_deg": 14.1 if i == 5 else 0.0,
+                    "rel_roll_deg": 0.0,
+                    "ear_left": 0.28,
+                    "ear_right": 0.28,
+                    "ear_compensated": 0.28,
+                    "ear_closure_threshold": 0.20,
+                    "is_eye_closed": False,
+                    "mar": 0.08,
+                    "is_yawning": False,
+                    "drowsiness_state": "NORMAL",
+                    "luminance": 100.0,
+                    "blur_variance": 400.0,
+                }
+            )
         self._write_csv(rows)
 
         analyzer = RecordingAnalyzer(self.session_path)

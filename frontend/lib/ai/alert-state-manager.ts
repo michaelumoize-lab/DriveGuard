@@ -14,11 +14,11 @@
  */
 
 import {
-  DecisionResult,
+  type DecisionResult,
   DrowsinessState,
-  ExplainableReason,
+  type ExplainableReason,
   ReasonCode,
-  TemporalMetrics,
+  type TemporalMetrics,
 } from "./types";
 
 export enum ManagedAlertState {
@@ -55,9 +55,7 @@ export interface AlertStateManagerOptions {
   warningRepeatCooldownMs?: number;
 }
 
-export function mapDrowsinessStateToAlertState(
-  state: DrowsinessState
-): ManagedAlertState | null {
+export function mapDrowsinessStateToAlertState(state: DrowsinessState): ManagedAlertState | null {
   switch (state) {
     case DrowsinessState.NORMAL:
       return ManagedAlertState.NORMAL;
@@ -195,8 +193,7 @@ export class AlertStateManager {
         this._isRecovering = Boolean(decision.isAlertRecovering);
       } else {
         const eyeClosed = temporal ? temporal.isEyeClosed : null;
-        this._isRecovering =
-          candidateAlert === ManagedAlertState.NORMAL && eyeClosed !== true;
+        this._isRecovering = candidateAlert === ManagedAlertState.NORMAL && eyeClosed !== true;
       }
 
       if (
@@ -249,10 +246,7 @@ export class AlertStateManager {
 
       this._currentState = targetState;
       this._lastTransitionTsMs = tsMs;
-      if (
-        targetState === ManagedAlertState.WARNING ||
-        targetState === ManagedAlertState.CRITICAL
-      ) {
+      if (targetState === ManagedAlertState.WARNING || targetState === ManagedAlertState.CRITICAL) {
         this._lastSafetyEmitTsMs = tsMs;
       } else if (isRecoveryEvent) {
         this._lastSafetyEmitTsMs = null;
@@ -263,18 +257,14 @@ export class AlertStateManager {
 
     // 2. Bounded repeat reminder while WARNING or CRITICAL persists unresolved (not recovering)
     if (
-      (targetState === ManagedAlertState.CRITICAL ||
-        targetState === ManagedAlertState.WARNING) &&
+      (targetState === ManagedAlertState.CRITICAL || targetState === ManagedAlertState.WARNING) &&
       !this._isRecovering
     ) {
       const cooldown =
         targetState === ManagedAlertState.CRITICAL
           ? this.criticalRepeatCooldownMs
           : this.warningRepeatCooldownMs;
-      if (
-        this._lastSafetyEmitTsMs !== null &&
-        tsMs - this._lastSafetyEmitTsMs >= cooldown
-      ) {
+      if (this._lastSafetyEmitTsMs !== null && tsMs - this._lastSafetyEmitTsMs >= cooldown) {
         this._lastSafetyEmitTsMs = tsMs;
         const repeatTransition: AlertTransition = {
           eventId: this._nextEventId(tsMs),
@@ -299,10 +289,7 @@ export class AlertStateManager {
   }
 
   public forceRecovery(timestampMs: number): AlertTransition | null {
-    if (
-      this._currentState === ManagedAlertState.NORMAL &&
-      this._activeAlertLevel === null
-    ) {
+    if (this._currentState === ManagedAlertState.NORMAL && this._activeAlertLevel === null) {
       return null;
     }
 

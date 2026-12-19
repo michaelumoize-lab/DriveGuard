@@ -17,23 +17,15 @@ import numpy as np
 import pytest
 
 from backend.app.alerts.alert_state import AlertState
-from backend.app.camera.desktop_hud import (
-    AMBER,
-    EMERALD,
-    ORANGE,
-    RED,
-    SKY,
-    TOP_BAR_HEIGHT,
-    draw_diagnostic_hud,
-    rgb,
-    sanitize_ascii,
-)
 from backend.app.camera.frame_quality import (
     BlurCondition,
     FrameQualityResult,
     LightingCondition,
     QualityStatus,
 )
+from backend.app.camera.hud.drawing import sanitize_ascii
+from backend.app.camera.hud.render import draw_diagnostic_hud
+from backend.app.camera.hud.theme import AMBER, EMERALD, ORANGE, RED, SKY, TOP_BAR_HEIGHT, rgb
 from backend.app.camera.positioning_guide import CameraPositioningResult, draw_positioning_guide
 from backend.app.features import DriverFeatures
 from backend.app.features.blink_detector import BlinkSnapshot, BlinkState
@@ -151,9 +143,7 @@ def test_sanitize_ascii_removes_hershey_incompatible_glyphs() -> None:
 
 @pytest.mark.parametrize("res", [(640, 480), (1280, 720)])
 @pytest.mark.parametrize("hud_mode", ["driver", "diagnostics"])
-def test_hud_renders_cleanly_in_driver_and_diagnostics_modes(
-    res: tuple[int, int], hud_mode: str
-) -> None:
+def test_hud_renders_cleanly_in_driver_and_diagnostics_modes(res: tuple[int, int], hud_mode: str) -> None:
     w, h = res
     frame = np.full((h, w, 3), 100, dtype=np.uint8)
     original = frame.copy()

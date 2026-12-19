@@ -1,4 +1,6 @@
 import type { CalibrationProgress } from "@/lib/ai";
+import { canJudgeDriver } from "@/lib/ai/monitoring-state";
+import { OperationalState } from "@/lib/ai/types";
 import type { CameraState } from "@/types/camera";
 import {
   resolveActiveAlertState,
@@ -9,7 +11,7 @@ import {
 
 /**
  * Text and gauge values for the live monitor views. Same rules and wording as the desktop window
- * (`resolve_status_card` in backend/app/camera/dashboard_view.py, backend/app/camera/driver_view.py).
+ * (`resolve_status_card` in backend/app/camera/dashboard/status.py, backend/app/camera/driver_view.py).
  * Display only: levels and limits come from the engine, nothing is decided here.
  */
 
@@ -21,7 +23,7 @@ export type MonitorPhase = "ready" | "starting" | "live" | "paused" | "lost";
 export function resolveMonitorPhase(
   cameraState: CameraState,
   hasTelemetry: boolean,
-  isMonitoringLost: boolean,
+  isMonitoringLost: boolean
 ): MonitorPhase {
   if (isMonitoringLost) return "lost";
   switch (cameraState) {
@@ -46,7 +48,7 @@ export interface CalibrationStep {
 /** The step to show while calibrating, from whichever engine is running. Null when not calibrating. */
 export function resolveCalibrationStep(
   browser: CalibrationProgress | null,
-  python: CalibrationPhase | null = null,
+  python: CalibrationPhase | null = null
 ): CalibrationStep | null {
   if (browser) {
     return browser.isCompleted
@@ -121,7 +123,7 @@ function simple(
   title: string,
   cause: string,
   tone: MonitorTone,
-  detail: string | null = null,
+  detail: string | null = null
 ): MonitorStatus {
   return { title, cause, tone, detail, isAlerting: false, causeCode: null };
 }
@@ -133,7 +135,7 @@ function simple(
 export function resolveMonitorStatus(
   phase: MonitorPhase,
   telemetry: FrameTelemetry | null,
-  calibration: CalibrationStep | null = null,
+  calibration: CalibrationStep | null = null
 ): MonitorStatus {
   if (phase === "lost") {
     return simple("Camera lost", "Drowsiness can't be detected", "critical");
@@ -150,7 +152,7 @@ export function resolveMonitorStatus(
     return simple(
       calibration ? `Calibrating ${calibration.step} / ${calibration.total}` : "Calibrating",
       calibration?.instruction || "Follow the steps on screen",
-      "info",
+      "info"
     );
   }
   if (op === "CALIBRATION_REQUIRED") {
@@ -158,7 +160,7 @@ export function resolveMonitorStatus(
       "Calibration required",
       "Calibrate to turn on alerts",
       "info",
-      "Alerts need your personal eye profile.",
+      "Alerts need your personal eye profile."
     );
   }
 
@@ -167,13 +169,14 @@ export function resolveMonitorStatus(
     ? `No face for ${Math.round(display.face_lost_ms / 1000)} s`
     : "Face not visible";
   const canJudge =
-    op !== "DEGRADED" &&
     telemetry.state !== "MONITORING_UNAVAILABLE" &&
-    telemetry.drowsiness_state !== "INSUFFICIENT_DATA";
+    canJudgeDriver(op ?? OperationalState.MONITORING_ACTIVE, telemetry.drowsiness_state);
 
   // Face tracked but eyes unmeasurable: never present this as "Normal" (C3).
   const eyesUnmeasurable =
     telemetry.face_detected && (telemetry.reason_codes ?? []).includes("OCULAR_UNAVAILABLE");
+
+  const isLowFrameRate = (telemetry.reason_codes ?? []).includes("LOW_FRAME_RATE");
 
   const level = heldAlertLevel(telemetry);
   if (level !== "NORMAL") {
@@ -188,7 +191,9 @@ export function resolveMonitorStatus(
           ? faceLostText.toLowerCase()
           : eyesUnmeasurable
             ? "eyes not measurable"
-            : "camera input unreliable",
+            : isLowFrameRate
+              ? "frame rate too low"
+              : "camera input unreliable"
       );
     }
     return {
@@ -207,6 +212,9 @@ export function resolveMonitorStatus(
   if (!canJudge) {
     if (!telemetry.face_detected) {
       return simple("No face", "Center your face in the camera", "neutral", faceLostText);
+    }
+    if (isLowFrameRate) {
+      return simple("Frame rate too low", "Short blinks cannot be measured", "attention");
     }
     return op === "DEGRADED"
       ? simple("Degraded", "Camera input unreliable", "attention")
@@ -254,7 +262,7 @@ const UNKNOWN_VALUE = "--";
 
 export function perclosTone(
   pct: number,
-  limits: { attention: number; warning: number },
+  limits: { attention: number; warning: number }
 ): MonitorTone {
   if (pct >= limits.warning) return "critical";
   return pct >= limits.attention ? "attention" : "safe";
@@ -291,7 +299,7 @@ export function buildGaugeRows(telemetry: FrameTelemetry | null): GaugeRow[] {
     label: string,
     valueMs: number | undefined,
     limitMs: number | undefined,
-    note: "" | "mirror" | "nodding" = "",
+    note: "" | "mirror" | "nodding" = ""
   ): GaugeRow => {
     if (valueMs === undefined || !limitMs) {
       return { id, label, value: UNKNOWN_VALUE, caption: "", ratio: 0, tone: "neutral" };
@@ -318,14 +326,14 @@ export function buildGaugeRows(telemetry: FrameTelemetry | null): GaugeRow[] {
       "Off-road",
       display?.off_road_ms,
       limits?.off_road_ms,
-      display?.in_mirror_zone ? "mirror" : "",
+      display?.in_mirror_zone ? "mirror" : ""
     ),
     timer(
       "head-down",
       "Head down",
       display?.head_down_ms,
       limits?.head_down_ms,
-      display?.is_nodding ? "nodding" : "",
+      display?.is_nodding ? "nodding" : ""
     ),
   ];
 }

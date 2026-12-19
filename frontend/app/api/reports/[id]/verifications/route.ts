@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "@/lib/get-session";
 import { listReportVerifications } from "@/lib/reports";
 
@@ -25,16 +25,11 @@ export async function GET(req: NextRequest, context: RouteParams) {
 
     const { searchParams } = new URL(req.url);
     const parsedLimit = Number.parseInt(searchParams.get("limit") || "50", 10);
-    const safeLimit = Number.isFinite(parsedLimit)
-      ? Math.max(1, Math.min(200, parsedLimit))
-      : 50;
+    const safeLimit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(200, parsedLimit)) : 50;
 
     const outcome = await listReportVerifications(userId, reportId, safeLimit);
     if (!outcome.ok) {
-      return NextResponse.json(
-        { error: outcome.error },
-        { status: outcome.status }
-      );
+      return NextResponse.json({ error: outcome.error }, { status: outcome.status });
     }
 
     return NextResponse.json(
@@ -50,9 +45,6 @@ export async function GET(req: NextRequest, context: RouteParams) {
     );
   } catch (error) {
     console.error("Failed to fetch report verifications:", error);
-    return NextResponse.json(
-      { error: "Internal Server Error" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

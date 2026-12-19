@@ -1,5 +1,8 @@
 # Academic Architectural Evaluation: Browser-Based Edge AI Migration
 
+> **Archived.** Kept as a record of its date; file names, numbers and plans may be out of date.
+> Current documents are listed in [the documentation index](../README.md).
+
 **Project:** DriveGuard — Intelligent Real-Time Driver Drowsiness Monitoring  
 **Target Architecture:** Browser-Based AI Detection (TypeScript + MediaPipe Vision)  
 **Alternative / Academic Baseline:** Remote Ingestion AI (FastAPI + LiveKit WebRTC)  

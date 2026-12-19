@@ -1,21 +1,15 @@
-# DriveGuard AI Engine Runtime (Python 3.11)
-# Supports local desktop execution and FastAPI REST/WebSocket serving.
+# DriveGuard local AI engine (Python 3.11): what the app needs to run.
+#
+# Exact tested versions are pinned in constraints.txt. Install with:
+#   pip install -r requirements.txt -c constraints.txt
+# Tests and linting: requirements-dev.txt. Desktop speaker alerts: requirements-desktop-audio.txt.
 
 numpy>=1.26.0
-scipy>=1.12.0
-opencv-python>=4.9.0
+opencv-contrib-python>=4.9.0  # the OpenCV build MediaPipe itself depends on
 Pillow>=10.1.0  # TrueType text in the desktop dashboard (backend/app/camera/hud_text.py)
 mediapipe>=0.10.14
-onnxruntime>=1.18.0
 fastapi>=0.110.0
-uvicorn[standard]>=0.29.0
+uvicorn>=0.29.0
+websockets>=12.0
 pydantic>=2.7.0
 pydantic-settings>=2.2.0
-psutil>=5.9.0
-httpx>=0.27.0
-websockets>=12.0
-pytest>=8.0.0
-pytest-asyncio>=0.23.0
-
-# Optional local desktop speaker alerts (NOT required for FastAPI server or browser Web Audio):
-#   pip install -r requirements-desktop-audio.txt

@@ -10,7 +10,7 @@ extend-exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["E", "F", "B023", "ISC004", "RUF012"]
+select = ["E", "F", "I", "B023", "ISC004", "RUF012"]
 ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]

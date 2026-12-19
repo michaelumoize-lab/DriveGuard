@@ -1,8 +1,12 @@
 "use client";
 
 import React from "react";
-import { CameraState, OpticalFrameQuality, PositioningGuidance } from "@/types/camera";
-import { AlertState } from "@/types/telemetry";
+import {
+  type CameraState,
+  type OpticalFrameQuality,
+  type PositioningGuidance,
+} from "@/types/camera";
+import { type AlertState } from "@/types/telemetry";
 import { Camera, Eye, Pause, ShieldCheck, Crosshair } from "lucide-react";
 
 interface CameraViewProps {
@@ -47,10 +51,8 @@ export function CameraView({
   const isPortrait = viewOrientation === "portrait";
   const isActive = cameraState === "active";
   const isPaused = cameraState === "paused";
-  const isLoading =
-    cameraState === "requesting-permission" || cameraState === "permission-granted";
-  const isIdle =
-    cameraState === "not-initialized" || cameraState === "stopped";
+  const isLoading = cameraState === "requesting-permission" || cameraState === "permission-granted";
+  const isIdle = cameraState === "not-initialized" || cameraState === "stopped";
 
   const reticleBorderColor = isStale
     ? "border-purple-400/80 border-dashed"
@@ -92,9 +94,7 @@ export function CameraView({
             src={mjpegUrl}
             alt="Python Local AI live camera stream"
             className={`w-full h-full select-none ${
-              framingMode === "cover"
-                ? "object-cover object-[center_35%]"
-                : "object-contain"
+              framingMode === "cover" ? "object-cover object-[center_35%]" : "object-contain"
             }`}
           />
         ) : (
@@ -108,11 +108,7 @@ export function CameraView({
           muted
           className={`w-full h-full transition-transform duration-200 select-none ${
             isMirrored ? "scale-x-[-1]" : ""
-          } ${
-            framingMode === "cover"
-              ? "object-cover object-[center_35%]"
-              : "object-contain"
-          }`}
+          } ${framingMode === "cover" ? "object-cover object-[center_35%]" : "object-contain"}`}
         />
       )}
 
@@ -138,8 +134,8 @@ export function CameraView({
                 {positioningGuidance.distanceStatus !== "PERFECT"
                   ? positioningGuidance.distanceFeedback
                   : positioningGuidance.centeringStatus !== "CENTERED"
-                  ? positioningGuidance.centeringFeedback
-                  : positioningGuidance.angleFeedback}
+                    ? positioningGuidance.centeringFeedback
+                    : positioningGuidance.angleFeedback}
               </span>
             </div>
           )}
@@ -153,14 +149,19 @@ export function CameraView({
             >
               <span
                 className={`size-1.5 rounded-full ${
-                  opticalQuality.overallQuality === "EXCELLENT" || opticalQuality.overallQuality === "ACCEPTABLE"
+                  opticalQuality.overallQuality === "EXCELLENT" ||
+                  opticalQuality.overallQuality === "ACCEPTABLE"
                     ? "bg-emerald-400"
                     : "bg-amber-400"
                 }`}
               />
               <span>LUM: {Math.round(opticalQuality.meanLuminance)}</span>
               <span className="text-zinc-500">•</span>
-              <span className={opticalQuality.blurCondition === "BLURRY" ? "text-rose-400" : "text-zinc-300"}>
+              <span
+                className={
+                  opticalQuality.blurCondition === "BLURRY" ? "text-rose-400" : "text-zinc-300"
+                }
+              >
                 {opticalQuality.blurCondition} ({Math.round(opticalQuality.blurVarianceScore)})
               </span>
             </div>

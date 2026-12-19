@@ -87,8 +87,7 @@ export function formatCalibrationRejection(reason: string): FriendlyCalibrationI
   }
   return {
     title: "Calibration could not be completed",
-    description:
-      "Please check your camera framing and lighting, then run calibration again.",
+    description: "Please check your camera framing and lighting, then run calibration again.",
     rawDetail: reason,
   };
 }
@@ -107,8 +106,8 @@ export function validateBackendProfilePayload(
 ): profile is CalibratedProfilePayload {
   return Boolean(
     profile &&
-      typeof profile.center_ear_median === "number" &&
-      Number.isFinite(profile.center_ear_median) &&
-      profile.center_ear_median > 0
+    typeof profile.center_ear_median === "number" &&
+    Number.isFinite(profile.center_ear_median) &&
+    profile.center_ear_median > 0
   );
 }

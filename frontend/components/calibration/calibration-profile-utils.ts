@@ -1,8 +1,9 @@
 import {
-  CalibrationProgress,
+  type CalibrationProgress,
   computeZoneThresholds,
-  DriverBehaviourProfileData,
+  type DriverBehaviourProfileData,
 } from "@/lib/ai";
+import { keepMeasuredBlinkBaseline } from "@/lib/calibration/blink-baseline";
 import type { CalibratedProfilePayload, CalibrationPhase } from "@/types/telemetry";
 import type { InitialDriverProfileData } from "@/components/monitor/monitor-types";
 
@@ -35,10 +36,7 @@ export function browserProfileToInitialData(
     calibrationMode: profile.calibrationMode || "FOUR_ZONE",
     centerEarMedian: profile.centerEarMedian,
     centerEarMadScaled: profile.centerEarMadScaled,
-    blinkDurationMedianMs: profile.blinkDurationMedianMs,
-    blinkDurationMadMs: profile.blinkDurationMadMs,
-    blinkRcrMedian: profile.blinkRcrMedian,
-    blinkRcrMad: profile.blinkRcrMad,
+    blinkBaseline: keepMeasuredBlinkBaseline(profile),
     neutralPitchDeg: profile.neutralPitchDeg,
     neutralYawDeg: profile.neutralYawDeg,
     neutralRotMat: profile.neutralRotMat ?? null,
@@ -88,13 +86,18 @@ export function pythonProfilePayloadToInitialData(
     calibrationMode: payload.calibration_mode || "FOUR_ZONE",
     centerEarMedian: payload.center_ear_median,
     centerEarMadScaled:
-      payload.center_ear_mad_scaled ??
-      payload.zone_baselines?.CENTER?.ear_mad_scaled ??
-      0.018,
-    blinkDurationMedianMs: payload.blink_duration_median_ms,
-    blinkDurationMadMs: payload.blink_duration_mad_ms,
-    blinkRcrMedian: payload.blink_rcr_median,
-    blinkRcrMad: payload.blink_rcr_mad,
+      payload.center_ear_mad_scaled ?? payload.zone_baselines?.CENTER?.ear_mad_scaled ?? 0.018,
+    blinkBaseline: keepMeasuredBlinkBaseline({
+      blinkDurationMedianMs: payload.blink_duration_median_ms,
+      blinkDurationMadMs: payload.blink_duration_mad_ms,
+      blinkRcrMedian: payload.blink_rcr_median,
+      blinkRcrMad: payload.blink_rcr_mad,
+      blinkFreqMedianPerMin: payload.blink_freq_median_per_min,
+      blinkFreqMadPerMin: payload.blink_freq_mad_per_min,
+      baselinePerclosPct: payload.baseline_perclos_pct,
+      blinkAmplitudeMedian: payload.blink_amplitude_median,
+      temporalBlinksSampled: payload.temporal_blinks_sampled,
+    }),
     neutralPitchDeg: payload.neutral_pitch_deg,
     neutralYawDeg: payload.neutral_yaw_deg,
     neutralRotMat: payload.neutral_rot_mat ?? null,

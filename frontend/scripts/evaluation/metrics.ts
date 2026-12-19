@@ -17,12 +17,12 @@ import {
   isNegative,
   isPositive,
   isState,
-  LabelSegment,
+  type LabelSegment,
   NEGATIVE_LABELS,
   POSITIVE_LABELS,
-  PositiveLabel,
+  type PositiveLabel,
   STATE_LABELS,
-  StateLabel,
+  type StateLabel,
 } from "./labels";
 import type { ReplayFrame } from "./replay";
 
@@ -46,7 +46,11 @@ export interface ScoringOptions {
   recoveryTailS: number;
 }
 
-export const DEFAULT_SCORING: ScoringOptions = { preToleranceS: 0.5, responseTailS: 2.0, recoveryTailS: 5.0 };
+export const DEFAULT_SCORING: ScoringOptions = {
+  preToleranceS: 0.5,
+  responseTailS: 2.0,
+  recoveryTailS: 5.0,
+};
 
 export interface EventOutcome {
   label: PositiveLabel;
@@ -88,13 +92,16 @@ function relTimes(frames: ReplayFrame[]): number[] {
 }
 
 /** Alert onsets: frames where the managed alert severity rises above the previous frame. */
-export function alertOnsets(frames: ReplayFrame[]): { timeS: number; level: ManagedAlertState; reasonCode: string | null }[] {
+export function alertOnsets(
+  frames: ReplayFrame[]
+): { timeS: number; level: ManagedAlertState; reasonCode: string | null }[] {
   const t = relTimes(frames);
   const out: { timeS: number; level: ManagedAlertState; reasonCode: string | null }[] = [];
   let prev = 0;
   for (let i = 0; i < frames.length; i++) {
     const s = severity(frames[i].alertState);
-    if (s > prev && s > 0) out.push({ timeS: t[i], level: frames[i].alertState, reasonCode: frames[i].reasonCode });
+    if (s > prev && s > 0)
+      out.push({ timeS: t[i], level: frames[i].alertState, reasonCode: frames[i].reasonCode });
     prev = s;
   }
   return out;
@@ -142,7 +149,8 @@ export function scoreSession(
         maxSev = s;
         maxLevel = frames[i].alertState;
       }
-      for (const lv of LEVELS) if (firstAt[lv] === null && s >= LEVEL_SEVERITY[lv]) firstAt[lv] = t[i];
+      for (const lv of LEVELS)
+        if (firstAt[lv] === null && s >= LEVEL_SEVERITY[lv]) firstAt[lv] = t[i];
     }
     const before = sevAt(winStart);
     const status = {} as EventOutcome["status"];
@@ -174,12 +182,19 @@ export function scoreSession(
   // 2. False alarms: onsets inside negative segments, outside recovery tails of positive events
   const positives = labels.filter((l) => isPositive(l.label));
   const inRecoveryTail = (tS: number) =>
-    positives.some((p) => tS >= p.startS - options.preToleranceS && tS <= p.endS + options.recoveryTailS);
+    positives.some(
+      (p) => tS >= p.startS - options.preToleranceS && tS <= p.endS + options.recoveryTailS
+    );
   const falseAlarms: FalseAlarm[] = [];
   for (const o of alertOnsets(frames)) {
     const l = labelAt(labels, o.timeS);
     if (!l || !isNegative(l.label) || inRecoveryTail(o.timeS)) continue;
-    falseAlarms.push({ timeS: o.timeS, level: o.level, inLabel: l.label, reasonCode: o.reasonCode });
+    falseAlarms.push({
+      timeS: o.timeS,
+      level: o.level,
+      inLabel: l.label,
+      reasonCode: o.reasonCode,
+    });
   }
 
   // 3. Time accounting
@@ -191,7 +206,8 @@ export function scoreSession(
     const dt = Math.min(t[i] - t[i - 1], 0.5); // ignore long recording gaps
     const l = labelAt(labels, t[i - 1]);
     if (!l) unlabelledSeconds += dt;
-    else if (isNegative(l.label) && severity(frames[i - 1].alertState) >= 2) negativeWarningSeconds += dt;
+    else if (isNegative(l.label) && severity(frames[i - 1].alertState) >= 2)
+      negativeWarningSeconds += dt;
   }
 
   return { events, falseAlarms, negativeSeconds, negativeWarningSeconds, unlabelledSeconds };
@@ -227,7 +243,8 @@ export const CLOSURE_BINS_S = [0.5, 1.0, 1.5, 2.0, 3.0, 4.0];
 
 export function closureBin(durationS: number): number {
   let best = CLOSURE_BINS_S[0];
-  for (const b of CLOSURE_BINS_S) if (Math.abs(b - durationS) < Math.abs(best - durationS)) best = b;
+  for (const b of CLOSURE_BINS_S)
+    if (Math.abs(b - durationS) < Math.abs(best - durationS)) best = b;
   return best;
 }
 
@@ -280,7 +297,10 @@ export function aggregate(scores: SessionScore[]): AggregateScore {
   const closures = events.filter((e) => e.label === "EYE_CLOSURE");
   const closureByDuration = CLOSURE_BINS_S.map((binS) => {
     const ev = closures.filter((e) => closureBin(e.durationS) === binS);
-    return { binS, summary: { ATTENTION: summarise(ev, "ATTENTION"), WARNING: summarise(ev, "WARNING") } };
+    return {
+      binS,
+      summary: { ATTENTION: summarise(ev, "ATTENTION"), WARNING: summarise(ev, "WARNING") },
+    };
   }).filter((b) => b.summary.ATTENTION.eligible + b.summary.ATTENTION.preAlerted > 0);
 
   const falseAlarmReasons: Record<string, number> = {};
@@ -317,7 +337,10 @@ export interface StateSegmentScore {
   firstAlertS: Record<ScoredLevel, number | null>;
 }
 
-export function scoreStateSegments(frames: ReplayFrame[], labels: LabelSegment[]): StateSegmentScore[] {
+export function scoreStateSegments(
+  frames: ReplayFrame[],
+  labels: LabelSegment[]
+): StateSegmentScore[] {
   const t = relTimes(frames);
   const out: StateSegmentScore[] = [];
   for (const l of labels) {
@@ -392,7 +415,9 @@ export const STATE_PAIRS: [StateLabel, StateLabel][] = [
   ["DROWSY_STATE", "LOW_VIGILANCE"],
 ];
 
-export function aggregateStates(perSession: { participant: string; states: StateSegmentScore[] }[]): StateAggregate {
+export function aggregateStates(
+  perSession: { participant: string; states: StateSegmentScore[] }[]
+): StateAggregate {
   const all = perSession.flatMap((p) => p.states);
   const byState: StateSummary[] = [];
   for (const label of STATE_LABELS) {

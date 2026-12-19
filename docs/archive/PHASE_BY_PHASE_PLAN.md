@@ -1,5 +1,8 @@
 # DriveGuard — Phase-by-Phase Development Plan
 
+> **Archived.** Kept as a record of its date; file names, numbers and plans may be out of date.
+> Current documents are listed in [the documentation index](../README.md).
+
 **Project:** Personalized AI-Based Driver Drowsiness Detection and Early Warning System  
 **Repository:** `michaelumoize-lab/DriveGuard`  
 **Primary Direction:** Local-first AI application with an optional web dashboard  

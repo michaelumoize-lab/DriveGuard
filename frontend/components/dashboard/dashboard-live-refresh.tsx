@@ -143,7 +143,9 @@ export function DashboardLiveRefresh({ initialTimestamp }: DashboardLiveRefreshP
         disabled={isPending}
         className="h-8 px-2.5 text-xs gap-1.5 border-border bg-background hover:bg-muted"
       >
-        <RotateCw className={`h-3.5 w-3.5 text-muted-foreground ${isPending ? "animate-spin text-primary" : ""}`} />
+        <RotateCw
+          className={`h-3.5 w-3.5 text-muted-foreground ${isPending ? "animate-spin text-primary" : ""}`}
+        />
         <span className="hidden sm:inline">Refresh</span>
       </Button>
 

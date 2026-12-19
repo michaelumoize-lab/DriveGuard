@@ -11,13 +11,13 @@ Provides synchronized dual-stream session recording:
 from __future__ import annotations
 
 import csv
-from datetime import datetime, timezone
 import json
 import logging
-from pathlib import Path
 import queue
 import threading
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, Optional
 
 import cv2
@@ -222,7 +222,10 @@ class SessionRecorder:
 
             self._video_queue = queue.Queue(maxsize=VIDEO_QUEUE_MAX)
             self._video_thread = threading.Thread(
-                target=self._video_worker, args=(self._video_writer, self._video_queue), name="dg-video-writer", daemon=True
+                target=self._video_worker,
+                args=(self._video_writer, self._video_queue),
+                name="dg-video-writer",
+                daemon=True,
             )
             self._video_thread.start()
 

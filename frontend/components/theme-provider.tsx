@@ -9,7 +9,13 @@ if (typeof window !== "undefined") {
   const originalConsoleError = console.error;
   console.error = (...args: unknown[]) => {
     const fullMessage = args
-      .map((a) => (typeof a === "string" ? a : typeof a === "object" && a !== null ? (a as Error).message || "" : ""))
+      .map((a) =>
+        typeof a === "string"
+          ? a
+          : typeof a === "object" && a !== null
+            ? (a as Error).message || ""
+            : ""
+      )
       .join(" ");
 
     if (fullMessage.includes("Encountered a script tag while rendering React component")) {

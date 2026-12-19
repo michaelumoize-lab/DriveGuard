@@ -19,7 +19,7 @@ function StandbyScreen({
     <div
       className={cn(
         "absolute inset-0 z-20 flex flex-col items-center justify-center-safe gap-3 overflow-y-auto bg-background/95 p-4 text-center sm:gap-4 sm:p-6",
-        className,
+        className
       )}
       {...props}
     >

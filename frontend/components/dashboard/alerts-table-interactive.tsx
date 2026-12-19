@@ -15,10 +15,7 @@ interface AlertsTableInteractiveProps {
   initialSeverity?: string;
 }
 
-export function AlertsTableInteractive({
-  alerts,
-  initialSeverity,
-}: AlertsTableInteractiveProps) {
+export function AlertsTableInteractive({ alerts, initialSeverity }: AlertsTableInteractiveProps) {
   const [severityFilter, setSeverityFilter] = useState<"ALL" | "CRITICAL" | "WARNING">(
     initialSeverity === "CRITICAL" || initialSeverity === "WARNING" ? initialSeverity : "ALL"
   );
@@ -34,9 +31,7 @@ export function AlertsTableInteractive({
       const matchesSearch =
         !q ||
         a.reasons.some(
-          (r) =>
-            r.toLowerCase().includes(q) ||
-            explainReasonCode(r).title.toLowerCase().includes(q)
+          (r) => r.toLowerCase().includes(q) || explainReasonCode(r).title.toLowerCase().includes(q)
         ) ||
         a.cascadeDecision.toLowerCase().includes(q) ||
         a.poseZone.toLowerCase().includes(q);
@@ -47,7 +42,11 @@ export function AlertsTableInteractive({
   return (
     <div className="space-y-4">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter alerts by severity">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filter alerts by severity"
+        >
           {[
             { id: "ALL" as const, label: `All (${alerts.length})` },
             {
@@ -87,7 +86,10 @@ export function AlertsTableInteractive({
           </select>
 
           <div className="relative w-full sm:w-56">
-            <Search className="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+            <Search
+              className="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
             <Input
               type="search"
               value={searchQuery}
@@ -117,14 +119,38 @@ export function AlertsTableInteractive({
             </caption>
             <thead className="sticky top-0 bg-background/95 backdrop-blur-xs border-b border-border z-10 text-muted-foreground">
               <tr>
-                <th scope="col" className="py-2.5 px-3 font-medium">Timestamp</th>
-                <th scope="col" className="py-2.5 px-3 font-medium">Severity</th>
-                <th scope="col" className="py-2.5 px-3 font-medium" title="Alert severity level (1 = attention, 2 = warning, 3 = critical). Not a risk probability.">Severity Level</th>
-                <th scope="col" className="py-2.5 px-3 font-medium">EAR</th>
-                <th scope="col" className="py-2.5 px-3 font-medium">PERCLOS (60s)</th>
-                <th scope="col" className="py-2.5 px-3 font-medium">Gaze Zone</th>
-                <th scope="col" className="py-2.5 px-3 font-medium">Explainable Reasons</th>
-                <th scope="col" className="py-2.5 px-3 font-medium" title="Legacy compatibility field from the retired CNN cascade design">Decision Source (legacy)</th>
+                <th scope="col" className="py-2.5 px-3 font-medium">
+                  Timestamp
+                </th>
+                <th scope="col" className="py-2.5 px-3 font-medium">
+                  Severity
+                </th>
+                <th
+                  scope="col"
+                  className="py-2.5 px-3 font-medium"
+                  title="Alert severity level (1 = attention, 2 = warning, 3 = critical). Not a risk probability."
+                >
+                  Severity Level
+                </th>
+                <th scope="col" className="py-2.5 px-3 font-medium">
+                  EAR
+                </th>
+                <th scope="col" className="py-2.5 px-3 font-medium">
+                  PERCLOS (60s)
+                </th>
+                <th scope="col" className="py-2.5 px-3 font-medium">
+                  Gaze Zone
+                </th>
+                <th scope="col" className="py-2.5 px-3 font-medium">
+                  Explainable Reasons
+                </th>
+                <th
+                  scope="col"
+                  className="py-2.5 px-3 font-medium"
+                  title="Legacy compatibility field from the retired CNN cascade design"
+                >
+                  Decision Source (legacy)
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">

@@ -29,13 +29,12 @@ import pytest
 
 from backend.app.features.head_pose import (
     CANONICAL_3D_FACE_POINTS,
-    PoseZone,
     SOLVEPNP_LANDMARK_INDICES,
+    PoseZone,
     build_neutral_matrix,
     estimate_head_pose,
 )
 from backend.app.vision.face_landmarker import NormalizedLandmark
-
 
 # Real calibrated parameters from session_20261120_005232 (driver_default_profile.json)
 REAL_SESSION_NEUTRAL_YAW_DEG = 27.32
@@ -130,6 +129,7 @@ def _make_2d_profile_landmarks(
 # 1. Frontal Camera Mounting (Mirrored & Unmirrored)
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize("is_mirrored", [True, False])
 def test_frontal_camera_fallback_left_and_right_profile(is_mirrored: bool) -> None:
     """
@@ -173,6 +173,7 @@ def test_frontal_camera_fallback_left_and_right_profile(is_mirrored: bool) -> No
 # 2. Oblique Mounting (+27.3 deg Neutral Yaw — Real Session Reference)
 # ---------------------------------------------------------------------------
 
+
 def test_oblique_mount_27_3_real_session_fallback_stays_left_mirror() -> None:
     """
     Reproduces the exact real-session landmark ratios from `session_20261120_005232`:
@@ -214,6 +215,7 @@ def test_oblique_mount_27_3_real_session_fallback_stays_left_mirror() -> None:
 # ---------------------------------------------------------------------------
 # 3 & 4. Progressive LEFT_MIRROR & RIGHT_MIRROR Angles
 # ---------------------------------------------------------------------------
+
 
 def test_progressive_left_mirror_glances_are_monotonic_and_never_flip() -> None:
     """
@@ -272,6 +274,7 @@ def test_right_mirror_glances_oblique_and_frontal(is_mirrored: bool) -> None:
 # ---------------------------------------------------------------------------
 # 5 & 9. Continuous Leftward Sweep Across 3D PnP -> 2D Fallback Transition
 # ---------------------------------------------------------------------------
+
 
 def test_continuous_leftward_sweep_pnp_to_fallback_has_no_jump_or_center_flip() -> None:
     """
@@ -344,6 +347,7 @@ def test_continuous_leftward_sweep_pnp_to_fallback_has_no_jump_or_center_flip() 
 # 6. Extreme Yaw & Far-Eye Foreshortening Handling
 # ---------------------------------------------------------------------------
 
+
 def test_extreme_yaw_and_far_eye_foreshortening_bounded_and_safe() -> None:
     """
     At extreme profile angles (~68-75 deg) with severe far-eye foreshortening,
@@ -375,6 +379,7 @@ def test_extreme_yaw_and_far_eye_foreshortening_bounded_and_safe() -> None:
 # ---------------------------------------------------------------------------
 # 7 & 8. Invalid Landmarks, Bad Nose Ratios & Anti-Fabricated-CENTER Guard
 # ---------------------------------------------------------------------------
+
 
 def test_invalid_landmarks_and_corrupted_nose_ratios_rejected_cleanly() -> None:
     """

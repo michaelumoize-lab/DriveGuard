@@ -15,8 +15,8 @@ from backend.app.ai.legacy.blink_kinematics import (
 from backend.app.ai.legacy.cascade_classifier import CascadeStageResult, ExperimentMode
 from backend.app.ai.legacy.gaze_attention import GazeAttentionTracker
 from backend.app.ai.legacy.geometry import FrameGeometryFeatures, PoseZone
-from backend.app.ai.pdbp_calibration import DriverBehaviourProfile
 from backend.app.ai.legacy.risk_engine import PersonalisedAdaptiveRiskEngine
+from backend.app.ai.pdbp_calibration import DriverBehaviourProfile
 
 
 class MockLandmarker:
@@ -98,7 +98,9 @@ class TestAdvancedMetricsPhase6(unittest.TestCase):
         self.tracker.update(ts, ear_value=0.10, fused_closure_score=0.9, mar_value=0.15, ear_close_threshold=0.20)
         ts += 40.0
         # Eye reopens quickly (t_open ~ 40ms, high v_open)
-        snap = self.tracker.update(ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.15, ear_close_threshold=0.20)
+        snap = self.tracker.update(
+            ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.15, ear_close_threshold=0.20
+        )
 
         self.assertIsNotNone(snap.completed_blink)
         alert_blink = snap.completed_blink
@@ -115,12 +117,16 @@ class TestAdvancedMetricsPhase6(unittest.TestCase):
         ts += 100.0  # Sluggish reopening intermediate frame (below 250ms gap threshold)
         self.tracker.update(ts, ear_value=0.14, fused_closure_score=0.80, mar_value=0.15, ear_close_threshold=0.20)
         ts += 120.0  # Reopened fully
-        snap_drowsy = self.tracker.update(ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.15, ear_close_threshold=0.20)
+        snap_drowsy = self.tracker.update(
+            ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.15, ear_close_threshold=0.20
+        )
 
         self.assertIsNotNone(snap_drowsy.completed_blink)
         drowsy_blink = snap_drowsy.completed_blink
         self.assertGreater(drowsy_blink.avr, alert_blink.avr, "Drowsy blink AVR must exceed alert blink AVR")
-        self.assertGreaterEqual(drowsy_blink.avr, 0.18, f"Drowsy blink AVR should surge >= 0.18, got {drowsy_blink.avr}")
+        self.assertGreaterEqual(
+            drowsy_blink.avr, 0.18, f"Drowsy blink AVR should surge >= 0.18, got {drowsy_blink.avr}"
+        )
 
     def test_inter_blink_interval_variability_cv_ibi(self) -> None:
         """Erratic staring spells followed by compensatory blink bursts must elevate CV_IBI."""
@@ -133,11 +139,15 @@ class TestAdvancedMetricsPhase6(unittest.TestCase):
             ts += 80.0
             self.tracker.update(ts, ear_value=0.10, fused_closure_score=0.9, mar_value=0.15, ear_close_threshold=0.20)
             ts += 40.0
-            snap = self.tracker.update(ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.15, ear_close_threshold=0.20)
+            snap = self.tracker.update(
+                ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.15, ear_close_threshold=0.20
+            )
             ts += 1840.0
 
         self.assertIsNotNone(snap.blink_cv_ibi)
-        self.assertLess(snap.blink_cv_ibi, 0.35, f"Rhythmic blinking should have low CV_IBI (<0.35), got {snap.blink_cv_ibi}")
+        self.assertLess(
+            snap.blink_cv_ibi, 0.35, f"Rhythmic blinking should have low CV_IBI (<0.35), got {snap.blink_cv_ibi}"
+        )
 
         # Now introduce an erratic 15-second staring spell followed by rapid bursts
         ts += 15000.0
@@ -148,11 +158,17 @@ class TestAdvancedMetricsPhase6(unittest.TestCase):
             ts += 80.0
             self.tracker.update(ts, ear_value=0.10, fused_closure_score=0.9, mar_value=0.15, ear_close_threshold=0.20)
             ts += 40.0
-            snap_erratic = self.tracker.update(ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.15, ear_close_threshold=0.20)
+            snap_erratic = self.tracker.update(
+                ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.15, ear_close_threshold=0.20
+            )
             ts += 300.0
 
         self.assertIsNotNone(snap_erratic.blink_cv_ibi)
-        self.assertGreater(snap_erratic.blink_cv_ibi, 0.70, f"Erratic blinking should have elevated CV_IBI (>=0.70), got {snap_erratic.blink_cv_ibi}")
+        self.assertGreater(
+            snap_erratic.blink_cv_ibi,
+            0.70,
+            f"Erratic blinking should have elevated CV_IBI (>=0.70), got {snap_erratic.blink_cv_ibi}",
+        )
 
     # --------------------------------------------------------------------------
     # 2. Delivery Post 3: Neuromuscular Tone & Authentic Yawn Filtering
@@ -162,13 +178,19 @@ class TestAdvancedMetricsPhase6(unittest.TestCase):
         """Brief mouth opening during normal conversation must NOT trigger a yawn alert."""
         # 1. Normal speech/talking: mouth opens to MAR=0.58 for 800ms, NO eye squint
         ts = 1000.0
-        self.tracker.update(ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.20, ear_close_threshold=0.20, eye_squint=0.05)
+        self.tracker.update(
+            ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.20, ear_close_threshold=0.20, eye_squint=0.05
+        )
         ts += 100.0
         for _ in range(6):
-            self.tracker.update(ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.58, ear_close_threshold=0.20, eye_squint=0.05)
+            self.tracker.update(
+                ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.58, ear_close_threshold=0.20, eye_squint=0.05
+            )
             ts += 100.0
         # Speech ends
-        snap_after_speech = self.tracker.update(ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.20, ear_close_threshold=0.20, eye_squint=0.05)
+        snap_after_speech = self.tracker.update(
+            ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.20, ear_close_threshold=0.20, eye_squint=0.05
+        )
 
         self.assertEqual(len(self.tracker.yawn_history), 0, "Talking/Speech must NOT be recorded as a yawn event")
         self.assertEqual(snap_after_speech.yawn_count_5min, 0)
@@ -188,7 +210,9 @@ class TestAdvancedMetricsPhase6(unittest.TestCase):
             ts += 100.0
 
         # Yawn completes
-        snap_completed_yawn = self.tracker.update(ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.20, ear_close_threshold=0.20, eye_squint=0.05)
+        snap_completed_yawn = self.tracker.update(
+            ts, ear_value=0.28, fused_closure_score=0.0, mar_value=0.20, ear_close_threshold=0.20, eye_squint=0.05
+        )
 
         self.assertEqual(len(self.tracker.yawn_history), 1, "Authentic yawn must be recorded in yawn history")
         self.assertEqual(snap_completed_yawn.yawn_count_5min, 1)
@@ -251,9 +275,15 @@ class TestAdvancedMetricsPhase6(unittest.TestCase):
         ts = 1000.0
         # Active driver scanning between Center and Mirrors
         zones_sequence = [
-            PoseZone.CENTER, PoseZone.LEFT_MIRROR, PoseZone.CENTER,
-            PoseZone.RIGHT_MIRROR, PoseZone.CENTER, PoseZone.DASHBOARD,
-            PoseZone.CENTER, PoseZone.LEFT_MIRROR, PoseZone.CENTER,
+            PoseZone.CENTER,
+            PoseZone.LEFT_MIRROR,
+            PoseZone.CENTER,
+            PoseZone.RIGHT_MIRROR,
+            PoseZone.CENTER,
+            PoseZone.DASHBOARD,
+            PoseZone.CENTER,
+            PoseZone.LEFT_MIRROR,
+            PoseZone.CENTER,
         ]
         active_snap = None
         for z in zones_sequence:
@@ -262,7 +292,11 @@ class TestAdvancedMetricsPhase6(unittest.TestCase):
                 ts += 200.0
 
         self.assertIsNotNone(active_snap)
-        self.assertGreaterEqual(active_snap.transition_entropy_ht, 0.70, f"Active scanning should have H_t >= 0.70, got {active_snap.transition_entropy_ht}")
+        self.assertGreaterEqual(
+            active_snap.transition_entropy_ht,
+            0.70,
+            f"Active scanning should have H_t >= 0.70, got {active_snap.transition_entropy_ht}",
+        )
 
         # Now test cognitive tunneling / rigid frozen staring (only CENTER for prolonged duration)
         rigid_tracker = GazeAttentionTracker()
@@ -303,9 +337,10 @@ class TestAdvancedMetricsPhase6(unittest.TestCase):
             )
             ts += 200.0  # 30 * 200ms = 6.0s
 
-        self.assertTrue(snap_stare.is_blank_stare_detected, "Rigid forward stare >= 5.0s must flag cognitive tunneling / blank stare")
-
-
+        self.assertTrue(
+            snap_stare.is_blank_stare_detected,
+            "Rigid forward stare >= 5.0s must flag cognitive tunneling / blank stare",
+        )
 
 
 if __name__ == "__main__":

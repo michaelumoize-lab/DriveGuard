@@ -47,10 +47,7 @@ def compute_profile_content_hash(profile_dto: DriverProfileDTO) -> str:
 
     rot_canonical = None
     if profile_dto.neutral_rot_mat is not None:
-        rot_canonical = [
-            [round(float(val), 6) for val in row]
-            for row in profile_dto.neutral_rot_mat
-        ]
+        rot_canonical = [[round(float(val), 6) for val in row] for row in profile_dto.neutral_rot_mat]
 
     canonical_obj = {
         "engine_type": (profile_dto.engine_type or "PYTHON").upper(),
@@ -109,7 +106,9 @@ class ProfileStore:
 
         return target_path
 
-    def _archive_existing_profile(self, path: Path, driver_id: str, existing: Optional[DriverProfileDTO]) -> Optional[Path]:
+    def _archive_existing_profile(
+        self, path: Path, driver_id: str, existing: Optional[DriverProfileDTO]
+    ) -> Optional[Path]:
         """Archive the existing profile JSON before overwriting so no local calibration history is lost."""
         if not path.is_file():
             return None
@@ -232,7 +231,9 @@ class ProfileStore:
                 os.replace(temp_path, p)
                 return enriched
             except Exception as exc:
-                logger.error(f"[ProfileStore] Failed atomic write for profile '{profile_dto.driver_id}': {exc}", exc_info=True)
+                logger.error(
+                    f"[ProfileStore] Failed atomic write for profile '{profile_dto.driver_id}': {exc}", exc_info=True
+                )
                 if temp_path and temp_path.exists():
                     try:
                         temp_path.unlink()
@@ -421,7 +422,9 @@ class ProfileStore:
                 if p.is_file():
                     try:
                         p.unlink()
-                        logger.info(f"[ProfileStore] Successfully unlinked newly created profile for driver '{driver_id}'.")
+                        logger.info(
+                            f"[ProfileStore] Successfully unlinked newly created profile for driver '{driver_id}'."
+                        )
                         return True
                     except Exception as exc:
                         logger.critical(f"[ProfileStore] Failed to unlink profile {p} during rollback: {exc}")
@@ -429,7 +432,9 @@ class ProfileStore:
                 return False
             else:
                 try:
-                    payload = previous_content if isinstance(previous_content, str) else previous_content.decode("utf-8")
+                    payload = (
+                        previous_content if isinstance(previous_content, str) else previous_content.decode("utf-8")
+                    )
                     temp_file = tempfile.NamedTemporaryFile(
                         dir=self.storage_dir,
                         prefix="prof_rb_",
@@ -444,7 +449,9 @@ class ProfileStore:
                     os.fsync(temp_file.fileno())
                     temp_file.close()
                     os.replace(temp_path, p)
-                    logger.info(f"[ProfileStore] Successfully restored previous persisted profile for driver '{driver_id}'.")
+                    logger.info(
+                        f"[ProfileStore] Successfully restored previous persisted profile for driver '{driver_id}'."
+                    )
                     return True
                 except Exception as exc:
                     logger.critical(f"[ProfileStore] Failed to restore previous profile for driver '{driver_id}'")

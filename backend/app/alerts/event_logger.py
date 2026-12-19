@@ -8,12 +8,12 @@ local JSONL audit file without introducing cloud or external dependencies.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
 import json
 import logging
-from pathlib import Path
 import threading
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from backend.app.core.config import settings
@@ -26,6 +26,7 @@ DEFAULT_LOG_PATH = settings.BASE_DIR / "data" / "logs" / "alert_events.jsonl"
 @dataclass(frozen=True)
 class AlertLogEntry:
     """Immutable structured record of an alert lifecycle event."""
+
     timestamp_ms: float
     iso_time: str
     previous_state: str

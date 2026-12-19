@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "@/lib/get-session";
 import { isExpectedUserMismatch } from "@/lib/sessions/expected-user";
 import { startDrivingSessionForUser } from "@/lib/sessions/session-start-service";
@@ -33,9 +33,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Failed to start driving session:", error);
-    return NextResponse.json(
-      { error: "Internal Server Error" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

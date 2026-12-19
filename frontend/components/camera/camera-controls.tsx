@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { CameraState } from "@/types/camera";
+import { type CameraState } from "@/types/camera";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -68,8 +68,7 @@ export const CameraControls = React.memo(function CameraControls({
   const isActive = cameraState === "active";
   const isPaused = cameraState === "paused";
   const isRunning = isActive || isPaused;
-  const isLoading =
-    cameraState === "requesting-permission" || cameraState === "permission-granted";
+  const isLoading = cameraState === "requesting-permission" || cameraState === "permission-granted";
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-card border border-border/80 shadow-xs">
@@ -85,7 +84,10 @@ export const CameraControls = React.memo(function CameraControls({
           >
             {isLoading ? (
               <>
-                <RefreshCw className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                <RefreshCw
+                  className="size-4 animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
                 <span>Connecting…</span>
               </>
             ) : (
@@ -198,7 +200,10 @@ export const CameraControls = React.memo(function CameraControls({
           aria-label="Capture current frame snapshot"
         >
           {isCapturing ? (
-            <RefreshCw className="size-4 animate-spin motion-reduce:animate-none text-primary" aria-hidden="true" />
+            <RefreshCw
+              className="size-4 animate-spin motion-reduce:animate-none text-primary"
+              aria-hidden="true"
+            />
           ) : (
             <Camera className="size-4 text-foreground" aria-hidden="true" />
           )}
@@ -241,7 +246,11 @@ export const CameraControls = React.memo(function CameraControls({
             framingMode === "cover" ? "bg-primary/10 border-primary/40 text-primary" : ""
           }`}
           title={framingMode === "cover" ? "Switch to uncropped fit" : "Switch to fill viewport"}
-          aria-label={framingMode === "cover" ? "Switch to uncropped fit view" : "Switch to viewport cover view"}
+          aria-label={
+            framingMode === "cover"
+              ? "Switch to uncropped fit view"
+              : "Switch to viewport cover view"
+          }
         >
           <Crop className="size-4" aria-hidden="true" />
         </Button>

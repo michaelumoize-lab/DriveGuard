@@ -14,10 +14,7 @@ import { normalizeDriverProfile } from "./profile-normalizer";
 import type { DriverBehaviourProfileData } from "./types";
 
 export type BrowserProfileSyncState =
-  | "SYNCED"
-  | "PENDING_UPLOAD"
-  | "CONFLICT_PENDING_REVIEW"
-  | "LOCAL_ONLY";
+  "SYNCED" | "PENDING_UPLOAD" | "CONFLICT_PENDING_REVIEW" | "LOCAL_ONLY";
 
 export type BrowserProfileStorageMode = "INDEXED_DB" | "LOCAL_STORAGE_DEGRADED";
 
@@ -167,13 +164,12 @@ export class BrowserProfileStore {
       baseServerVersion:
         meta?.baseServerVersion !== undefined
           ? meta.baseServerVersion
-          : existing?.baseServerVersion ?? null,
+          : (existing?.baseServerVersion ?? null),
       contentHash:
-        meta?.contentHash !== undefined ? meta.contentHash : profile.contentHash ?? null,
+        meta?.contentHash !== undefined ? meta.contentHash : (profile.contentHash ?? null),
       calibratedAt: profile.calibratedAt || nowIso,
       syncState: meta?.syncState ?? "PENDING_UPLOAD",
-      pendingConflictId:
-        meta?.pendingConflictId !== undefined ? meta.pendingConflictId : null,
+      pendingConflictId: meta?.pendingConflictId !== undefined ? meta.pendingConflictId : null,
       updatedAt: nowIso,
     };
 

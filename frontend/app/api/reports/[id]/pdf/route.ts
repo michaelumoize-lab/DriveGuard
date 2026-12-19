@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "@/lib/get-session";
 import { generateSessionReportPdf, loadReportForPdf } from "@/lib/reports";
 
@@ -48,9 +48,6 @@ export async function GET(_req: NextRequest, context: RouteParams) {
     });
   } catch (error) {
     console.error("Failed to generate report PDF:", error);
-    return NextResponse.json(
-      { error: "Internal Server Error" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

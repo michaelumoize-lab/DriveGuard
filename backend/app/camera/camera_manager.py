@@ -57,7 +57,7 @@ def create_camera(
 ) -> BaseCamera:
     """
     Factory function to instantiate the appropriate camera adapter.
-    
+
     Args:
         source: Integer device index (0 for laptop webcam) or URL string for phone stream.
         target_width: Desired resolution width (default: 1280).
@@ -65,7 +65,7 @@ def create_camera(
         target_fps: Desired frame rate (default: 30).
         backend: Windows capture backend ('DSHOW', 'MSMF', 'ANY').
         **kwargs: Additional adapter-specific options (e.g. timeout_sec for PhoneCamera).
-        
+
     Returns:
         An instantiated BaseCamera subclass ready for .open().
     """
@@ -121,10 +121,10 @@ def create_camera(
 def discover_local_devices(max_devices_to_probe: int = 3) -> List[int]:
     """
     Probes available DirectShow video capture indices on the local Windows machine.
-    
+
     Args:
         max_devices_to_probe: Maximum device index numbers to test (default: 3).
-        
+
     Returns:
         List of integer device indices that opened successfully.
     """

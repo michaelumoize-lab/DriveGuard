@@ -15,7 +15,7 @@
 
 import {
   ALERT_TONE_SAMPLE_RATE,
-  AlertToneName,
+  type AlertToneName,
   alertToneDurationMs,
   CRITICAL_SIREN_GAP_MS,
   renderAlertTone,
@@ -24,12 +24,7 @@ import {
 export type { AlertToneName };
 
 export type AudioEngineStatus =
-  | "uninitialized"
-  | "suspended"
-  | "running"
-  | "muted"
-  | "unsupported"
-  | "error";
+  "uninitialized" | "suspended" | "running" | "muted" | "unsupported" | "error";
 
 export interface AudioEngineConfig {
   masterVolume?: number; // 0.0 to 1.0 (default 0.75)
@@ -252,10 +247,7 @@ export class DriveGuardAudioEngine {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     this.masterGain?.gain.setValueAtTime(this._masterVolume, now);
-    this.criticalGain?.gain.setValueAtTime(
-      Math.max(MIN_CRITICAL_VOLUME, this._masterVolume),
-      now
-    );
+    this.criticalGain?.gain.setValueAtTime(Math.max(MIN_CRITICAL_VOLUME, this._masterVolume), now);
   }
 
   // ---------------------------------------------------------------------------
@@ -310,9 +302,7 @@ export class DriveGuardAudioEngine {
       this.stopTone();
       return false;
     }
-    const tone = SYSTEM_REASON_CODES.has(reasonCode ?? "")
-      ? "SYSTEM"
-      : (newState as AlertToneName);
+    const tone = SYSTEM_REASON_CODES.has(reasonCode ?? "") ? "SYSTEM" : (newState as AlertToneName);
     if (severity > previousSeverity) {
       if (newState === "CRITICAL") this.lastCriticalToneMs = Date.now();
       return this.playAlert(tone);
@@ -472,7 +462,8 @@ export class DriveGuardAudioEngine {
     if (!this.ctx) return null;
     const base = typeof this.ctx.baseLatency === "number" ? this.ctx.baseLatency : 0;
     const ctxWithOutput = this.ctx as AudioContext & { outputLatency?: number };
-    const output = typeof ctxWithOutput.outputLatency === "number" ? ctxWithOutput.outputLatency : 0;
+    const output =
+      typeof ctxWithOutput.outputLatency === "number" ? ctxWithOutput.outputLatency : 0;
     return Math.round((base + output) * 1000 * 10) / 10;
   }
 }

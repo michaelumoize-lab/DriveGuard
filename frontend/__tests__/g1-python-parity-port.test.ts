@@ -32,13 +32,13 @@ import {
 } from "../lib/ai/pdbp-calibration";
 import {
   BlinkClassification,
-  BlinkEvent,
+  type BlinkEvent,
   BlinkState,
-  DriverFeatures,
+  type DriverFeatures,
   DrowsinessState,
   PoseZone,
   ReasonCode,
-  TemporalMetrics,
+  type TemporalMetrics,
 } from "../lib/ai/types";
 
 type TestFn = () => void;
@@ -178,9 +178,17 @@ test("1. isBinocularClosed: strict, asymmetric (inside band) and wink cases", ()
   const c = 0.2;
   const r = 0.23;
   assert.equal(isBinocularClosed(0.1, 0.15, 0.125, c, r), true, "both below closure");
-  assert.equal(isBinocularClosed(0.1, 0.22, 0.16, c, r), true, "one shut, other drooping inside band");
+  assert.equal(
+    isBinocularClosed(0.1, 0.22, 0.16, c, r),
+    true,
+    "one shut, other drooping inside band"
+  );
   assert.equal(isBinocularClosed(0.1, 0.29, 0.195, c, r), false, "wink: other eye above reopen");
-  assert.equal(isBinocularClosed(0.1, 0.22, 0.16, c, null), false, "no reopen threshold -> strict only");
+  assert.equal(
+    isBinocularClosed(0.1, 0.22, 0.16, c, null),
+    false,
+    "no reopen threshold -> strict only"
+  );
   assert.equal(isBinocularClosed(0.19, 0.22, 0.205, c, r), false, "weighted EAR above closure");
 });
 
@@ -188,15 +196,25 @@ test("1. isBinocularClosed: strict, asymmetric (inside band) and wink cases", ()
 // 2. P80 helpers
 // ---------------------------------------------------------------------------
 test("2. P80 line: population fraction, measured amplitude clamp, never above closure threshold", () => {
-  assert.equal(estimateClosedFraction(0.2, 2, 0.3), POPULATION_CLOSED_FRACTION, "< 3 blinks -> population");
+  assert.equal(
+    estimateClosedFraction(0.2, 2, 0.3),
+    POPULATION_CLOSED_FRACTION,
+    "< 3 blinks -> population"
+  );
   assert.ok(Math.abs(estimateClosedFraction(0.21, 5, 0.3) - 0.7) < 1e-12, "0.21 / 0.30 = 0.70");
   assert.equal(estimateClosedFraction(0.05, 5, 0.3), 0.55, "clamped to minimum 0.55");
   assert.equal(estimateClosedFraction(0.3, 5, 0.3), 0.9, "clamped to maximum 0.90");
 
   // 0.285 * (1 - 0.8 * 0.75) = 0.114
-  assert.ok(Math.abs(computePerclosP80Threshold(0.285, Number.POSITIVE_INFINITY, 0.75) - 0.114) < 1e-12);
+  assert.ok(
+    Math.abs(computePerclosP80Threshold(0.285, Number.POSITIVE_INFINITY, 0.75) - 0.114) < 1e-12
+  );
   assert.equal(computePerclosP80Threshold(0.285, 0.1, 0.75), 0.1, "capped at closure threshold");
-  assert.equal(computePerclosP80Threshold(Number.NaN, 0.2, 0.75), 0.2, "invalid open EAR -> closure threshold");
+  assert.equal(
+    computePerclosP80Threshold(Number.NaN, 0.2, 0.75),
+    0.2,
+    "invalid open EAR -> closure threshold"
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -205,9 +223,21 @@ test("2. P80 line: population fraction, measured amplitude clamp, never above cl
 test("3. personalDashboardPitchBoundary: midpoint, clamps and fallbacks", () => {
   assert.equal(personalDashboardPitchBoundary(0, -15, 40), -7.5, "midpoint of 0 and -15");
   assert.equal(personalDashboardPitchBoundary(2, -40, 40), -14, "clamped to -14");
-  assert.equal(personalDashboardPitchBoundary(0, -7, 40), DEFAULT_DASHBOARD_PITCH_DEG, "shallow glance");
-  assert.equal(personalDashboardPitchBoundary(0, -15, 5), DEFAULT_DASHBOARD_PITCH_DEG, "too few samples");
-  assert.equal(personalDashboardPitchBoundary(null, -15, 40), DEFAULT_DASHBOARD_PITCH_DEG, "no CENTER");
+  assert.equal(
+    personalDashboardPitchBoundary(0, -7, 40),
+    DEFAULT_DASHBOARD_PITCH_DEG,
+    "shallow glance"
+  );
+  assert.equal(
+    personalDashboardPitchBoundary(0, -15, 5),
+    DEFAULT_DASHBOARD_PITCH_DEG,
+    "too few samples"
+  );
+  assert.equal(
+    personalDashboardPitchBoundary(null, -15, 40),
+    DEFAULT_DASHBOARD_PITCH_DEG,
+    "no CENTER"
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -390,8 +420,14 @@ test("8. Time-based calibration: CENTER needs 20 s; blinks measured during CENTE
   assert.equal(profile.blinkDurationMedianMs, 200, "measured blink duration");
   assert.ok(profile.blinkFreqMedianPerMin >= 15 && profile.blinkFreqMedianPerMin <= 25);
   assert.ok(Math.abs(profile.blinkAmplitudeMedian - 0.18) < 1e-6, "amplitude 0.30 - 0.12");
-  assert.ok(Math.abs(profile.centerEarMedian - 0.3) < 1e-6, "blink dips excluded from the open-eye median");
-  assert.ok(profile.baselinePerclosPct > 0 && profile.baselinePerclosPct <= 15, "measured P80 baseline");
+  assert.ok(
+    Math.abs(profile.centerEarMedian - 0.3) < 1e-6,
+    "blink dips excluded from the open-eye median"
+  );
+  assert.ok(
+    profile.baselinePerclosPct > 0 && profile.baselinePerclosPct <= 15,
+    "measured P80 baseline"
+  );
 });
 
 // ---------------------------------------------------------------------------

@@ -78,10 +78,10 @@ def make_features(
         observed_yawn_duration_ms=0.0,
     )
 
-    state = BlinkState.UNCERTAIN_GAP if sampling_gap_detected else (
-        blink_state if blink_state != BlinkState.OPEN else (
-            BlinkState.CLOSED if is_closed else BlinkState.OPEN
-        )
+    state = (
+        BlinkState.UNCERTAIN_GAP
+        if sampling_gap_detected
+        else (blink_state if blink_state != BlinkState.OPEN else (BlinkState.CLOSED if is_closed else BlinkState.OPEN))
     )
 
     blink = BlinkSnapshot(
@@ -397,8 +397,6 @@ def test_sampling_gap_pose_unknown_does_not_accumulate_off_road() -> None:
     assert analyzer.current_off_road_duration_ms == 0.0
 
     # Invalid head pose at t=1400ms
-    m4 = analyzer.update(
-        make_features(timestamp_ms=1400.0, zone=PoseZone.OUT_OF_BOUNDS, is_pose_valid=False)
-    )
+    m4 = analyzer.update(make_features(timestamp_ms=1400.0, zone=PoseZone.OUT_OF_BOUNDS, is_pose_valid=False))
     assert m4.active_off_road_dwell_ms == 0.0
     assert analyzer.current_off_road_duration_ms == 0.0

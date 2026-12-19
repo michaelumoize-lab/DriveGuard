@@ -25,11 +25,11 @@ Controls:
 from __future__ import annotations
 
 import argparse
-from collections import deque
-from dataclasses import dataclass, field
 import logging
 import sys
 import time
+from collections import deque
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Deque, Optional, Tuple
 
@@ -43,19 +43,18 @@ import numpy as np
 
 from backend.app.camera.camera_config import make_filename_safe, sanitize_source_identifier
 from backend.app.camera.camera_manager import create_camera, discover_local_devices
-from backend.app.camera.desktop_hud import (
-    draw_diagnostic_hud,  # noqa: F401 - re-exported for backend/tests
-    )
+from backend.app.camera.dashboard.state import DashboardState
+from backend.app.camera.dashboard.theme import DASHBOARD_WINDOW_SIZE
 from backend.app.camera.frame_quality import FrameQualityResult
-from backend.app.camera.dashboard_view import DASHBOARD_WINDOW_SIZE, DashboardState
+from backend.app.camera.hud.render import draw_diagnostic_hud  # noqa: F401 - re-exported for backend/tests
 from backend.app.camera.monitor_view import (
     CANVAS_LAYOUTS,
     LAYOUT_DASHBOARD,
     LAYOUTS,
     MonitorViewOptions,
     MonitorViewSourceInfo,
-    next_layout,
     enable_high_dpi_windows,
+    next_layout,
     render_monitor_frame,
     scaled_window_size,
     window_canvas_size,
@@ -67,8 +66,10 @@ from backend.app.camera.positioning_guide import (
 )
 from backend.app.camera.session_recorder import SessionRecorder
 from backend.app.camera.standby_view import render_camera_lost_frame, render_standby_frame
-from backend.app.features import DriverFeatureExtractor  # noqa: F401 - checked by backend/tests
-from backend.app.features import DriverFeatures
+from backend.app.features import (
+    DriverFeatureExtractor,  # noqa: F401 - checked by backend/tests
+    DriverFeatures,
+)
 from backend.app.services.frame_adapters import CameraFrameAdapter
 from backend.app.services.local_monitoring_service import (
     LocalMonitoringConfig,
@@ -147,9 +148,7 @@ def _handle_live_key(
             logger.info("Monitoring paused.")
     elif key in (ord("d"), ord("D")):
         view.hud_mode = "diagnostics" if view.hud_mode == "driver" else "driver"
-        view.audio_banner = (
-            "HUD MODE: DIAGNOSTICS VIEW" if view.hud_mode == "diagnostics" else "HUD MODE: DRIVER VIEW"
-        )
+        view.audio_banner = "HUD MODE: DIAGNOSTICS VIEW" if view.hud_mode == "diagnostics" else "HUD MODE: DRIVER VIEW"
         view.audio_banner_until = loop_now + 2.0
         logger.info("HUD view mode toggled to: %s", view.hud_mode)
     elif key in (ord("l"), ord("L")):
@@ -159,11 +158,7 @@ def _handle_live_key(
         view.audio_banner_until = loop_now + 2.0
         logger.info("Monitor layout toggled to: %s", view.layout)
     elif key in (ord("v"), ord("V")):
-        target_mount = (
-            CAMERA_MOUNT_ANGLED
-            if service.camera_mount == CAMERA_MOUNT_WEBCAM
-            else CAMERA_MOUNT_WEBCAM
-        )
+        target_mount = CAMERA_MOUNT_ANGLED if service.camera_mount == CAMERA_MOUNT_WEBCAM else CAMERA_MOUNT_WEBCAM
         active_mount, new_prof_id, mount_note = service.set_camera_mount(target_mount)
         view.calibrated_label = new_prof_id
         mount_yaw, _, _ = get_camera_mount_limits(active_mount)
@@ -175,9 +170,7 @@ def _handle_live_key(
             view.audio_banner = f"CAM MODE: {mount_label} (+/-{mount_yaw:.0f} deg) | {mount_note}"
             view.audio_banner_until = loop_now + 5.0
         elif new_prof_id:
-            view.audio_banner = (
-                f"CAM MODE: {mount_label} (+/-{mount_yaw:.0f} deg) | Profile '{new_prof_id}' active"
-            )
+            view.audio_banner = f"CAM MODE: {mount_label} (+/-{mount_yaw:.0f} deg) | Profile '{new_prof_id}' active"
             view.audio_banner_until = loop_now + 3.5
         else:
             view.show_position_guide = True
@@ -188,9 +181,7 @@ def _handle_live_key(
             view.audio_banner_until = loop_now + 4.5
     elif key in (ord("x"), ord("X")):
         new_shadow = service.toggle_shadow()
-        view.audio_banner = (
-            "CNN SHADOW: ENABLED" if new_shadow else "CNN SHADOW: MUTED"
-        )
+        view.audio_banner = "CNN SHADOW: ENABLED" if new_shadow else "CNN SHADOW: MUTED"
         view.audio_banner_until = loop_now + 2.5
         logger.info(
             "Eye CNN Shadow Observer toggled to: %s",
@@ -208,11 +199,7 @@ def _handle_live_key(
         view.audio_banner_until = loop_now + 4.0
     elif key in (ord("a"), ord("A")):
         new_audio_state = service.toggle_audio(timestamp_ms=packet.timestamp_ms)
-        view.audio_banner = (
-            "AUDIO WARNINGS: ENABLED"
-            if new_audio_state
-            else "WARNINGS MUTED - CRITICAL ALARM STILL ON"
-        )
+        view.audio_banner = "AUDIO WARNINGS: ENABLED" if new_audio_state else "WARNINGS MUTED - CRITICAL ALARM STILL ON"
         if not service.audio_available:
             view.audio_banner += " (NO AUDIO DEVICE)"
         view.audio_banner_until = loop_now + 2.5
@@ -309,25 +296,39 @@ def _print_benchmark_summary(
         print(f"Optical Quality Status: {latest_quality.status.value}")
         print(f"Mean Luminance        : {latest_quality.mean_luminance:.1f} ({latest_quality.lighting.value})")
         print(f"Sharpness Score       : {latest_quality.blur_variance:.1f} ({latest_quality.blur.value})")
-        print(f"Inference Viability   : {'VIABLE' if latest_quality.is_viable_for_inference else 'UNRELIABLE / DEGRADED'}")
+        print(
+            f"Inference Viability   : {'VIABLE' if latest_quality.is_viable_for_inference else 'UNRELIABLE / DEGRADED'}"
+        )
     if latest_landmark is not None:
         print(f"Face Tracking Status  : {latest_landmark.status.value}")
-        print(f"Face Detection Rate   : {face_hit_rate:.1f}% ({stats.total_face_hits}/{stats.total_frames_displayed} frames)")
+        print(
+            f"Face Detection Rate   : {face_hit_rate:.1f}% ({stats.total_face_hits}/{stats.total_frames_displayed} frames)"
+        )
         print(f"Mean AI Inference Lat : {avg_ai_ms:.2f} ms")
         print(f"95th Percentile AI Lat: {p95_ai_ms:.2f} ms")
     if latest_features is not None:
         print("-" * 60)
         print("      PHYSIOLOGICAL FEATURES (PHASE 5)")
         print("-" * 60)
-        print(f"Compensated EAR       : {latest_features.ear.compensated_ear:.3f} (Left: {latest_features.ear.left_ear:.3f}, Right: {latest_features.ear.right_ear:.3f})")
+        print(
+            f"Compensated EAR       : {latest_features.ear.compensated_ear:.3f} (Left: {latest_features.ear.left_ear:.3f}, Right: {latest_features.ear.right_ear:.3f})"
+        )
         print(f"Eye Closure State     : {'CLOSED' if latest_features.ear.is_closed else 'OPEN'}")
-        print(f"Rolling PERCLOS (60s) : {latest_features.perclos.perclos_pct:.1f}% ({'RELIABLE' if latest_features.perclos.is_reliable else 'UNRELIABLE - INSUFFICIENT COVERAGE'})")
+        print(
+            f"Rolling PERCLOS (60s) : {latest_features.perclos.perclos_pct:.1f}% ({'RELIABLE' if latest_features.perclos.is_reliable else 'UNRELIABLE - INSUFFICIENT COVERAGE'})"
+        )
         print(f"Mouth Aspect Ratio    : {latest_features.mar.mar:.3f} (Open: {latest_features.mar.is_mouth_open})")
         print(f"Total Authentic Yawns : {latest_features.mar.total_yawn_count}")
-        print(f"Blink Tracking        : {latest_features.blink.total_blink_count} blinks ({latest_features.blink.prolonged_blink_count} prolonged)")
+        print(
+            f"Blink Tracking        : {latest_features.blink.total_blink_count} blinks ({latest_features.blink.prolonged_blink_count} prolonged)"
+        )
         if latest_features.blink.recent_blink_rcr is not None:
-            print(f"Recent Blink Kinematics: Duration={latest_features.blink.recent_blink_duration_ms:.1f}ms, RCR={latest_features.blink.recent_blink_rcr:.2f}")
-        print(f"Head Pose Orientation : Zone={latest_features.head_pose.zone.value} (Pitch={latest_features.head_pose.pitch_deg:+.1f}\xb0, Yaw={latest_features.head_pose.yaw_deg:+.1f}\xb0, Roll={latest_features.head_pose.roll_deg:+.1f}\xb0)")
+            print(
+                f"Recent Blink Kinematics: Duration={latest_features.blink.recent_blink_duration_ms:.1f}ms, RCR={latest_features.blink.recent_blink_rcr:.2f}"
+            )
+        print(
+            f"Head Pose Orientation : Zone={latest_features.head_pose.zone.value} (Pitch={latest_features.head_pose.pitch_deg:+.1f}\xb0, Yaw={latest_features.head_pose.yaw_deg:+.1f}\xb0, Roll={latest_features.head_pose.roll_deg:+.1f}\xb0)"
+        )
     sw = getattr(monitoring_service, "shadow_worker", None)
     if sw is not None and sw._total_inferences_count > 0:
         print("-" * 60)
@@ -450,8 +451,7 @@ def run_benchmark(
             view.audio_banner = "NO AUDIO OUTPUT - ALARMS ARE SILENT (see console)"
             view.audio_banner_until = time.monotonic() + 10.0
         elif (
-            monitoring_service.alert_dispatcher is not None
-            and not monitoring_service.alert_dispatcher.is_audio_enabled
+            monitoring_service.alert_dispatcher is not None and not monitoring_service.alert_dispatcher.is_audio_enabled
         ):
             logger.warning(
                 "Audio warnings are MUTED from the saved setting. CRITICAL alarm still sounds; "
@@ -582,7 +582,11 @@ def run_benchmark(
 
             # Check mirror status from camera adapter
             if hasattr(camera, "is_flip_horizontal"):
-                is_mirrored = camera.is_flip_horizontal() if callable(camera.is_flip_horizontal) else bool(camera.is_flip_horizontal)
+                is_mirrored = (
+                    camera.is_flip_horizontal()
+                    if callable(camera.is_flip_horizontal)
+                    else bool(camera.is_flip_horizontal)
+                )
             else:
                 is_mirrored = False
 
@@ -655,14 +659,14 @@ def run_benchmark(
                             view.session_recorder.is_recording,
                             view.session_recorder.elapsed_sec,
                             view.session_recorder.frame_count,
-                        ) if view.session_recorder is not None else None,
+                        )
+                        if view.session_recorder is not None
+                        else None,
                         ear_history=ear_history,
                         layout=view.layout,
                         dashboard_state=dashboard_state,
                         show_help=view.show_help,
-                        canvas_size=(
-                            window_canvas_size(window_name) if view.layout in CANVAS_LAYOUTS else None
-                        ),
+                        canvas_size=(window_canvas_size(window_name) if view.layout in CANVAS_LAYOUTS else None),
                     ),
                 )
                 last_window_image = hud_frame

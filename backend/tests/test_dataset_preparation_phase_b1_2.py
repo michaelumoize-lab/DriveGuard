@@ -43,22 +43,24 @@ def synthetic_telemetry_rows():
         optical = "BLURRY" if 35 <= i <= 40 else "EXCELLENT"
         zone = "RIGHT_MIRROR" if 50 <= i <= 55 else "CENTER"
         ear = 0.12 if is_closed else (0.19 if 75 <= i <= 80 else 0.28)
-        rows.append({
-            "frame_id": str(i),
-            "timestamp_ms": str(100000.0 + i * 100.0),
-            "face_detected": "True",
-            "pose_zone": zone,
-            "pitch_deg": "2.0",
-            "yaw_deg": "25.0" if zone == "RIGHT_MIRROR" else "0.0",
-            "roll_deg": "0.0",
-            "ear_left": str(ear),
-            "ear_right": str(ear),
-            "ear_compensated": str(ear),
-            "ear_closure_threshold": "0.175",
-            "is_eye_closed": str(is_closed),
-            "is_geometric_valid": "True",
-            "optical_status": optical,
-        })
+        rows.append(
+            {
+                "frame_id": str(i),
+                "timestamp_ms": str(100000.0 + i * 100.0),
+                "face_detected": "True",
+                "pose_zone": zone,
+                "pitch_deg": "2.0",
+                "yaw_deg": "25.0" if zone == "RIGHT_MIRROR" else "0.0",
+                "roll_deg": "0.0",
+                "ear_left": str(ear),
+                "ear_right": str(ear),
+                "ear_compensated": str(ear),
+                "ear_closure_threshold": "0.175",
+                "is_eye_closed": str(is_closed),
+                "is_geometric_valid": "True",
+                "optical_status": optical,
+            }
+        )
     return rows
 
 
@@ -207,7 +209,11 @@ def test_private_manifest_mapping_integrity():
         assert prov["eye_side"] in ("LEFT", "RIGHT")
         assert prov["pair_annotation_id"].startswith("ANN_")
         assert prov["sampling_category"] in (
-            "RANDOM_TIME", "EAR_EVENT", "OPTICAL_DEGRADED", "HEAD_POSE", "BORDERLINE_EAR"
+            "RANDOM_TIME",
+            "EAR_EVENT",
+            "OPTICAL_DEGRADED",
+            "HEAD_POSE",
+            "BORDERLINE_EAR",
         )
 
 

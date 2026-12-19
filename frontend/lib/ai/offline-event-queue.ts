@@ -107,19 +107,12 @@ export function getUnsyncedOfflineSessionCounts(session: {
     return { starts: 0, alerts: 0, ends: 0, total: 0 };
   }
 
-  const matchesSession = (item: {
-    sessionCode?: unknown;
-    clientSessionId?: unknown;
-  }): boolean => {
-    const itemCode =
-      typeof item.sessionCode === "string" ? item.sessionCode.trim() : null;
+  const matchesSession = (item: { sessionCode?: unknown; clientSessionId?: unknown }): boolean => {
+    const itemCode = typeof item.sessionCode === "string" ? item.sessionCode.trim() : null;
     const itemClientId =
-      typeof item.clientSessionId === "string"
-        ? item.clientSessionId.trim()
-        : null;
+      typeof item.clientSessionId === "string" ? item.clientSessionId.trim() : null;
     return Boolean(
-      (targetCode && itemCode === targetCode) ||
-        (targetClientId && itemClientId === targetClientId)
+      (targetCode && itemCode === targetCode) || (targetClientId && itemClientId === targetClientId)
     );
   };
 
@@ -211,7 +204,8 @@ export class OfflineEventQueue {
   private readonly _maxRetryDelayMs: number;
   private readonly _maxAttempts: number;
 
-  private _listeners: Set<(status: PersistenceSyncStatus, pendingCount: number) => void> = new Set();
+  private _listeners: Set<(status: PersistenceSyncStatus, pendingCount: number) => void> =
+    new Set();
   private _flushTimer: ReturnType<typeof setInterval> | null = null;
   private _retryTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -278,11 +272,7 @@ export class OfflineEventQueue {
   }
 
   public get pendingCount(): number {
-    return (
-      this._sessionStartQueue.length +
-      this._alertQueue.length +
-      this._sessionEndQueue.length
-    );
+    return this._sessionStartQueue.length + this._alertQueue.length + this._sessionEndQueue.length;
   }
 
   public get isAuthExpired(): boolean {
@@ -328,10 +318,7 @@ export class OfflineEventQueue {
     }
     this._clearRetryTimer();
     const exponent = Math.max(0, this._consecutiveFailures - 1);
-    const delayMs = Math.min(
-      this._maxRetryDelayMs,
-      this._baseRetryDelayMs * Math.pow(2, exponent)
-    );
+    const delayMs = Math.min(this._maxRetryDelayMs, this._baseRetryDelayMs * Math.pow(2, exponent));
     this._retryTimer = setTimeout(() => {
       this._retryTimer = null;
       if (!this._isDisposed && this._isOnline && !this._authExpired) {
@@ -342,9 +329,7 @@ export class OfflineEventQueue {
 
   public enqueueSessionStart(start: Omit<BufferedSessionStart, "attempts">): void {
     if (this._isDisposed) return;
-    const exists = this._sessionStartQueue.some(
-      (s) => s.clientSessionId === start.clientSessionId
-    );
+    const exists = this._sessionStartQueue.some((s) => s.clientSessionId === start.clientSessionId);
     if (exists) return;
 
     this._sessionStartQueue.push({ ...start, attempts: 0 });
@@ -613,18 +598,9 @@ export class OfflineEventQueue {
   private _saveToStorage(): void {
     if (typeof localStorage === "undefined") return;
     try {
-      localStorage.setItem(
-        this._startsKey,
-        JSON.stringify(this._sessionStartQueue.slice(-50))
-      );
-      localStorage.setItem(
-        this._alertsKey,
-        JSON.stringify(this._alertQueue.slice(-200))
-      );
-      localStorage.setItem(
-        this._endsKey,
-        JSON.stringify(this._sessionEndQueue.slice(-50))
-      );
+      localStorage.setItem(this._startsKey, JSON.stringify(this._sessionStartQueue.slice(-50)));
+      localStorage.setItem(this._alertsKey, JSON.stringify(this._alertQueue.slice(-200)));
+      localStorage.setItem(this._endsKey, JSON.stringify(this._sessionEndQueue.slice(-50)));
     } catch {
       // Storage quota or private mode fallback
     }

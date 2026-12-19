@@ -24,8 +24,6 @@ from backend.app.ai.legacy.geometry import EyeCropQuality, FrameGeometryFeatures
 
 
 class TestPerformanceInstrumentation(unittest.IsolatedAsyncioTestCase):
-
-
     def test_cnn_observability_geometric_only_mode(self):
         """In ExperimentMode.A_GEOMETRIC_ONLY, verifier is not invoked and execution mode is UNAVAILABLE."""
         cascade = ConfidenceGatedEyeCascade(mode=ExperimentMode.A_GEOMETRIC_ONLY)
@@ -103,7 +101,6 @@ class TestPerformanceInstrumentation(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(pred.execution_mode, "MOBILENET_ONNX")
         self.assertTrue(pred.onnx_executed)
         self.assertGreater(pred.duration_ms, 0.0)
-
 
 
 if __name__ == "__main__":

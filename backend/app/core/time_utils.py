@@ -25,15 +25,11 @@ def validate_iso_timestamp(v: Any) -> Optional[str]:
         return None
 
     if not isinstance(v, str):
-        raise TypeError(
-            f"Timestamp must be an ISO 8601 string or None, got {type(v).__name__}: {v!r}"
-        )
+        raise TypeError(f"Timestamp must be an ISO 8601 string or None, got {type(v).__name__}: {v!r}")
 
     # Date-only strings lack a time component ('T' or ' ')
     if "T" not in v and " " not in v:
-        raise ValueError(
-            f"Timestamp '{v}' must contain both date and time components (e.g. YYYY-MM-DDTHH:MM:SS)"
-        )
+        raise ValueError(f"Timestamp '{v}' must contain both date and time components (e.g. YYYY-MM-DDTHH:MM:SS)")
 
     try:
         # Python 3.11 fromisoformat accepts arbitrary ISO 8601 formats (+00:00, Z, microseconds)

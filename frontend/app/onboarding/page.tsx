@@ -1,3 +1,4 @@
+import { mapDriverProfileData } from "@/lib/api/driver-profile-mapper";
 import React from "react";
 import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/get-session";
@@ -23,36 +24,10 @@ export default async function OnboardingPage() {
     redirect("/dashboard");
   }
 
-  const mapProfile = (p: (typeof driverProfiles)[number] | undefined) =>
-    p
-      ? {
-          engineType: p.engineType,
-          isCalibrated: p.isCalibrated,
-          calibrationMode: p.calibrationMode,
-          centerEarMedian: p.centerEarMedian,
-          centerEarMadScaled: p.centerEarMadScaled,
-          blinkDurationMedianMs: p.blinkDurationMedianMs,
-          blinkDurationMadMs: p.blinkDurationMadMs,
-          blinkRcrMedian: p.blinkRcrMedian,
-          blinkRcrMad: p.blinkRcrMad,
-          neutralPitchDeg: p.neutralPitchDeg,
-          neutralYawDeg: p.neutralYawDeg,
-          neutralRotMat: (p.neutralRotMat as number[][] | null) ?? null,
-          calibrationIsMirrored: p.calibrationIsMirrored ?? null,
-          calibrationReliability: p.calibrationReliability,
-          profileVersion: p.profileVersion,
-          profileHash: p.contentHash ?? null,
-          zoneBaselines:
-            (p.zoneBaselines as Record<string, unknown> | null) ?? null,
-        }
-      : null;
-
-  const browserProfile = mapProfile(
+  const browserProfile = mapDriverProfileData(
     driverProfiles.find((p) => p.engineType === "BROWSER")
   );
-  const pythonProfile = mapProfile(
-    driverProfiles.find((p) => p.engineType === "PYTHON")
-  );
+  const pythonProfile = mapDriverProfileData(driverProfiles.find((p) => p.engineType === "PYTHON"));
 
   return (
     <OnboardingWizard

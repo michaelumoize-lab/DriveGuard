@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "@/lib/get-session";
 import { getOrCreateUserProfile, saveOnboardingStep } from "@/lib/user-profile";
 

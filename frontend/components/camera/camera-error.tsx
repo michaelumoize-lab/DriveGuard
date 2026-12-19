@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { CameraError } from "@/types/camera";
+import { type CameraError } from "@/types/camera";
 import { AlertCircle, Lock, RefreshCw, Smartphone, VideoOff, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -11,11 +11,7 @@ interface CameraErrorDisplayProps {
   onDismiss?: () => void;
 }
 
-export function CameraErrorDisplay({
-  error,
-  onRetry,
-  onDismiss,
-}: CameraErrorDisplayProps) {
+export function CameraErrorDisplay({ error, onRetry, onDismiss }: CameraErrorDisplayProps) {
   if (!error) return null;
 
   const getErrorIcon = () => {
@@ -36,14 +32,10 @@ export function CameraErrorDisplay({
   return (
     <div className="p-4 sm:p-5 rounded-2xl bg-destructive/10 border border-destructive/30 shadow-lg text-foreground space-y-3 animate-in fade-in slide-in-from-top-2 duration-300">
       <div className="flex items-start gap-3.5">
-        <div className="p-2.5 rounded-xl bg-destructive/15 shrink-0 mt-0.5">
-          {getErrorIcon()}
-        </div>
+        <div className="p-2.5 rounded-xl bg-destructive/15 shrink-0 mt-0.5">{getErrorIcon()}</div>
         <div className="space-y-1 flex-1">
           <div className="flex items-center justify-between">
-            <h4 className="font-semibold text-sm sm:text-base text-foreground">
-              {error.message}
-            </h4>
+            <h4 className="font-semibold text-sm sm:text-base text-foreground">{error.message}</h4>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             {error.recoveryAction}

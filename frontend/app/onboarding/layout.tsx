@@ -5,11 +5,7 @@ import { getOrCreateUserProfile } from "@/lib/user-profile";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-export default async function OnboardingLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function OnboardingLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession();
 
   if (!session || !session.user) {
@@ -30,7 +26,9 @@ export default async function OnboardingLayout({
           <div className="flex items-center gap-3 min-w-0">
             <Logo className="size-9 rounded-xl shrink-0" />
             <div className="min-w-0">
-              <span className="font-bold tracking-tight text-base block text-foreground truncate">DriveGuard</span>
+              <span className="font-bold tracking-tight text-base block text-foreground truncate">
+                DriveGuard
+              </span>
               <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider block truncate">
                 Driver Onboarding
               </span>
@@ -47,10 +45,12 @@ export default async function OnboardingLayout({
       </header>
 
       {/* Main Form Content */}
-      <main id="main-content" tabIndex={-1} className="flex-1 flex items-center justify-center p-4 sm:p-6 md:p-8 pb-[max(1rem,env(safe-area-inset-bottom,0px))] px-safe outline-none">
-        <div className="w-full max-w-5xl">
-          {children}
-        </div>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 flex items-center justify-center p-4 sm:p-6 md:p-8 pb-[max(1rem,env(safe-area-inset-bottom,0px))] px-safe outline-none"
+      >
+        <div className="w-full max-w-5xl">{children}</div>
       </main>
     </div>
   );

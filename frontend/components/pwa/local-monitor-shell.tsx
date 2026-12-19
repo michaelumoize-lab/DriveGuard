@@ -1,51 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import {
-  ArrowLeft,
-  Compass,
-  Download,
-  FastForward,
-  Minimize2,
-  Plus,
-  ShieldAlert,
-  Square,
-  Trash2,
-  UserCheck,
-  Wifi,
-  WifiOff,
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Minimize2 } from "lucide-react";
 import { toast } from "sonner";
-import { useCamera } from "@/hooks/use-camera";
-import { useBrowserDetection } from "@/hooks/use-browser-detection";
-import { resolveAlertSoundInput } from "@/lib/audio/telemetry-alert";
-import { useDriveGuardAudio } from "@/hooks/use-driveguard-audio";
-import { useMonitorSafetyState } from "@/hooks/use-monitor-safety-state";
-import { isBrowserMonitoringLost } from "@/lib/monitor/monitor-safety";
-import {
-  AlertTransition,
-  convertBrowserTelemetryToFrameTelemetry,
-  DecisionResult,
-  DetectionTelemetry,
-  DrowsinessState,
-} from "@/lib/ai";
-import { CapturedFrame } from "@/types/camera";
-import {
-  clearAndRemoveLocalSlot,
-  createLocalDriverSlot,
-  DEFAULT_LOCAL_SLOT_ID,
-  getActiveLocalSlotId,
-  listLocalDriverSlots,
-  LocalDriverSlot,
-  localOnlyProfileStore,
-  setActiveLocalSlotId,
-} from "@/lib/pwa/local-profile-slots";
-import { CameraView } from "@/components/camera/camera-view";
 import { CameraControls } from "@/components/camera/camera-controls";
-import { CameraStatus } from "@/components/camera/camera-status";
 import { CameraErrorDisplay } from "@/components/camera/camera-error";
 import { CameraSnapshotPreview } from "@/components/camera/camera-snapshot-preview";
+import { CameraStatus } from "@/components/camera/camera-status";
+import { CameraView } from "@/components/camera/camera-view";
 import {
   DriverGauges,
   DriverStatusBar,
@@ -53,21 +15,42 @@ import {
 } from "@/components/monitor/driver-view";
 import { ShortcutsDialog, type Shortcut } from "@/components/monitor/shortcuts-dialog";
 import { CameraLostScreen, PausedScreen, ReadyScreen } from "@/components/monitor/standby-screens";
+import { Button } from "@/components/ui/button";
+import { useBrowserDetection } from "@/hooks/use-browser-detection";
+import { useCamera } from "@/hooks/use-camera";
+import { useDriveGuardAudio } from "@/hooks/use-driveguard-audio";
+import { useFullscreen } from "@/hooks/use-fullscreen";
+import { useLocalDriverSlots } from "@/hooks/use-local-driver-slots";
+import { useMonitorSafetyState } from "@/hooks/use-monitor-safety-state";
 import { useMonitorShortcuts } from "@/hooks/use-monitor-shortcuts";
+import { useOnlineStatus } from "@/hooks/use-online-status";
+import {
+  convertBrowserTelemetryToFrameTelemetry,
+  DrowsinessState,
+  type AlertTransition,
+  type DecisionResult,
+  type DetectionTelemetry,
+} from "@/lib/ai";
+import { resolveAlertSoundInput } from "@/lib/audio/telemetry-alert";
+import { downloadTextFile } from "@/lib/monitor/download-text-file";
+import { isBrowserMonitoringLost } from "@/lib/monitor/monitor-safety";
 import {
   cameraAlertState,
   resolveCalibrationStep,
   resolveMonitorPhase,
   resolveMonitorStatus,
 } from "@/lib/monitor/monitor-view-model";
+import { localOnlyProfileStore } from "@/lib/pwa/local-profile-slots";
+import type { SensitivityLevel } from "@/lib/sensitivity-level";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import type { CapturedFrame } from "@/types/camera";
+import { LocalCalibrationBanner } from "./local-calibration-banner";
+import { LocalExportCard } from "./local-export-card";
+import { LocalForegroundNotice } from "./local-foreground-notice";
+import { LocalMonitorHeader } from "./local-monitor-header";
 
-const SENSITIVITY_OPTIONS = ["RELAXED", "STANDARD", "HIGH"] as const;
-type LocalSensitivity = (typeof SENSITIVITY_OPTIONS)[number];
+/** Tailwind `lg`: from this width on, the screen is treated as a desktop. */
+const DESKTOP_MIN_WIDTH_PX = 1024;
 
 const SHORTCUTS: readonly Shortcut[] = [
   [["Space"], "Start, pause or resume"],
@@ -80,25 +63,17 @@ const SHORTCUTS: readonly Shortcut[] = [
 
 export function LocalMonitorShell() {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [slots, setSlots] = useState<LocalDriverSlot[]>([
-    {
-      id: DEFAULT_LOCAL_SLOT_ID,
-      label: "Local Driver 1",
-      createdAt: "2026-01-01T00:00:00.000Z",
-    },
-  ]);
-  const [activeSlotId, setActiveSlotIdState] = useState<string>(DEFAULT_LOCAL_SLOT_ID);
-  const [newSlotName, setNewSlotName] = useState<string>("");
-  const [showNewSlotInput, setShowNewSlotInput] = useState<boolean>(false);
+  const { slots, activeSlotId, activeSlotLabel, selectSlot, createSlot, clearActiveSlot } =
+    useLocalDriverSlots();
 
-  const [sensitivityLevel, setSensitivityLevel] = useState<LocalSensitivity>("STANDARD");
+  const [sensitivityLevel, setSensitivityLevel] = useState<SensitivityLevel>("STANDARD");
   const [mirrorSuppression, setMirrorSuppression] = useState<boolean>(true);
-  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const isOnline = useOnlineStatus();
   const [backgroundSuspended, setBackgroundSuspended] = useState<boolean>(false);
 
   const [viewOrientation, setViewOrientation] = useState<"portrait" | "landscape">("portrait");
   const [framingMode, setFramingMode] = useState<"cover" | "fit">("cover");
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen(containerRef);
   const [showCalibrationBar, setShowCalibrationBar] = useState<boolean>(false);
   const [srAnnouncement, setSrAnnouncement] = useState<string>("");
   const [capturedSnapshot, setCapturedSnapshot] = useState<CapturedFrame | null>(null);
@@ -108,25 +83,11 @@ export function LocalMonitorShell() {
   const isMonitoringAudioAllowedRef = useRef<boolean>(false);
   const lastAnnouncedStateRef = useRef<string>("NORMAL");
 
-  // Hydrate client-only state safely post-mount
+  // Wide screens start in landscape. Set after mounting, because the server cannot know the width.
   useEffect(() => {
-    const syncOnline = () => setIsOnline(navigator.onLine);
     queueMicrotask(() => {
-      const loadedSlots = listLocalDriverSlots();
-      setSlots(loadedSlots);
-      setActiveSlotIdState(getActiveLocalSlotId(loadedSlots));
-      syncOnline();
-      if (typeof window !== "undefined" && window.innerWidth >= 1024) {
-        setViewOrientation("landscape");
-      }
+      if (window.innerWidth >= DESKTOP_MIN_WIDTH_PX) setViewOrientation("landscape");
     });
-
-    window.addEventListener("online", syncOnline);
-    window.addEventListener("offline", syncOnline);
-    return () => {
-      window.removeEventListener("online", syncOnline);
-      window.removeEventListener("offline", syncOnline);
-    };
   }, []);
 
   const {
@@ -199,11 +160,11 @@ export function LocalMonitorShell() {
         setSrAnnouncement(
           isCritical
             ? "Critical drowsiness alert! Pull over safely when possible."
-            : "Drowsiness warning: elevated eyelid closure detected.",
+            : "Drowsiness warning: elevated eyelid closure detected."
         );
       }
     },
-    [audioEngine],
+    [audioEngine]
   );
 
   const {
@@ -236,9 +197,7 @@ export function LocalMonitorShell() {
     onSafetyAlert: handleBrowserSafetyAlert,
     onCalibrationCompleted: (profile) => {
       toast.success(
-        `Saved 4-zone local calibration (EAR ${profile.centerEarMedian.toFixed(3)}) for ${
-          slots.find((s) => s.id === activeSlotId)?.label ?? "local driver"
-        }.`,
+        `Saved 4-zone local calibration (EAR ${profile.centerEarMedian.toFixed(3)}) for ${activeSlotLabel}.`
       );
       setShowCalibrationBar(false);
     },
@@ -263,7 +222,7 @@ export function LocalMonitorShell() {
     return convertBrowserTelemetryToFrameTelemetry(
       browserTelemetry,
       "local_offline_session",
-      activeSlotId,
+      activeSlotId
     );
   }, [browserTelemetry, cameraState, activeSlotId]);
 
@@ -288,15 +247,6 @@ export function LocalMonitorShell() {
     engineRunning: browserEngineStatus === "running",
     processingHealth: browserProcessingHealth,
   });
-
-  // Fullscreen listener
-  useEffect(() => {
-    const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
-    document.addEventListener("fullscreenchange", onFsChange);
-    return () => document.removeEventListener("fullscreenchange", onFsChange);
-  }, []);
 
   // Silent audio & engine teardown on unmount
   useEffect(() => {
@@ -360,48 +310,11 @@ export function LocalMonitorShell() {
     resumeCamera();
   }, [resumeBrowserMonitoring, resumeCamera]);
 
-  const handleSelectSlot = useCallback(
-    (nextSlotId: string) => {
-      if (cameraState === "active" || cameraState === "paused") {
-        handleStopMonitoring();
-      }
-      setActiveLocalSlotId(nextSlotId);
-      setActiveSlotIdState(nextSlotId);
-      toast.info(
-        `Switched local profile slot to ${
-          slots.find((s) => s.id === nextSlotId)?.label ?? "driver"
-        }.`,
-      );
-    },
-    [cameraState, handleStopMonitoring, slots],
-  );
-
-  const handleCreateSlot = useCallback(
-    (e: React.FormEvent) => {
-      e.preventDefault();
-      if (cameraState === "active" || cameraState === "paused") {
-        handleStopMonitoring();
-      }
-      const { slots: updated, created } = createLocalDriverSlot(newSlotName);
-      setSlots(updated);
-      setActiveSlotIdState(created.id);
-      setNewSlotName("");
-      setShowNewSlotInput(false);
-      toast.success(`Created isolated local profile "${created.label}".`);
-    },
-    [cameraState, handleStopMonitoring, newSlotName],
-  );
-
-  const handleClearActiveSlot = useCallback(async () => {
-    if (cameraState === "active" || cameraState === "paused") {
-      handleStopMonitoring();
-    }
-    const label = slots.find((s) => s.id === activeSlotId)?.label ?? "current slot";
-    const { slots: nextSlots, activeId } = await clearAndRemoveLocalSlot(activeSlotId);
-    setSlots(nextSlots);
-    setActiveSlotIdState(activeId);
-    toast.success(`Cleared calibration data for "${label}".`);
-  }, [activeSlotId, cameraState, handleStopMonitoring, slots]);
+  /** Stops monitoring first: a new slot means a different driver's calibration. */
+  const changeSlot = (change: () => void) => {
+    if (cameraState === "active" || cameraState === "paused") handleStopMonitoring();
+    change();
+  };
 
   const handleExportTelemetry = useCallback(() => {
     const jsonl = exportTelemetryJsonl();
@@ -409,15 +322,11 @@ export function LocalMonitorShell() {
       toast.error("No local telemetry frames recorded yet.");
       return;
     }
-    const blob = new Blob([jsonl], { type: "application/x-ndjson" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `driveguard_local_telemetry_${Date.now()}.jsonl`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    downloadTextFile(
+      `driveguard_local_telemetry_${Date.now()}.jsonl`,
+      jsonl,
+      "application/x-ndjson"
+    );
     toast.success(`Exported ${browserRecordedFrames} local frames (.jsonl).`);
   }, [browserRecordedFrames, exportTelemetryJsonl]);
 
@@ -437,22 +346,6 @@ export function LocalMonitorShell() {
       setIsCapturing(false);
     }
   }, [cameraState, captureSnapshot]);
-
-  const toggleFullscreen = useCallback(async () => {
-    try {
-      if (!document.fullscreenElement) {
-        if (containerRef.current?.requestFullscreen) {
-          await containerRef.current.requestFullscreen();
-        } else {
-          setIsFullscreen(true);
-        }
-      } else {
-        await document.exitFullscreen();
-      }
-    } catch {
-      setIsFullscreen((prev) => !prev);
-    }
-  }, []);
 
   const handleStartCalibration = useCallback(() => {
     const begin = () => {
@@ -512,8 +405,6 @@ export function LocalMonitorShell() {
       />
     ) : null;
 
-  const activeSlotLabel = slots.find((s) => s.id === activeSlotId)?.label ?? "Local Driver 1";
-
   return (
     <div ref={containerRef} className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
       <div role="alert" aria-live="assertive" aria-atomic="true" className="sr-only">
@@ -522,204 +413,35 @@ export function LocalMonitorShell() {
 
       {/* Header */}
       {!isFullscreen && (
-        <header className="rounded-2xl border border-border/80 bg-card/80 backdrop-blur-xs p-3.5 sm:p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="min-h-11 sm:h-9 sm:min-h-0 px-3 shrink-0"
-              >
-                <Link href="/">
-                  <ArrowLeft className="size-4 mr-1.5" aria-hidden="true" />
-                  Home
-                </Link>
-              </Button>
-              <div className="min-w-0">
-                <h1 className="text-base sm:text-lg font-bold tracking-tight text-foreground truncate">
-                  Offline Local Monitor
-                </h1>
-                <p className="text-xs text-muted-foreground text-pretty">
-                  On-device MediaPipe WASM · Device-isolated IndexedDB storage ({storageMode})
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant="outline"
-                className={`text-[11px] font-mono gap-1 ${
-                  isOnline
-                    ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
-                    : "border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10"
-                }`}
-              >
-                {isOnline ? (
-                  <>
-                    <Wifi className="size-3" aria-hidden="true" />
-                    ONLINE (LOCAL-ONLY MODE)
-                  </>
-                ) : (
-                  <>
-                    <WifiOff className="size-3" aria-hidden="true" />
-                    OFFLINE MODE ACTIVE
-                  </>
-                )}
-              </Badge>
-
-              {isOnline && (
-                <Button
-                  asChild
-                  variant="secondary"
-                  size="sm"
-                  className="min-h-11 sm:h-8 sm:min-h-0 text-xs"
-                >
-                  <Link href="/dashboard/live-monitor">Cloud Cockpit</Link>
-                </Button>
-              )}
-            </div>
-          </div>
-
-          {/* Local Driver Slot Selector & Privacy Isolation Controls */}
-          <div className="pt-2.5 border-t border-border/60 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <UserCheck className="size-4 text-primary shrink-0" aria-hidden="true" />
-                <label htmlFor="local-slot-select">Driver Slot:</label>
-              </div>
-              <select
-                id="local-slot-select"
-                value={activeSlotId}
-                onChange={(e) => handleSelectSlot(e.target.value)}
-                className="min-h-11 sm:h-9 sm:min-h-0 rounded-lg border border-input bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {slots.map((slot) => (
-                  <option key={slot.id} value={slot.id}>
-                    {slot.label}
-                  </option>
-                ))}
-              </select>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowNewSlotInput((prev) => !prev)}
-                className="min-h-11 sm:h-9 sm:min-h-0 text-xs gap-1"
-              >
-                <Plus className="size-3.5" aria-hidden="true" />
-                New Slot
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleClearActiveSlot}
-                className="min-h-11 sm:h-9 sm:min-h-0 text-xs gap-1 text-destructive hover:text-destructive"
-              >
-                <Trash2 className="size-3.5" aria-hidden="true" />
-                Clear Slot
-              </Button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div
-                role="group"
-                aria-label="Sensitivity preset"
-                className="inline-flex items-center rounded-lg border border-border bg-muted/50 p-0.5 text-[11px]"
-              >
-                {SENSITIVITY_OPTIONS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    aria-pressed={sensitivityLevel === preset}
-                    onClick={() => setSensitivityLevel(preset)}
-                    className={`min-h-10 sm:min-h-7 px-2.5 rounded-md font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      sensitivityLevel === preset
-                        ? "bg-primary text-primary-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
-
-              <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer min-h-11 sm:min-h-0">
-                <Switch
-                  checked={mirrorSuppression}
-                  onCheckedChange={setMirrorSuppression}
-                  aria-label="Mirror glance dwell suppression"
-                />
-                <span>Mirror Suppression</span>
-              </label>
-
-              <Button
-                type="button"
-                variant={isCalibrated ? "outline" : "default"}
-                size="sm"
-                onClick={handleStartCalibration}
-                className="min-h-11 sm:h-9 sm:min-h-0 text-xs gap-1.5"
-              >
-                <Compass className="size-3.5" aria-hidden="true" />
-                {isCalibrated ? "Recalibrate 4-Zone" : "Calibrate 4-Zone"}
-              </Button>
-
-              <ShortcutsDialog
-                open={shortcutsOpen}
-                onOpenChange={setShortcutsOpen}
-                shortcuts={SHORTCUTS}
-              />
-            </div>
-          </div>
-
-          {showNewSlotInput && (
-            <form onSubmit={handleCreateSlot} className="flex flex-col sm:flex-row gap-2 pt-1">
-              <Input
-                type="text"
-                value={newSlotName}
-                onChange={(e) => setNewSlotName(e.target.value)}
-                placeholder="Enter driver slot name (e.g. Commuter)"
-                aria-label="New local driver slot name"
-                className="min-h-11 sm:h-9 sm:min-h-0 text-xs sm:max-w-xs"
-              />
-              <Button type="submit" size="sm" className="min-h-11 sm:h-9 sm:min-h-0 text-xs">
-                Create Local Slot
-              </Button>
-            </form>
-          )}
-        </header>
+        <LocalMonitorHeader
+          storageMode={storageMode}
+          isOnline={isOnline}
+          slots={slots}
+          activeSlotId={activeSlotId}
+          onSelectSlot={(slotId) => changeSlot(() => selectSlot(slotId))}
+          onCreateSlot={(name) => changeSlot(() => createSlot(name))}
+          onClearSlot={() => changeSlot(() => void clearActiveSlot())}
+          sensitivityLevel={sensitivityLevel}
+          onSensitivityChange={setSensitivityLevel}
+          mirrorSuppression={mirrorSuppression}
+          onMirrorSuppressionChange={setMirrorSuppression}
+          isCalibrated={isCalibrated}
+          onCalibrate={handleStartCalibration}
+        >
+          <ShortcutsDialog
+            open={shortcutsOpen}
+            onOpenChange={setShortcutsOpen}
+            shortcuts={SHORTCUTS}
+          />
+        </LocalMonitorHeader>
       )}
 
       {/* Truthful Foreground / Background OS Camera Notice */}
       {!isFullscreen && (
-        <div
-          role={backgroundSuspended ? "alert" : "note"}
-          className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-start gap-2.5 ${
-            backgroundSuspended
-              ? "border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-200"
-              : "border-border/80 bg-muted/35 text-muted-foreground"
-          }`}
-        >
-          <ShieldAlert className="size-4 text-amber-500 shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="space-y-0.5">
-            {backgroundSuspended ? (
-              <p className="font-semibold text-foreground">
-                Monitoring paused when DriveGuard left the foreground. Mobile browsers suspend
-                camera feeds when backgrounded or locked—tap Resume to continue.
-              </p>
-            ) : (
-              <p>
-                <strong className="text-foreground">Privacy &amp; Foreground Policy:</strong> Video
-                stays on your device, and profiles are isolated under &ldquo;{activeSlotLabel}
-                &rdquo;. Mobile browsers suspend camera processing if you lock the screen or switch
-                apps.
-              </p>
-            )}
-          </div>
-        </div>
+        <LocalForegroundNotice
+          isSuspended={backgroundSuspended}
+          activeSlotLabel={activeSlotLabel}
+        />
       )}
 
       {cameraError && <CameraErrorDisplay error={cameraError} onRetry={handleStartMonitoring} />}
@@ -741,57 +463,12 @@ export function LocalMonitorShell() {
         {!isFullscreen &&
           (showCalibrationBar ||
             (browserCalibrationPhase && !browserCalibrationPhase.isCompleted)) && (
-            <div className="rounded-xl border border-primary/40 bg-primary/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-              <div className="space-y-0.5 min-w-0">
-                <p className="font-semibold text-foreground flex items-center gap-1.5">
-                  <Compass className="size-3.5 text-primary shrink-0" aria-hidden="true" />
-                  <span>
-                    {browserCalibrationPhase && !browserCalibrationPhase.isCompleted
-                      ? `Zone ${browserCalibrationPhase.stepIndex}/${browserCalibrationPhase.totalSteps}: ${browserCalibrationPhase.currentZone}`
-                      : "4-Zone Local Calibration Ready"}
-                  </span>
-                </p>
-                <p className="text-muted-foreground text-pretty">
-                  {browserCalibrationPhase?.guidanceText ??
-                    "Start monitoring, keep your eyes open naturally, and follow each gaze prompt."}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {browserCalibrationPhase && !browserCalibrationPhase.isCompleted ? (
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={skipBrowserCalibrationStep}
-                      className="min-h-11 sm:h-8 sm:min-h-0 text-xs gap-1"
-                    >
-                      <FastForward className="size-3.5" aria-hidden="true" />
-                      Skip Step
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      onClick={handleCancelCalibration}
-                      className="min-h-11 sm:h-8 sm:min-h-0 text-xs gap-1"
-                    >
-                      <Square className="size-3.5" aria-hidden="true" />
-                      Cancel
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={handleStartCalibration}
-                    className="min-h-11 sm:h-8 sm:min-h-0 text-xs"
-                  >
-                    Start Calibration
-                  </Button>
-                )}
-              </div>
-            </div>
+            <LocalCalibrationBanner
+              calibration={browserCalibrationPhase}
+              onStart={handleStartCalibration}
+              onSkip={skipBrowserCalibrationStep}
+              onCancel={handleCancelCalibration}
+            />
           )}
 
         <div className="relative">
@@ -848,7 +525,7 @@ export function LocalMonitorShell() {
                 "mt-3",
                 isPortrait
                   ? "@2xl:grid-cols-4"
-                  : "@3xl:pointer-events-none @3xl:absolute @3xl:inset-x-4 @3xl:bottom-4 @3xl:z-10 @3xl:mt-0 @3xl:grid-cols-4",
+                  : "@3xl:pointer-events-none @3xl:absolute @3xl:inset-x-4 @3xl:bottom-4 @3xl:z-10 @3xl:mt-0 @3xl:grid-cols-4"
               )}
             />
           )}
@@ -890,45 +567,14 @@ export function LocalMonitorShell() {
         )}
 
         {!isFullscreen && (
-          <div>
-            {/* Local Profile Status & On-Device Telemetry Export */}
-            <div className="rounded-2xl border border-border/80 bg-card/80 p-4 space-y-3 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-semibold text-foreground text-sm">
-                    Device-Local Calibration &amp; Export
-                  </h2>
-                  <p className="text-muted-foreground">
-                    {isCalibrated && activeProfile
-                      ? `Calibrated baseline EAR ${activeProfile.centerEarMedian.toFixed(
-                          3,
-                        )} stored locally for ${activeSlotLabel}.`
-                      : `No 4-zone calibration saved yet for ${activeSlotLabel}.`}
-                  </p>
-                </div>
-                <Badge variant="outline" className="font-mono text-[10px]">
-                  {isCalibrated ? "LOCAL PROFILE READY" : "CALIBRATION REQUIRED"}
-                </Badge>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
-                <span className="font-mono text-muted-foreground tabular-nums">
-                  {devices.length} camera(s) · {browserRecordedFrames} local frames buffered
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleExportTelemetry}
-                  disabled={browserRecordedFrames === 0}
-                  className="min-h-11 sm:h-8 sm:min-h-0 gap-1.5 text-xs"
-                >
-                  <Download className="size-3.5" aria-hidden="true" />
-                  Export .jsonl
-                </Button>
-              </div>
-            </div>
-          </div>
+          <LocalExportCard
+            isCalibrated={isCalibrated}
+            activeProfile={activeProfile}
+            activeSlotLabel={activeSlotLabel}
+            cameraCount={devices.length}
+            recordedFrameCount={browserRecordedFrames}
+            onExport={handleExportTelemetry}
+          />
         )}
       </div>
 

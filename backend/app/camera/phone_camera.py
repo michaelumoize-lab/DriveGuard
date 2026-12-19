@@ -53,6 +53,7 @@ class PhoneCameraConfig:
     """
     Configuration settings for a phone network video stream.
     """
+
     stream_url: str
     target_fps: int = 30
     timeout_sec: float = 3.0
@@ -69,9 +70,7 @@ class PhoneCameraConfig:
 
         parsed = urlparse(self.stream_url)
         if parsed.scheme.lower() not in ("http", "https", "rtsp"):
-            raise ValueError(
-                f"Unsupported stream scheme '{parsed.scheme}'. Must be 'http', 'https', or 'rtsp'."
-            )
+            raise ValueError(f"Unsupported stream scheme '{parsed.scheme}'. Must be 'http', 'https', or 'rtsp'.")
         if not parsed.netloc:
             raise ValueError(f"Invalid stream URL format: '{self.stream_url}'. Host and port are required.")
 
@@ -80,13 +79,9 @@ class PhoneCameraConfig:
         if self.timeout_sec <= 0.5:
             raise ValueError(f"timeout_sec must be at least 0.5 seconds, got {self.timeout_sec}")
         if self.reconnect_interval_sec < 0:
-            raise ValueError(
-                f"reconnect_interval_sec must be non-negative, got {self.reconnect_interval_sec}"
-            )
+            raise ValueError(f"reconnect_interval_sec must be non-negative, got {self.reconnect_interval_sec}")
         if self.buffer_size != 1:
-            raise ValueError(
-                f"DriveGuard latest-frame policy requires buffer_size=1, got {self.buffer_size}"
-            )
+            raise ValueError(f"DriveGuard latest-frame policy requires buffer_size=1, got {self.buffer_size}")
 
 
 class PhoneCamera(BaseCamera):
@@ -97,7 +92,7 @@ class PhoneCamera(BaseCamera):
     def __init__(self, config: PhoneCameraConfig) -> None:
         """
         Initialize the PhoneCamera adapter.
-        
+
         Args:
             config: Validated PhoneCameraConfig instance.
         """
@@ -418,9 +413,7 @@ class PhoneCamera(BaseCamera):
 
         with self._lock:
             if worker_to_join is not None and worker_to_join.is_alive():
-                logger.warning(
-                    "Phone capture worker did not terminate within timeout; preserving capture ownership."
-                )
+                logger.warning("Phone capture worker did not terminate within timeout; preserving capture ownership.")
             else:
                 self._capture_thread = None
                 if self._cap is not None:

@@ -36,12 +36,12 @@ from backend.app.features.feature_extractor import DriverFeatureExtractor, Drive
 from backend.app.features.head_pose import HeadPoseResult, PoseZone
 from backend.app.features.mar import MouthAspectRatioResult
 from backend.app.features.perclos import PerclosResult
+from backend.app.services.local_monitoring_service import LocalMonitoringService
 from backend.app.vision.face_landmarker import (
     DriveGuardFaceLandmarker,
     FaceLandmarkResult,
     FaceLandmarkStatus,
 )
-from backend.app.services.local_monitoring_service import LocalMonitoringService
 from scripts.run_camera_test import (
     compute_calibration_geometric_reliability,
     load_profile_from_file,
@@ -124,6 +124,7 @@ def _make_dummy_features(
 # HIGH-1: Calibration Ingests Raw Uncompensated weighted_ear
 # ---------------------------------------------------------------------------
 
+
 def test_high1_run_camera_test_ingests_weighted_ear_not_compensated_ear() -> None:
     """
     Verify LocalMonitoringService (used by run_benchmark) passes raw uncompensated
@@ -139,6 +140,7 @@ def test_high1_run_camera_test_ingests_weighted_ear_not_compensated_ear() -> Non
 # ---------------------------------------------------------------------------
 # HIGH-4: Reject UNCALIBRATED_DEFAULT and CENTER.sample_count == 0
 # ---------------------------------------------------------------------------
+
 
 def test_high4_extractor_rejects_uncalibrated_default_and_zero_center_samples() -> None:
     ext = DriverFeatureExtractor()
@@ -187,6 +189,7 @@ def test_high4_extractor_rejects_uncalibrated_default_and_zero_center_samples() 
 # ---------------------------------------------------------------------------
 # HIGH-5: Real Quality Gates, Landmark Confidence & SO(3) Rejection
 # ---------------------------------------------------------------------------
+
 
 def test_high5_calibration_geometric_reliability_respects_optical_and_geometry() -> None:
     lm_good = FaceLandmarkResult(
@@ -298,6 +301,7 @@ def test_high5_so3_rotation_rejection_fails_calibration_instead_of_silent_none()
 # ---------------------------------------------------------------------------
 # MEDIUM-4: DTO File Loading, Recalibration existing_profile & Deferred Banner
 # ---------------------------------------------------------------------------
+
 
 def test_medium4_load_profile_from_file_supports_dto_and_domain_json(tmp_path: Path) -> None:
     prof = DriverBehaviourProfile(

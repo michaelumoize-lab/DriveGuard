@@ -1,5 +1,5 @@
 """
-DriveGuard - Dashboard layout tests (backend/app/camera/dashboard_view.py).
+DriveGuard - Dashboard layout tests (backend/app/camera/dashboard/).
 
 Verifies:
   - The alert card maps every engine readiness / drowsiness state, readiness first (never NORMAL
@@ -19,15 +19,13 @@ import numpy as np
 import pytest
 
 from backend.app.alerts.alert_state import AlertState
-from backend.app.camera.dashboard_view import (
-    DASHBOARD_HEIGHT,
-    DASHBOARD_WIDTH,
-    TONE_COLORS,
-    DashboardState,
+from backend.app.camera.dashboard.state import DashboardState
+from backend.app.camera.dashboard.status import (
     active_off_road_limit_ms,
     read_preset_limits,
     resolve_status_card,
 )
+from backend.app.camera.dashboard.theme import DASHBOARD_HEIGHT, DASHBOARD_WIDTH, TONE_COLORS
 from backend.app.camera.monitor_view import (
     LAYOUT_DASHBOARD,
     LAYOUT_DRIVER,
@@ -50,7 +48,7 @@ from backend.tests.test_local_monitoring_service import _build_service, _lm_resu
 SOURCE = MonitorViewSourceInfo(source_id="test-cam", actual_res=(1280, 720), ingestion_fps=30.0, display_fps=30.0)
 
 
-def _card(**overrides):
+def draw_card(**overrides):
     params = dict(
         operational_state=OperationalState.MONITORING_ACTIVE,
         drowsiness_state=DrowsinessState.NORMAL,
@@ -68,11 +66,11 @@ def _card(**overrides):
 
 def test_card_readiness_states_take_priority_over_alert_level() -> None:
     # Even with a stale CRITICAL alert, readiness problems are what the card shows.
-    assert _card(operational_state=OperationalState.ERROR, alert_state=AlertState.CRITICAL).title == "ERROR"
-    required = _card(operational_state=OperationalState.CALIBRATION_REQUIRED)
+    assert draw_card(operational_state=OperationalState.ERROR, alert_state=AlertState.CRITICAL).title == "ERROR"
+    required = draw_card(operational_state=OperationalState.CALIBRATION_REQUIRED)
     assert required.title == "CALIBRATION REQUIRED"
     assert any("[C]" in line for line in required.lines)
-    degraded = _card(operational_state=OperationalState.DEGRADED, primary_reason_text="Too dark")
+    degraded = draw_card(operational_state=OperationalState.DEGRADED, primary_reason_text="Too dark")
     assert degraded.title == "DEGRADED"
     assert degraded.lines == ("Too dark",)
 
@@ -80,7 +78,7 @@ def test_card_readiness_states_take_priority_over_alert_level() -> None:
 def test_card_never_hides_an_active_alert_behind_a_sensor_problem() -> None:
     # The engine keeps CRITICAL latched when the face is lost while the eyes were closed.
     closure = ExplainableReason(ReasonCode.SUSTAINED_EYE_CLOSURE, "Continuous eye closure of 3747ms")
-    card = _card(
+    card = draw_card(
         operational_state=OperationalState.DEGRADED,
         drowsiness_state=DrowsinessState.INSUFFICIENT_DATA,
         alert_state=AlertState.CRITICAL,
@@ -94,7 +92,7 @@ def test_card_never_hides_an_active_alert_behind_a_sensor_problem() -> None:
 
 
 def test_card_calibrating_shows_step_progress_and_instruction() -> None:
-    card = _card(
+    card = draw_card(
         operational_state=OperationalState.CALIBRATING,
         calibration_progress=(2, 4, 0.5, "STEP 2/4 [LEFT_MIRROR]: Look at the left mirror", True, "Hold still"),
     )
@@ -105,7 +103,7 @@ def test_card_calibrating_shows_step_progress_and_instruction() -> None:
 
 
 def test_card_insufficient_data_explains_face_loss_context() -> None:
-    lost_closed = _card(
+    lost_closed = draw_card(
         drowsiness_state=DrowsinessState.INSUFFICIENT_DATA,
         has_face=False,
         face_lost_ms=2400.0,
@@ -113,20 +111,24 @@ def test_card_insufficient_data_explains_face_loss_context() -> None:
     )
     assert lost_closed.title == "NO FACE  2.4s"
     assert lost_closed.lines == ("Lost while eyes were closed",)
-    head_drop = _card(drowsiness_state=DrowsinessState.INSUFFICIENT_DATA, has_face=False, face_lost_after_head_drop=True)
+    head_drop = draw_card(
+        drowsiness_state=DrowsinessState.INSUFFICIENT_DATA, has_face=False, face_lost_after_head_drop=True
+    )
     assert head_drop.lines == ("Lost after head drop",)
-    with_face = _card(drowsiness_state=DrowsinessState.INSUFFICIENT_DATA, has_face=True, primary_reason_text="Occluded")
+    with_face = draw_card(
+        drowsiness_state=DrowsinessState.INSUFFICIENT_DATA, has_face=True, primary_reason_text="Occluded"
+    )
     assert with_face.title == "INSUFFICIENT DATA"
 
 
 def test_card_alert_levels_reasons_and_recovery() -> None:
-    assert _card().title == "NORMAL"
-    assert _card().lines == ("No fatigue indicators",)
+    assert draw_card().title == "NORMAL"
+    assert draw_card().lines == ("No fatigue indicators",)
 
     main = ExplainableReason(ReasonCode.PROLONGED_BLINK, "Sluggish blinks")
     other = ExplainableReason(ReasonCode.MILD_PERCLOS, "Mild PERCLOS 11%")
     ignored = ExplainableReason(ReasonCode.ALERT_NORMAL, "Driver alert")
-    card = _card(
+    card = draw_card(
         alert_state=AlertState.ATTENTION,
         active_reason=main,
         decision_reasons=[main, ignored, other],
@@ -136,7 +138,7 @@ def test_card_alert_levels_reasons_and_recovery() -> None:
     assert card.tag == "severity 1 of 3"
     assert card.lines == ("Sluggish blinks", "also: Mild PERCLOS 11%")
 
-    recovering = _card(alert_state=AlertState.WARNING, is_recovering=True, active_reason=main, recovery_ms=1500.0)
+    recovering = draw_card(alert_state=AlertState.WARNING, is_recovering=True, active_reason=main, recovery_ms=1500.0)
     assert recovering.title == "WARNING  RECOVERING"
     assert recovering.lines[0] == "Keep eyes open for 1.5s to clear the alert"
 
@@ -196,8 +198,9 @@ def test_dashboard_renders_full_session_without_touching_inputs(tmp_path) -> Non
     state = DashboardState()
     try:
         # Uncalibrated
-        res = svc.process_frame(frame, 1000.0, frame_width=1280, frame_height=720,
-                                landmark_result_override=_lm_result(1000.0, ear=0.30))
+        res = svc.process_frame(
+            frame, 1000.0, frame_width=1280, frame_height=720, landmark_result_override=_lm_result(1000.0, ear=0.30)
+        )
         telemetry_before = res.telemetry.to_dict()
         canvas = _render(svc, frame, res, state)
         assert canvas.shape == (DASHBOARD_HEIGHT, DASHBOARD_WIDTH, 3)
@@ -212,13 +215,20 @@ def test_dashboard_renders_full_session_without_touching_inputs(tmp_path) -> Non
         svc.calibration_session.target_samples_per_zone = 22
         ts = 2000.0
         done = False
-        for idx, (yaw, pitch, ear) in enumerate([(0.0, 0.0, 0.30), (20.0, 0.0, 0.28), (-20.0, 0.0, 0.28), (0.0, -11.0, 0.27)]):
+        for idx, (yaw, pitch, ear) in enumerate(
+            [(0.0, 0.0, 0.30), (20.0, 0.0, 0.28), (-20.0, 0.0, 0.28), (0.0, -11.0, 0.27)]
+        ):
             if idx > 0:
                 ts += 2100.0
             for _ in range(26):
                 ts += 40.0
-                res = svc.process_frame(frame, ts, frame_width=1280, frame_height=720,
-                                        landmark_result_override=_lm_result(ts, ear=ear, yaw_deg=yaw, pitch_deg=pitch))
+                res = svc.process_frame(
+                    frame,
+                    ts,
+                    frame_width=1280,
+                    frame_height=720,
+                    landmark_result_override=_lm_result(ts, ear=ear, yaw_deg=yaw, pitch_deg=pitch),
+                )
                 if res.calibration_progress is not None:
                     assert _render(svc, frame, res, state).shape == canvas.shape
                 if res.calibration_status_message is not None:
@@ -233,13 +243,15 @@ def test_dashboard_renders_full_session_without_touching_inputs(tmp_path) -> Non
         svc.alert_manager.reset()
         for _ in range(5):
             ts += 33.0
-            res = svc.process_frame(frame, ts, frame_width=1280, frame_height=720,
-                                    landmark_result_override=_lm_result(ts, ear=0.30))
+            res = svc.process_frame(
+                frame, ts, frame_width=1280, frame_height=720, landmark_result_override=_lm_result(ts, ear=0.30)
+            )
             _render(svc, frame, res, state)
         for _ in range(55):
             ts += 33.0
-            res = svc.process_frame(frame, ts, frame_width=1280, frame_height=720,
-                                    landmark_result_override=_lm_result(ts, ear=0.11))
+            res = svc.process_frame(
+                frame, ts, frame_width=1280, frame_height=720, landmark_result_override=_lm_result(ts, ear=0.11)
+            )
             canvas = _render(svc, frame, res, state)
         assert res.alert_state == AlertState.CRITICAL
         assert state.alerts_raised >= 1
@@ -296,8 +308,9 @@ def test_overlay_layout_is_unchanged_default(tmp_path) -> None:
     svc = _build_service(tmp_path)
     frame = _make_sharp_frame()
     try:
-        res = svc.process_frame(frame, 1000.0, frame_width=1280, frame_height=720,
-                                landmark_result_override=_lm_result(1000.0))
+        res = svc.process_frame(
+            frame, 1000.0, frame_width=1280, frame_height=720, landmark_result_override=_lm_result(1000.0)
+        )
         out = render_monitor_frame(frame=frame, frame_res=res, service=svc, source=SOURCE)
         assert out.shape == frame.shape
     finally:
@@ -324,15 +337,15 @@ def test_dashboard_state_restarts_when_clock_goes_backwards() -> None:
 
 
 def test_long_reason_wraps_instead_of_being_cut() -> None:
-    from backend.app.camera.dashboard_view import _wrap
+    from backend.app.camera.dashboard.drawing import wrap_text
     from backend.app.camera.hud_text import text_width
 
     reason = "Off-road head orientation (gaze proxy) dwell of 3.5s exceeds safety threshold"
-    rows = _wrap(reason, "semibold", 18, 400, max_rows=2)
+    rows = wrap_text(reason, "semibold", 18, 400, max_rows=2)
     assert len(rows) == 2
     assert " ".join(rows) == reason
     assert text_width(rows[0], "semibold", 18) <= 400
-    assert _wrap("Short line", "semibold", 18, 400, max_rows=2) == ["Short line"]
+    assert wrap_text("Short line", "semibold", 18, 400, max_rows=2) == ["Short line"]
 
 
 def test_dashboard_skips_overlay_guide_graphics(tmp_path, monkeypatch) -> None:
@@ -343,19 +356,21 @@ def test_dashboard_skips_overlay_guide_graphics(tmp_path, monkeypatch) -> None:
     svc = _build_service(tmp_path, driver_id="guide_driver")
     frame = _make_sharp_frame()
     try:
-        res = svc.process_frame(frame, 1000.0, frame_width=1280, frame_height=720,
-                                landmark_result_override=_lm_result(1000.0))
+        res = svc.process_frame(
+            frame, 1000.0, frame_width=1280, frame_height=720, landmark_result_override=_lm_result(1000.0)
+        )
         _render(svc, frame, res, DashboardState(), show_position_guide=True)
         assert calls == []
-        render_monitor_frame(frame=frame, frame_res=res, service=svc, source=SOURCE,
-                             options=MonitorViewOptions(show_position_guide=True))
+        render_monitor_frame(
+            frame=frame, frame_res=res, service=svc, source=SOURCE, options=MonitorViewOptions(show_position_guide=True)
+        )
         assert len(calls) == 1
     finally:
         svc.close()
 
 
 def test_driver_cause_text_is_a_fixed_label_per_reason() -> None:
-    from backend.app.camera.dashboard_view import StatusCard
+    from backend.app.camera.dashboard.status import StatusCard
     from backend.app.camera.driver_view import driver_cause_text
     from backend.app.intelligence.reason_codes import ReasonCode
 
@@ -380,10 +395,15 @@ def test_guide_only_asks_to_calibrate_without_a_profile(tmp_path) -> None:
     svc = _build_service(tmp_path)
     frame = _make_sharp_frame()
     try:
-        res = svc.process_frame(frame, 1000.0, frame_width=1280, frame_height=720,
-                                landmark_result_override=_lm_result(1000.0))
-        kwargs = dict(landmark_result=res.landmark, head_pose=res.features.head_pose, quality=res.quality,
-                      camera_mount=svc.camera_mount)
+        res = svc.process_frame(
+            frame, 1000.0, frame_width=1280, frame_height=720, landmark_result_override=_lm_result(1000.0)
+        )
+        kwargs = dict(
+            landmark_result=res.landmark,
+            head_pose=res.features.head_pose,
+            quality=res.quality,
+            camera_mount=svc.camera_mount,
+        )
         uncalibrated = evaluate_camera_position(**kwargs)
         calibrated = evaluate_camera_position(**kwargs, is_calibrated=True)
         if uncalibrated.is_optimal:
@@ -401,8 +421,9 @@ def test_overlay_frames_keep_the_dashboard_session_clock_running(tmp_path) -> No
     state = DashboardState()
     try:
         for ts in (1000.0, 4000.0, 7000.0):
-            res = svc.process_frame(frame, ts, frame_width=1280, frame_height=720,
-                                    landmark_result_override=_lm_result(ts))
+            res = svc.process_frame(
+                frame, ts, frame_width=1280, frame_height=720, landmark_result_override=_lm_result(ts)
+            )
             layout = LAYOUT_OVERLAY if ts < 7000.0 else LAYOUT_DASHBOARD
             _render(svc, frame, res, state, layout=layout)
         # Time spent in the overlay still counts, like the engine's own session totals.
@@ -412,7 +433,8 @@ def test_overlay_frames_keep_the_dashboard_session_clock_running(tmp_path) -> No
 
 
 def test_status_card_stays_drawn_in_a_small_window(tmp_path) -> None:
-    from backend.app.camera.dashboard_view import R_STATUS, _Geo
+    from backend.app.camera.dashboard.drawing import CanvasGeometry
+    from backend.app.camera.dashboard.theme import R_STATUS
 
     svc = _build_service(tmp_path)
     frame = _make_sharp_frame()
@@ -421,27 +443,28 @@ def test_status_card_stays_drawn_in_a_small_window(tmp_path) -> None:
     try:
         frames = []
         for ts in (1000.0, 1300.0):
-            res = svc.process_frame(frame, ts, frame_width=1280, frame_height=720,
-                                    landmark_result_override=_lm_result(ts))
+            res = svc.process_frame(
+                frame, ts, frame_width=1280, frame_height=720, landmark_result_override=_lm_result(ts)
+            )
             frames.append(_render(svc, frame, res, state, canvas_size=size))
-        x1, y1, x2, y2 = _Geo.for_size(size).r(R_STATUS)
+        x1, y1, x2, y2 = CanvasGeometry.for_size(size).r(R_STATUS)
         # Second frame comes from the cached patch: the card must still be there, not flat background.
-        assert float(frames[1][y1 + 5:y2 - 5, x1 + 5:x2 - 5].std()) > 20.0
+        assert float(frames[1][y1 + 5 : y2 - 5, x1 + 5 : x2 - 5].std()) > 20.0
     finally:
         svc.close()
 
 
 def test_camera_label_is_short_and_never_shows_stream_credentials() -> None:
-    from backend.app.camera.dashboard_view import _source_label
+    from backend.app.camera.dashboard.video_tile import source_label
 
-    assert _source_label("phone:http://127.0.0.1:8080/video") == "phone 127.0.0.1:8080"
-    assert _source_label("http://192.168.0.135:4747/video") == "stream 192.168.0.135:4747"
-    assert _source_label("rtsp://user:secret@10.0.0.2:554/live") == "stream 10.0.0.2:554"
-    assert _source_label("0") == "camera 0"
+    assert source_label("phone:http://127.0.0.1:8080/video") == "phone 127.0.0.1:8080"
+    assert source_label("http://192.168.0.135:4747/video") == "stream 192.168.0.135:4747"
+    assert source_label("rtsp://user:secret@10.0.0.2:554/live") == "stream 10.0.0.2:554"
+    assert source_label("0") == "camera 0"
 
 
 def test_standby_screen_shows_ready_then_paused(tmp_path) -> None:
-    from backend.app.camera.dashboard_view import AMBER, CYAN
+    from backend.app.camera.dashboard.theme import AMBER, CYAN
     from backend.app.camera.standby_view import render_standby_frame
 
     svc = _build_service(tmp_path)
@@ -466,16 +489,22 @@ def test_paused_time_is_not_session_time(tmp_path) -> None:
     state = DashboardState()
     try:
         for ts in (1000.0, 4000.0):
-            state.update(svc.process_frame(frame, ts, frame_width=1280, frame_height=720,
-                                           landmark_result_override=_lm_result(ts)))
+            state.update(
+                svc.process_frame(
+                    frame, ts, frame_width=1280, frame_height=720, landmark_result_override=_lm_result(ts)
+                )
+            )
         assert state.session_clock_s() == 3.0
         state.pause()
         svc.pause_monitoring()
         svc.resume_monitoring()
         # 56 s later (paused): the clock continues from 3.0, not 59.0.
         for ts, expected in ((60000.0, 3.0), (61000.0, 4.0)):
-            state.update(svc.process_frame(frame, ts, frame_width=1280, frame_height=720,
-                                           landmark_result_override=_lm_result(ts)))
+            state.update(
+                svc.process_frame(
+                    frame, ts, frame_width=1280, frame_height=720, landmark_result_override=_lm_result(ts)
+                )
+            )
             assert state.session_clock_s() == expected
     finally:
         svc.close()

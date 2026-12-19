@@ -13,12 +13,12 @@
 
 import {
   BlinkClassification,
-  DecisionResult,
+  type DecisionResult,
   DrowsinessState,
-  ExplainableReason,
+  type ExplainableReason,
   OperationalState,
   ReasonCode,
-  TemporalMetrics,
+  type TemporalMetrics,
 } from "./types";
 
 export type SensitivityLevel = "RELAXED" | "STANDARD" | "HIGH";
@@ -316,15 +316,12 @@ export class DecisionEngine {
     return null;
   }
 
-  public evaluate(
-    metrics: TemporalMetrics,
-    confidence?: ConfidenceAssessment
-  ): DecisionResult {
+  public evaluate(metrics: TemporalMetrics, confidence?: ConfidenceAssessment): DecisionResult {
     const tsMs = metrics.timestampMs;
     const reasons: ExplainableReason[] = [];
 
     const conf: ConfidenceAssessment = confidence ?? {
-      overallConfidence: 0.90,
+      overallConfidence: 0.9,
       ocularViable: true,
       headPoseViable: true,
       yawnViable: true,
@@ -430,7 +427,8 @@ export class DecisionEngine {
       this._historicalReason = null;
       const primary: ExplainableReason = {
         code: ReasonCode.CALIBRATION_REQUIRED,
-        message: "Personalised 4-Zone calibration is required before drowsiness monitoring activates",
+        message:
+          "Personalised 4-Zone calibration is required before drowsiness monitoring activates",
       };
       this.currentState = DrowsinessState.INSUFFICIENT_DATA;
       return this._buildResult(
@@ -478,7 +476,7 @@ export class DecisionEngine {
           ? `Driver face not detected for ${metrics.faceLostDurationMs.toFixed(0)}ms`
           : `Sensor reliability degraded for ${sensorUnreliableDurationMs.toFixed(0)}ms`,
         metricValue: isProlongedFaceLoss ? metrics.faceLostDurationMs : conf.overallConfidence,
-        threshold: isProlongedFaceLoss ? this.faceLossGraceMs : 0.50,
+        threshold: isProlongedFaceLoss ? this.faceLossGraceMs : 0.5,
       };
       reasons.push(primary);
       this.currentState = candidateState;
@@ -581,12 +579,18 @@ export class DecisionEngine {
       // Mean-duration path over non-microsleep blinks (microsleeps have their own rules).
       let shortN = metrics.blinkCountExclMicrosleep60s;
       let shortMean = metrics.meanBlinkDurationExclMicrosleepMs60s;
-      if (shortN === undefined || shortN === null || shortMean === undefined || shortMean === null) {
+      if (
+        shortN === undefined ||
+        shortN === null ||
+        shortMean === undefined ||
+        shortMean === null
+      ) {
         shortN = metrics.blinkCount60s;
         shortMean = metrics.meanBlinkDurationMs60s;
       }
       if (
-        (prolongedN >= this.prolongedBlinkMinCount && prolongedFrac >= this.prolongedBlinkMinFraction) ||
+        (prolongedN >= this.prolongedBlinkMinCount &&
+          prolongedFrac >= this.prolongedBlinkMinFraction) ||
         (shortMean >= this.prolongedBlinkThresholdMs && shortN >= 3)
       ) {
         candidateState = DrowsinessState.DROWSINESS_WARNING;
@@ -629,8 +633,17 @@ export class DecisionEngine {
     }
 
     // Tier 1: ATTENTION
-    if (candidateState !== DrowsinessState.CRITICAL_WARNING && candidateState !== DrowsinessState.DROWSINESS_WARNING) {
-      if (conf.headPoseViable && !conf.ocularViable && metrics.downwardDwellMs > 2000.0) {
+    if (
+      candidateState !== DrowsinessState.CRITICAL_WARNING &&
+      candidateState !== DrowsinessState.DROWSINESS_WARNING
+    ) {
+      if (
+        conf.headPoseViable &&
+        !conf.ocularViable &&
+        // Verified-open eyes are observable even when slow frames break blink timing.
+        metrics.isEyeClosed !== false &&
+        metrics.downwardDwellMs > 2000.0
+      ) {
         candidateState = DrowsinessState.ATTENTION;
         reasons.push({
           code: ReasonCode.SUSPECTED_HEAD_SLUMP,
@@ -703,6 +716,16 @@ export class DecisionEngine {
       });
     }
 
+    if (metrics.isLowFrameRate) {
+      const intervalMs = metrics.frameIntervalMs ?? 0.0;
+      reasons.push({
+        code: ReasonCode.LOW_FRAME_RATE,
+        message: `Camera frame rate too low (${intervalMs.toFixed(0)}ms between frames); short blinks cannot be measured`,
+        metricValue: intervalMs,
+        threshold: this.maxSamplingGapMs,
+      });
+    }
+
     // Tier 0: NORMAL
     if (candidateState === DrowsinessState.NORMAL && reasons.length === 0) {
       reasons.push({
@@ -743,7 +766,9 @@ export class DecisionEngine {
       candidateSev = currentSev;
     }
     const candidatePrimaryReason = reasons[0] || null;
-    const candidateHasOcularReason = reasons.some((r) => DecisionEngine.OCULAR_REASON_CODES.has(r.code));
+    const candidateHasOcularReason = reasons.some((r) =>
+      DecisionEngine.OCULAR_REASON_CODES.has(r.code)
+    );
 
     if (candidateSev > 0 && candidatePrimaryReason !== null) {
       this._lastElevatedReason = candidatePrimaryReason;
@@ -893,7 +918,8 @@ export class DecisionEngine {
       primaryReason.code === ReasonCode.ALERT_NORMAL ||
       primaryReason.code === ReasonCode.MIRROR_CHECK_CONTEXT ||
       primaryReason.code === ReasonCode.DASHBOARD_CHECK_CONTEXT ||
-      primaryReason.code === ReasonCode.OCULAR_UNAVAILABLE;
+      primaryReason.code === ReasonCode.OCULAR_UNAVAILABLE ||
+      primaryReason.code === ReasonCode.LOW_FRAME_RATE;
     if (DecisionEngine.SEVERITY_MAP[this.currentState] > candidateSev && isNominalOrContext) {
       // During hysteresis cooldown hold, retain the most recent elevated reason
       // (falling back to historical alert reason) rather than emitting a nominal or
@@ -916,7 +942,7 @@ export class DecisionEngine {
       // Face-loss escalation (Fix 2) reaches here with the face still missing.
       // DEGRADED once the eyes have been unmeasurable past the sensor-fault grace, so a single
       // bad frame does not flicker the state.
-      isFaceLost || ocularUnavailableMs >= this.sensorUnreliableGraceMs
+      isFaceLost || metrics.isLowFrameRate || ocularUnavailableMs >= this.sensorUnreliableGraceMs
         ? OperationalState.DEGRADED
         : OperationalState.MONITORING_ACTIVE
     );

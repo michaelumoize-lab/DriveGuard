@@ -116,14 +116,8 @@ export function usePwaInstall(): UsePwaInstallResult {
 }
 
 export function PwaInstallBanner() {
-  const {
-    canInstallPrompt,
-    isIosSafari,
-    isStandalone,
-    isDismissed,
-    promptInstall,
-    dismissPrompt,
-  } = usePwaInstall();
+  const { canInstallPrompt, isIosSafari, isStandalone, isDismissed, promptInstall, dismissPrompt } =
+    usePwaInstall();
 
   if (isStandalone || isDismissed || (!canInstallPrompt && !isIosSafari)) {
     return null;
@@ -150,10 +144,11 @@ export function PwaInstallBanner() {
               </p>
             ) : (
               <p className="text-muted-foreground leading-relaxed text-pretty">
-                In Safari, tap <Share className="inline size-3.5 mx-0.5 text-foreground" aria-hidden="true" />
+                In Safari, tap{" "}
+                <Share className="inline size-3.5 mx-0.5 text-foreground" aria-hidden="true" />
                 <strong className="text-foreground">Share</strong> then{" "}
-                <strong className="text-foreground">Add to Home Screen</strong>. Camera
-                monitoring runs only while DriveGuard is open in the foreground.
+                <strong className="text-foreground">Add to Home Screen</strong>. Camera monitoring
+                runs only while DriveGuard is open in the foreground.
               </p>
             )}
           </div>

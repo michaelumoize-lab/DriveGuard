@@ -77,9 +77,10 @@ export function SessionReplayTimeline({
     return alerts
       .map((alert) => {
         const createdMs = new Date(alert.createdAt).getTime();
-        const rawOffsetSec = Number.isFinite(createdMs) && Number.isFinite(startMs)
-          ? Math.max(0, Math.round((createdMs - startMs) / 1000))
-          : 0;
+        const rawOffsetSec =
+          Number.isFinite(createdMs) && Number.isFinite(startMs)
+            ? Math.max(0, Math.round((createdMs - startMs) / 1000))
+            : 0;
         const offsetSec =
           durationSeconds > 0 ? Math.min(rawOffsetSec, durationSeconds) : rawOffsetSec;
         return {
@@ -98,12 +99,8 @@ export function SessionReplayTimeline({
     return Math.max(maxOffset, 60);
   }, [durationSeconds, enrichedAlerts]);
 
-  const [selectedId, setSelectedId] = useState<string | null>(
-    enrichedAlerts[0]?.id ?? null
-  );
-  const [playheadSec, setPlayheadSec] = useState<number>(
-    enrichedAlerts[0]?.offsetSec ?? 0
-  );
+  const [selectedId, setSelectedId] = useState<string | null>(enrichedAlerts[0]?.id ?? null);
+  const [playheadSec, setPlayheadSec] = useState<number>(enrichedAlerts[0]?.offsetSec ?? 0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<1 | 2 | 4>(2);
   const [chartMode, setChartMode] = useState<"fatigue" | "ear">("fatigue");
@@ -282,7 +279,10 @@ export function SessionReplayTimeline({
               />
               {/* Alert Pins */}
               {enrichedAlerts.map((alert) => {
-                const leftPct = Math.min(99, Math.max(1, (alert.offsetSec / effectiveDuration) * 100));
+                const leftPct = Math.min(
+                  99,
+                  Math.max(1, (alert.offsetSec / effectiveDuration) * 100)
+                );
                 const isSelected = selectedAlert?.id === alert.id;
                 const isCritical = alert.severity === "CRITICAL";
                 return (
@@ -518,7 +518,11 @@ export function SessionReplayTimeline({
             {selectedAlert && (
               <CardDescription className="text-xs">
                 Recorded at{" "}
-                <FormattedTimestamp date={selectedAlert.createdAt} mode="datetime" showSeconds={true} />
+                <FormattedTimestamp
+                  date={selectedAlert.createdAt}
+                  mode="datetime"
+                  showSeconds={true}
+                />
               </CardDescription>
             )}
           </CardHeader>

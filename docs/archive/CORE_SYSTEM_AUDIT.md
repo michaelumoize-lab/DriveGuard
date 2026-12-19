@@ -1,10 +1,13 @@
 # DriveGuard — Comprehensive Core System Audit Report
 
+> **Archived.** Kept as a record of its date; file names, numbers and plans may be out of date.
+> Current documents are listed in [the documentation index](../README.md).
+
 **Project:** DriveGuard — Personalized AI Driver Drowsiness Detection System  
 **Branch:** `core-engine`  
 **Audit Date:** 2026-11-20  
 **Audit Mode:** Strictly Read-Only (inspection, verification, and test execution only)  
-**Overall Verdict:** **FAIL** *(at initial audit — all 28 findings subsequently remediated and verified in [docs/CORE_AUDIT_REMEDIATION.md](./CORE_AUDIT_REMEDIATION.md); 668/668 automated tests passing)*
+**Overall Verdict:** **FAIL** *(at initial audit — all 28 findings subsequently remediated and verified in `docs/CORE_AUDIT_REMEDIATION.md` (no longer in the repository); 668/668 automated tests passing)*
 
 ---
 

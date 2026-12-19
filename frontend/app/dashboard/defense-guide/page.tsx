@@ -1,13 +1,12 @@
 import React from "react";
 import Link from "next/link";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Sparkles, Brain, Layers } from "lucide-react";
 
 // Answers are grounded in the Graduation Project I report (EUL, January 2026) and the
@@ -124,8 +123,8 @@ export default function DefenseGuidePage() {
           Defense guide: design decisions and honest limits
         </h1>
         <p className="text-sm text-muted-foreground max-w-3xl leading-relaxed">
-          Answers to the questions examiners usually ask, based on the Graduation Project I report and the current
-          code.
+          Answers to the questions examiners usually ask, based on the Graduation Project I report
+          and the current code.
         </p>
       </div>
 
@@ -133,10 +132,11 @@ export default function DefenseGuidePage() {
       <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5 flex items-start gap-3">
         <Layers className="size-4 text-sky-500 shrink-0 mt-0.5" />
         <p className="text-xs text-muted-foreground leading-relaxed">
-          <strong className="text-foreground">What runs today:</strong> live monitoring is rule-based in{" "}
-          <span className="font-mono text-foreground">GEOMETRIC_AUTHORITATIVE</span> mode in both the browser engine and
-          the Python engine, with no neural classifier making decisions. Older MobileNetV3 experiments are research
-          history only, and the ESP32 alert unit is shown in a simulated console, not as live hardware.
+          <strong className="text-foreground">What runs today:</strong> live monitoring is
+          rule-based in <span className="font-mono text-foreground">GEOMETRIC_AUTHORITATIVE</span>{" "}
+          mode in both the browser engine and the Python engine, with no neural classifier making
+          decisions. Older MobileNetV3 experiments are research history only, and the ESP32 alert
+          unit is shown in a simulated console, not as live hardware.
         </p>
       </div>
 
@@ -147,15 +147,19 @@ export default function DefenseGuidePage() {
           <span>The classic critique</span>
         </div>
         <blockquote className="border-l-2 border-primary/60 pl-3 italic text-foreground text-sm font-medium">
-          &quot;All you did was use MediaPipe and put an `if (EAR &lt; 0.2)` on it. Where is your contribution?&quot;
+          &quot;All you did was use MediaPipe and put an `if (EAR &lt; 0.2)` on it. Where is your
+          contribution?&quot;
         </blockquote>
         <p className="text-xs text-muted-foreground leading-relaxed pt-1">
-          The contribution isn&apos;t the face tracker. It&apos;s solving the four problems that make low-cost detectors
-          fail in a real car:
+          The contribution isn&apos;t the face tracker. It&apos;s solving the four problems that
+          make low-cost detectors fail in a real car:
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
           {CONTRIBUTIONS.map((c) => (
-            <div key={c.title} className="p-3 rounded-lg bg-card/60 border border-border/80 space-y-1">
+            <div
+              key={c.title}
+              className="p-3 rounded-lg bg-card/60 border border-border/80 space-y-1"
+            >
               <span className={`font-bold text-xs font-mono block ${c.tone}`}>{c.title}</span>
               <span className="text-xs leading-relaxed text-muted-foreground block">{c.body}</span>
             </div>
@@ -174,7 +178,11 @@ export default function DefenseGuidePage() {
         <CardContent className="p-4 sm:p-5">
           <Accordion type="single" collapsible className="w-full space-y-3">
             {QUESTIONS.map((item, i) => (
-              <AccordionItem key={item.q} value={`q${i + 1}`} className="border border-border/80 rounded-xl px-4 py-1">
+              <AccordionItem
+                key={item.q}
+                value={`q${i + 1}`}
+                className="border border-border/80 rounded-xl px-4 py-1"
+              >
                 <AccordionTrigger className="text-sm font-semibold text-left hover:no-underline py-2.5">
                   Q{i + 1}: &ldquo;{item.q}&rdquo;
                 </AccordionTrigger>
@@ -184,7 +192,10 @@ export default function DefenseGuidePage() {
                   ))}
                   {"link" in item && (
                     <p>
-                      <Link href={item.link.href} className="font-medium text-primary underline-offset-4 hover:underline">
+                      <Link
+                        href={item.link.href}
+                        className="font-medium text-primary underline-offset-4 hover:underline"
+                      >
                         {item.link.label}
                       </Link>
                     </p>

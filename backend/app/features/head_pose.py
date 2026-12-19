@@ -43,9 +43,9 @@ DriveGuard — Head Pose Estimation & Cockpit Zone Classifier (Phase 5).
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from enum import Enum
-import math
 from typing import Optional, Sequence, Tuple, Union
 
 import cv2
@@ -56,12 +56,15 @@ from backend.app.vision.face_landmarker import NormalizedLandmark
 
 class PoseZone(str, Enum):
     """Discrete driver cockpit orientation zones (head-pose proxy, not direct iris gaze vector)."""
-    CENTER = "CENTER"              # Forward road view (primary driving orientation)
-    LEFT_MIRROR = "LEFT_MIRROR"    # Head turned towards driver's side mirror (yaw >= +14°)
+
+    CENTER = "CENTER"  # Forward road view (primary driving orientation)
+    LEFT_MIRROR = "LEFT_MIRROR"  # Head turned towards driver's side mirror (yaw >= +14°)
     RIGHT_MIRROR = "RIGHT_MIRROR"  # Head turned towards center/passenger mirror (yaw <= -14°)
-    DASHBOARD = "DASHBOARD"        # Head tilted downward towards instruments (pitch <= -9° within forward cone)
-    OUT_OF_BOUNDS = "OUT_OF_BOUNDS"# Extreme head turn or tilt outside normal cabin view (|yaw| > 50° or |pitch| > 38°)
-    UNKNOWN = "UNKNOWN"            # Invalid pose, tracking loss, insufficient landmarks, or PnP failure
+    DASHBOARD = "DASHBOARD"  # Head tilted downward towards instruments (pitch <= -9° within forward cone)
+    OUT_OF_BOUNDS = (
+        "OUT_OF_BOUNDS"  # Extreme head turn or tilt outside normal cabin view (|yaw| > 50° or |pitch| > 38°)
+    )
+    UNKNOWN = "UNKNOWN"  # Invalid pose, tracking loss, insufficient landmarks, or PnP failure
 
 
 # Canonical 3D anthropometric facial model points (in mm, centered at nose tip)
@@ -71,14 +74,14 @@ class PoseZone(str, Enum):
 # Z: sagittal depth (+Z = recessed away from camera lens into skull, 0 = nose tip)
 CANONICAL_3D_FACE_POINTS = np.array(
     [
-        (0.0, 0.0, 0.0),          # Nose tip (idx 1)
-        (0.0, 63.6, 12.5),        # Chin (idx 152)
-        (-43.3, -32.7, 26.0),     # Right eye outer corner in mirrored / left in canonical (idx 33)
-        (43.3, -32.7, 26.0),      # Left eye outer corner in mirrored / right in canonical (idx 263)
-        (-28.9, 28.9, 24.1),      # Right mouth corner in mirrored (idx 61)
-        (28.9, 28.9, 24.1),      # Left mouth corner in mirrored (idx 291)
-        (0.0, -31.0, 22.0),       # Sellion / nose bridge between eyes (idx 6)
-        (0.0, -68.0, 35.0),       # Glabella / lower forehead midpoint (idx 10)
+        (0.0, 0.0, 0.0),  # Nose tip (idx 1)
+        (0.0, 63.6, 12.5),  # Chin (idx 152)
+        (-43.3, -32.7, 26.0),  # Right eye outer corner in mirrored / left in canonical (idx 33)
+        (43.3, -32.7, 26.0),  # Left eye outer corner in mirrored / right in canonical (idx 263)
+        (-28.9, 28.9, 24.1),  # Right mouth corner in mirrored (idx 61)
+        (28.9, 28.9, 24.1),  # Left mouth corner in mirrored (idx 291)
+        (0.0, -31.0, 22.0),  # Sellion / nose bridge between eyes (idx 6)
+        (0.0, -68.0, 35.0),  # Glabella / lower forehead midpoint (idx 10)
     ],
     dtype=np.float64,
 )
@@ -150,11 +153,11 @@ def _estimate_2d_profile_fallback_yaw(
     if len(image_pts) < len(SOLVEPNP_LANDMARK_INDICES):
         return None
 
-    nose_pt = image_pts[0]       # idx 1: nose tip
-    chin_pt = image_pts[1]       # idx 152: chin
-    left_eye_pt = image_pts[2]   # idx 33: left outer corner (image-left)
+    nose_pt = image_pts[0]  # idx 1: nose tip
+    chin_pt = image_pts[1]  # idx 152: chin
+    left_eye_pt = image_pts[2]  # idx 33: left outer corner (image-left)
     right_eye_pt = image_pts[3]  # idx 263: right outer corner (image-right)
-    sellion_pt = image_pts[6]    # idx 6: sellion / nose bridge
+    sellion_pt = image_pts[6]  # idx 6: sellion / nose bridge
 
     # 1. Finite coordinate & vertical anatomical ordering check
     if not (
@@ -225,15 +228,16 @@ class HeadPoseResult:
     """
     Structured 6-DoF head pose estimation result.
     """
-    pitch_deg: float            # Positive = tilting back/up, Negative = nodding down
-    yaw_deg: float              # Positive = turned to driver's left, Negative = turned to right
-    roll_deg: float             # Positive = tilted toward right shoulder, Negative = left shoulder
+
+    pitch_deg: float  # Positive = tilting back/up, Negative = nodding down
+    yaw_deg: float  # Positive = turned to driver's left, Negative = turned to right
+    roll_deg: float  # Positive = tilted toward right shoulder, Negative = left shoulder
     zone: PoseZone
-    is_looking_away: bool       # True if driver is actively looking away from road (False on tracking loss)
-    is_valid: bool              # True if solvePnP converged with valid orthogonal rotation matrix
+    is_looking_away: bool  # True if driver is actively looking away from road (False on tracking loss)
+    is_valid: bool  # True if solvePnP converged with valid orthogonal rotation matrix
     rel_pitch_deg: float = 0.0  # Pitch relative to calibrated neutral posture
-    rel_yaw_deg: float = 0.0    # Yaw relative to calibrated neutral posture
-    rel_roll_deg: float = 0.0   # Roll relative to calibrated neutral posture
+    rel_yaw_deg: float = 0.0  # Yaw relative to calibrated neutral posture
+    rel_roll_deg: float = 0.0  # Roll relative to calibrated neutral posture
     rot_mat: Optional[np.ndarray] = None  # 3x3 orthonormal rotation matrix
 
 
@@ -763,7 +767,9 @@ def estimate_head_pose(
                             d_ref_px,
                         )
                         proj_rigid_ref, _ = cv2.projectPoints(rigid_3d, rvec_ref, tvec_ref, camera_matrix, dist_coeffs)
-                        rigid_mean_ref = float(np.mean(np.linalg.norm(rigid_2d - proj_rigid_ref.reshape(-1, 2), axis=1)))
+                        rigid_mean_ref = float(
+                            np.mean(np.linalg.norm(rigid_2d - proj_rigid_ref.reshape(-1, 2), axis=1))
+                        )
                         if ref_valid and rigid_mean_ref <= mean_res * 1.20:
                             rvec, tvec = rvec_ref, tvec_ref
             except (cv2.error, ValueError):
@@ -771,7 +777,7 @@ def estimate_head_pose(
 
     if matrix_rot is None and (not primary_success or rvec is None or tvec is None):
         # Fallback: Iterative Levenberg-Marquardt solver over all available points
-        pts_3d = CANONICAL_3D_FACE_POINTS[:len(image_pts)]
+        pts_3d = CANONICAL_3D_FACE_POINTS[: len(image_pts)]
         try:
             fallback_ok, rvec_cand, tvec_cand = cv2.solvePnP(
                 pts_3d,

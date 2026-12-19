@@ -9,7 +9,7 @@
  * are NOT evidence about real-world performance and must never be reported as such.
  */
 
-import { LabelSegment, LabelName } from "./labels";
+import { type LabelSegment, type LabelName } from "./labels";
 import type { ReplayInputRow } from "./replay";
 
 export interface TimelineStep {
@@ -39,7 +39,8 @@ export const GAP_AFTER_YAWN_S = 40;
  */
 export function standardProtocolTimeline(): TimelineStep[] {
   const s: TimelineStep[] = [];
-  const gap = (sec: number) => s.push(step("NORMAL_DRIVING", sec, "look at the road, blink naturally"));
+  const gap = (sec: number) =>
+    s.push(step("NORMAL_DRIVING", sec, "look at the road, blink naturally"));
 
   s.push(step("SYNC_RIGHT_MIRROR", 3, "sync cue: hold a look at the RIGHT mirror for 3 s"));
   gap(60);
@@ -69,7 +70,9 @@ export function standardProtocolTimeline(): TimelineStep[] {
   }
 
   for (let rep = 1; rep <= 2; rep++) {
-    s.push(step("LOOK_AWAY", 5, `look down at the phone / passenger footwell for 5 s (rep ${rep})`));
+    s.push(
+      step("LOOK_AWAY", 5, `look down at the phone / passenger footwell for 5 s (rep ${rep})`)
+    );
     gap(GAP_AFTER_OTHER_EVENT_S);
   }
 
@@ -93,7 +96,8 @@ export function timelineToLabels(timeline: TimelineStep[], startS = 0): LabelSeg
 
 export function labelsToCsv(labels: LabelSegment[]): string {
   const lines = ["start_s,end_s,label,note"];
-  for (const l of labels) lines.push(`${l.startS},${l.endS},${l.label},${l.note.replace(/,/g, ";")}`);
+  for (const l of labels)
+    lines.push(`${l.startS},${l.endS},${l.label},${l.note.replace(/,/g, ";")}`);
   return lines.join("\n") + "\n";
 }
 

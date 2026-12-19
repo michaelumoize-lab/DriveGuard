@@ -42,12 +42,7 @@ export function LandingMediaSlot({
   const asset = LANDING_MEDIA[slot];
 
   return (
-    <div
-      className={cn(
-        "relative overflow-hidden bg-[#121513] text-[#F5F3EC]",
-        className
-      )}
-    >
+    <div className={cn("relative overflow-hidden bg-[#121513] text-[#F5F3EC]", className)}>
       {/* Subtle optical camera sensor depth surface */}
       <div
         aria-hidden="true"

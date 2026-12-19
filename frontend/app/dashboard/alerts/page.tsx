@@ -81,10 +81,7 @@ export default async function AlertsPage({ searchParams }: AlertsPageProps) {
           <Badge variant="destructive" className="text-xs font-mono">
             {criticalCount} Critical
           </Badge>
-          <DataExportButton
-            data={exportRecords}
-            filenamePrefix="driveguard_alerts"
-          />
+          <DataExportButton data={exportRecords} filenamePrefix="driveguard_alerts" />
         </div>
       </div>
 
@@ -92,7 +89,8 @@ export default async function AlertsPage({ searchParams }: AlertsPageProps) {
         <CardHeader>
           <CardTitle className="text-lg">Recorded Alert Events</CardTitle>
           <CardDescription>
-            Showing safety interventions detected during your driving sessions. Hover any reason badge for its kinematic threshold explanation.
+            Showing safety interventions detected during your driving sessions. Hover any reason
+            badge for its kinematic threshold explanation.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -101,10 +99,7 @@ export default async function AlertsPage({ searchParams }: AlertsPageProps) {
               No drowsiness alerts recorded. The driver has maintained alert state!
             </div>
           ) : (
-            <AlertsTableInteractive
-              alerts={alerts}
-              initialSeverity={severityFilter}
-            />
+            <AlertsTableInteractive alerts={alerts} initialSeverity={severityFilter} />
           )}
         </CardContent>
       </Card>

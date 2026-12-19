@@ -21,10 +21,10 @@ import { DecisionEngine } from "../lib/ai/decision-engine";
 import { ConfidenceTier } from "../lib/ai/confidence";
 import {
   DrowsinessState,
-  NormalizedLandmark,
+  type NormalizedLandmark,
   PoseZone,
   ReasonCode,
-  TemporalMetrics,
+  type TemporalMetrics,
 } from "../lib/ai/types";
 import { DriveGuardAudioEngine } from "../lib/audio/audio-engine";
 
@@ -48,10 +48,22 @@ function makeDummyLandmarks(): NormalizedLandmark[] {
  */
 function packColumnMajor4x4(R: number[][], tx: number, ty: number, tz: number): Float32Array {
   return new Float32Array([
-    R[0][0], R[1][0], R[2][0], 0,
-    R[0][1], R[1][1], R[2][1], 0,
-    R[0][2], R[1][2], R[2][2], 0,
-    tx,      ty,      tz,      1,
+    R[0][0],
+    R[1][0],
+    R[2][0],
+    0,
+    R[0][1],
+    R[1][1],
+    R[2][1],
+    0,
+    R[0][2],
+    R[1][2],
+    R[2][2],
+    0,
+    tx,
+    ty,
+    tz,
+    1,
   ]);
 }
 
@@ -61,10 +73,22 @@ function packColumnMajor4x4(R: number[][], tx: number, ty: number, tz: number): 
  */
 function packRowMajor4x4(R: number[][], tx: number, ty: number, tz: number): Float32Array {
   return new Float32Array([
-    R[0][0], R[0][1], R[0][2], tx,
-    R[1][0], R[1][1], R[1][2], ty,
-    R[2][0], R[2][1], R[2][2], tz,
-    0,       0,       0,       1,
+    R[0][0],
+    R[0][1],
+    R[0][2],
+    tx,
+    R[1][0],
+    R[1][1],
+    R[1][2],
+    ty,
+    R[2][0],
+    R[2][1],
+    R[2][2],
+    tz,
+    0,
+    0,
+    0,
+    1,
   ]);
 }
 
@@ -108,7 +132,11 @@ function rotZ(deg: number): number[][] {
 test("1. OpenGL -> OpenCV conjugation preserves SO(3) orthogonality and det=+1", () => {
   const R_gl = rotY(-25);
   const R_cv = convertOpenGLRotationToOpenCV(R_gl);
-  assert.equal(isValidRotationMatrix(R_cv, 1e-6), true, "Conjugated matrix must remain valid SO(3)");
+  assert.equal(
+    isValidRotationMatrix(R_cv, 1e-6),
+    true,
+    "Conjugated matrix must remain valid SO(3)"
+  );
 });
 
 test("2. Browser AI OpenGL matrix: driver looking RIGHT 25° yields yaw ≈ -25° & RIGHT_MIRROR", () => {
@@ -223,24 +251,32 @@ test("7. DriveGuardAudioEngine.resetSilent() stops the CRITICAL siren and makes 
 });
 
 test("8. UnifiedLiveMonitor gates audio behind isMonitoringAudioAllowedRef and calls resetSilent() on teardown", () => {
-  const src = fs.readFileSync(
-    path.resolve(__dirname, "../components/monitor/unified-live-monitor.tsx"),
-    "utf-8"
-  );
+  const read = (rel: string) => fs.readFileSync(path.resolve(__dirname, rel), "utf-8");
+  const src = read("../components/monitor/unified-live-monitor.tsx");
+  const actions = read("../hooks/use-monitor-session-actions.ts");
+  const flush = read("../hooks/use-session-flush.ts");
 
   assert.ok(
     src.includes("const isMonitoringAudioAllowedRef = useRef<boolean>(false);"),
     "UnifiedLiveMonitor must track isMonitoringAudioAllowedRef"
   );
   assert.ok(
-    src.includes("audioEngineRef.current?.resetSilent();"),
-    "Unmount cleanup must call audioEngineRef.current?.resetSilent() via ref (never stale closure)"
+    /= latestRef\.current;\s*isMonitoringAudioAllowedRef\.current = false;\s*audioEngine\?\.resetSilent\(\);/.test(
+      flush
+    ),
+    "Unmount cleanup must silence the latest audio engine, read through a ref (never stale closure)"
   );
-  const resetSilentCalls = (src.match(/\.resetSilent\(\)/g) || []).length;
-  assert.ok(
-    resetSilentCalls >= 5,
-    `Expected resetSilent() across stop/pause/switch/start/unmount (>=5 calls), found ${resetSilentCalls}`
+  assert.match(
+    actions,
+    /silenceAudio = useCallback\(\(\) => \{\s*isMonitoringAudioAllowedRef\.current = false;\s*audioEngine\?\.resetSilent\(\);/
   );
+  const silenceCalls = (actions.match(/^\s*silenceAudio\(\);/gm) || []).length;
+  assert.equal(
+    silenceCalls,
+    5,
+    "start once, stop twice, engine switch twice (before and after teardown)"
+  );
+  assert.match(src, /\.resetSilent\(\)/, "Pause must silence the alarm");
 });
 
 // ---------------------------------------------------------------------------
@@ -273,7 +309,10 @@ test("9. Local Python hook preserves status poller during WS reconnect and expos
 
 test("10. DecisionEngine cooldown retains elevated reason over DASHBOARD_CHECK_CONTEXT and prefers recent warning reason on step-down", () => {
   const de = new DecisionEngine();
-  const baseMetrics = (tsMs: number, overrides: Partial<TemporalMetrics> = {}): TemporalMetrics => ({
+  const baseMetrics = (
+    tsMs: number,
+    overrides: Partial<TemporalMetrics> = {}
+  ): TemporalMetrics => ({
     timestampMs: tsMs,
     activeClosureDurationMs: 0,
     activeOffRoadDwellMs: 0,
@@ -315,7 +354,11 @@ test("10. DecisionEngine cooldown retains elevated reason over DASHBOARD_CHECK_C
 
   // 1. Trigger CRITICAL via NODDING_MICROSLEEP at t=1000ms
   const rCrit = de.evaluate(
-    baseMetrics(1000, { isNoddingMicrosleep: true, activeClosureDurationMs: 600, isEyeClosed: true }),
+    baseMetrics(1000, {
+      isNoddingMicrosleep: true,
+      activeClosureDurationMs: 600,
+      isEyeClosed: true,
+    }),
     goodConf
   );
   assert.equal(rCrit.state, DrowsinessState.CRITICAL_WARNING);
@@ -379,7 +422,9 @@ for (const t of tests) {
   }
 }
 
-console.log(`\nLive-Testing Fixes Regression Summary: ${passed}/${tests.length} passed, ${failed} failed.`);
+console.log(
+  `\nLive-Testing Fixes Regression Summary: ${passed}/${tests.length} passed, ${failed} failed.`
+);
 if (failed > 0) {
   process.exit(1);
 }

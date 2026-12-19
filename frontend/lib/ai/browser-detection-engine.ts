@@ -14,44 +14,37 @@
 
 import type { OpticalFrameQuality } from "@/types/camera";
 import type { MonitorDisplayMetrics } from "@/types/telemetry";
-import {
-  AlertStateManager,
-  AlertTransition,
-  ManagedAlertState,
-} from "./alert-state-manager";
+import { AlertStateManager, type AlertTransition, ManagedAlertState } from "./alert-state-manager";
 import {
   browserProfileStore,
-  BrowserProfileStore,
-  ProfileSyncOutcome,
+  type BrowserProfileStore,
+  type ProfileSyncOutcome,
 } from "./browser-profile-store";
 import { SignalConfidenceEvaluator } from "./confidence";
-import { DecisionEngine, SensitivityLevel } from "./decision-engine";
+import { DecisionEngine, type SensitivityLevel } from "./decision-engine";
 import { DriverFeatureExtractor } from "./feature-extractor";
 import { MediaPipeService } from "./mediapipe-service";
 import {
   createProvisionalOfflineSession,
   OfflineEventQueue,
-  PersistenceSyncStatus,
+  type PersistenceSyncStatus,
 } from "./offline-event-queue";
 import { GuidedCalibrationEngine, RECOMMENDED_MIN_COLLECTION_SEC } from "./pdbp-calibration";
 import { computeOcularTrackingViable, TemporalAnalyzer } from "./temporal-analyzer";
 import { severityScoreForState } from "./severity";
+import { SessionAggregateAccumulator, type SessionAggregatesSnapshot } from "./session-aggregates";
 import {
-  SessionAggregateAccumulator,
-  type SessionAggregatesSnapshot,
-} from "./session-aggregates";
-import {
-  CalibrationProgress,
-  DecisionResult,
-  DetectionTelemetry,
-  DriverBehaviourProfileData,
-  DriverFeatures,
+  type CalibrationProgress,
+  type DecisionResult,
+  type DetectionTelemetry,
+  type DriverBehaviourProfileData,
+  type DriverFeatures,
   DrowsinessState,
-  NormalizedLandmark,
+  type NormalizedLandmark,
   OperationalState,
-  PoseZone,
-  RuntimePerformanceMetrics,
-  TemporalMetrics,
+  type PoseZone,
+  type RuntimePerformanceMetrics,
+  type TemporalMetrics,
 } from "./types";
 
 /** Display copy of DecisionEngine's SUSPECTED_HEAD_SLUMP limit (`downwardDwellMs > 2000.0`). */
@@ -223,8 +216,7 @@ export class BrowserDetectionEngine {
   private _clientSessionId: string | null = null;
   private _finalizedSessionCodes: Set<string> = new Set();
   private _sessionStartWallMs: number | null = null;
-  private _aggregateAccumulator: SessionAggregateAccumulator =
-    new SessionAggregateAccumulator();
+  private _aggregateAccumulator: SessionAggregateAccumulator = new SessionAggregateAccumulator();
   private _sessionStats = {
     totalFrames: 0,
     normalFramesCount: 0,
@@ -293,10 +285,7 @@ export class BrowserDetectionEngine {
   }
 
   public get isCalibrated(): boolean {
-    return (
-      this._featureExtractor.isProfileCalibrated &&
-      this._featureExtractor.isProfileFeasible
-    );
+    return this._featureExtractor.isProfileCalibrated && this._featureExtractor.isProfileFeasible;
   }
 
   public get isCalibrating(): boolean {
@@ -324,7 +313,10 @@ export class BrowserDetectionEngine {
   }
 
   public exportRecordedTelemetryJsonl(): string {
-    return this._recordedFrames.map((row) => JSON.stringify(row)).join("\n") + (this._recordedFrames.length ? "\n" : "");
+    return (
+      this._recordedFrames.map((row) => JSON.stringify(row)).join("\n") +
+      (this._recordedFrames.length ? "\n" : "")
+    );
   }
 
   public clearRecordedFrames(): void {
@@ -349,7 +341,11 @@ export class BrowserDetectionEngine {
    * so Browser AI can start, record alerts, and end sessions 100% offline, flushing in strict
    * causal order (SESSION_START -> ALERTS -> SESSION_END) upon reconnect.
    */
-  public startOfflineSession(): { clientSessionId: string; sessionCode: string; startedAt: string } {
+  public startOfflineSession(): {
+    clientSessionId: string;
+    sessionCode: string;
+    startedAt: string;
+  } {
     const provisional = createProvisionalOfflineSession();
     this._sessionCode = provisional.sessionCode;
     this._clientSessionId = provisional.clientSessionId;
@@ -686,9 +682,9 @@ export class BrowserDetectionEngine {
     // 2. Confidence & Optical Quality Evaluation
     const isCalibrating = Boolean(this._calibrationEngine);
     const isCalibrated =
-      this._featureExtractor.isProfileCalibrated &&
-      this._featureExtractor.isProfileFeasible;
-    const effectiveQuality = opticalQuality !== undefined ? opticalQuality : this._latestOpticalQuality;
+      this._featureExtractor.isProfileCalibrated && this._featureExtractor.isProfileFeasible;
+    const effectiveQuality =
+      opticalQuality !== undefined ? opticalQuality : this._latestOpticalQuality;
     const confidence = this._confidenceEvaluator.evaluate(features, effectiveQuality, {
       isCalibrated,
       isCalibrating,
@@ -696,8 +692,7 @@ export class BrowserDetectionEngine {
 
     // 3. Temporal Analysis Pass (decoupled ocular viability matching Python DrowsinessEngine)
     const isOpticalViable =
-      hasFace &&
-      (!effectiveQuality || effectiveQuality.overallQuality !== "SEVERELY_DEGRADED");
+      hasFace && (!effectiveQuality || effectiveQuality.overallQuality !== "SEVERELY_DEGRADED");
     const ocularTrackingViable = computeOcularTrackingViable(
       features,
       confidence.ocularViable,
@@ -770,16 +765,10 @@ export class BrowserDetectionEngine {
       isLookingAway: features.headPose.isLookingAway,
       inferenceFps: this._currentInferenceFps || this._config.targetInferenceFps || 12,
       inferenceLatencyMs: Number(inferenceLatencyMs.toFixed(1)),
-      qualityScore: Number(
-        Math.max(0, Math.min(1, confidence.overallConfidence)).toFixed(3)
-      ),
+      qualityScore: Number(Math.max(0, Math.min(1, confidence.overallConfidence)).toFixed(3)),
       runtimeMode: "browser",
       persistenceSyncStatus: this._syncStatus,
-      display: this._buildDisplayMetrics(
-        temporal,
-        features.headPose,
-        confidence.overallConfidence
-      ),
+      display: this._buildDisplayMetrics(temporal, features.headPose, confidence.overallConfidence),
     };
 
     this._latestTelemetry = telemetry;
@@ -838,7 +827,9 @@ export class BrowserDetectionEngine {
       alert_severity: this._alertStateManager.severity,
       is_recovering: Boolean(decision.isAlertRecovering),
       luminance: effectiveQuality ? Number(effectiveQuality.meanLuminance.toFixed(2)) : null,
-      blur_variance: effectiveQuality ? Number(effectiveQuality.blurVarianceScore.toFixed(2)) : null,
+      blur_variance: effectiveQuality
+        ? Number(effectiveQuality.blurVarianceScore.toFixed(2))
+        : null,
       optical_status: opticalStatusLabel,
       inference_latency_ms: Number(inferenceLatencyMs.toFixed(2)),
       calibrated_profile_id: isCalibrated ? (this._config.driverId ?? "driver_default") : null,
@@ -854,10 +845,7 @@ export class BrowserDetectionEngine {
     this._sessionStats.fpsSum += telemetry.inferenceFps;
     this._sessionStats.latencySum += telemetry.inferenceLatencyMs;
     this._sessionStats.perclosSum += telemetry.perclosPct;
-    this._sessionStats.maxPerclos = Math.max(
-      this._sessionStats.maxPerclos,
-      telemetry.perclosPct
-    );
+    this._sessionStats.maxPerclos = Math.max(this._sessionStats.maxPerclos, telemetry.perclosPct);
     this._sessionStats.totalBlinks = features.blink.totalBlinkCount;
     this._sessionStats.blinkRateSum += temporal.blinkCount60s;
     if (temporal.isMirrorCheckContext) {
@@ -1002,9 +990,9 @@ export class BrowserDetectionEngine {
 
       const hasFace = Boolean(
         result &&
-          result.faceLandmarks &&
-          result.faceLandmarks.length > 0 &&
-          result.faceLandmarks[0].length >= 468
+        result.faceLandmarks &&
+        result.faceLandmarks.length > 0 &&
+        result.faceLandmarks[0].length >= 468
       );
 
       const landmarks: NormalizedLandmark[] | null = hasFace ? result!.faceLandmarks[0] : null;

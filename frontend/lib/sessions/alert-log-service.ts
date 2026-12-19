@@ -44,8 +44,7 @@ export interface NormalizedAlertPayload {
 }
 
 export type AlertLogTxResult =
-  | { status: 200; alertId: string; deduplicated: boolean }
-  | { status: 409; error: string };
+  { status: 200; alertId: string; deduplicated: boolean } | { status: 409; error: string };
 
 export type AlertLogOutcome =
   | { status: 200; alertId: string; deduplicated: boolean }
@@ -58,10 +57,7 @@ export interface AlertLogDbClient {
     clientSessionId?: string;
     sessionCode?: string;
   }): Promise<{ id: string; userId: string } | null>;
-  insertAlertIfUnsealed(
-    userId: string,
-    payload: NormalizedAlertPayload
-  ): Promise<AlertLogTxResult>;
+  insertAlertIfUnsealed(userId: string, payload: NormalizedAlertPayload): Promise<AlertLogTxResult>;
 }
 
 async function loadPrismaClient() {
@@ -242,17 +238,13 @@ export async function logDrowsinessAlertForUser(
   } = body;
 
   const trimmedSessionCode =
-    typeof sessionCode === "string" && sessionCode.trim().length > 0
-      ? sessionCode.trim()
-      : null;
+    typeof sessionCode === "string" && sessionCode.trim().length > 0 ? sessionCode.trim() : null;
   const trimmedClientSessionId =
     typeof clientSessionId === "string" && clientSessionId.trim().length > 0
       ? clientSessionId.trim()
       : null;
   const trimmedEventId =
-    typeof eventId === "string" && eventId.trim().length > 0
-      ? eventId.trim().slice(0, 128)
-      : null;
+    typeof eventId === "string" && eventId.trim().length > 0 ? eventId.trim().slice(0, 128) : null;
 
   if (!trimmedSessionCode && !trimmedClientSessionId) {
     return {
@@ -277,10 +269,7 @@ export async function logDrowsinessAlertForUser(
     0.0,
     Math.min(1.0, Number.isFinite(Number(riskScore)) ? Number(riskScore) : 0.5)
   );
-  const parsedEar = Math.max(
-    0.0,
-    Number.isFinite(Number(earValue)) ? Number(earValue) : 0.2
-  );
+  const parsedEar = Math.max(0.0, Number.isFinite(Number(earValue)) ? Number(earValue) : 0.2);
   const parsedPerclos = Math.max(
     0.0,
     Math.min(100.0, Number.isFinite(Number(perclosPct)) ? Number(perclosPct) : 15.0)

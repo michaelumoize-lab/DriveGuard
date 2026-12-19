@@ -2,8 +2,8 @@
 
 import React from "react";
 import {
-  FrameTelemetry,
-  LatencyDiagnostics,
+  type FrameTelemetry,
+  type LatencyDiagnostics,
   explainReasonCode,
   resolveEffectiveDisplayState,
 } from "@/types/telemetry";
@@ -42,15 +42,13 @@ export const ExplainableRiskPanel = React.memo(function ExplainableRiskPanel({
       : nonNormalReasons.filter((r) => r.subsystem === "QUALITY");
 
   const hasTimingTelemetry = Boolean(telemetry || latencyDiagnostics);
-  const queueMs =
-    latencyDiagnostics?.queue_latency_ms ?? telemetry?.timing?.queue_latency_ms ?? 0;
+  const queueMs = latencyDiagnostics?.queue_latency_ms ?? telemetry?.timing?.queue_latency_ms ?? 0;
   const inferMs =
     latencyDiagnostics?.infer_duration_ms ??
     telemetry?.timing?.infer_duration_ms ??
     telemetry?.inference_latency_ms ??
     0;
-  const rttMs =
-    latencyDiagnostics?.datachannel_rtt_ms ?? telemetry?.network_roundtrip_ms ?? 0;
+  const rttMs = latencyDiagnostics?.datachannel_rtt_ms ?? telemetry?.network_roundtrip_ms ?? 0;
   const signalConfidence =
     telemetry && typeof telemetry.cascade?.geom_reliability === "number"
       ? `${Math.round(telemetry.cascade.geom_reliability * 100)}%`
@@ -89,7 +87,8 @@ export const ExplainableRiskPanel = React.memo(function ExplainableRiskPanel({
             <div>
               <div className="font-semibold text-foreground">Telemetry Stream Stale</div>
               <div className="text-muted-foreground text-[11px]">
-                No recent frame processed by backend worker. Risk rationale paused until stream recovers.
+                No recent frame processed by backend worker. Risk rationale paused until stream
+                recovers.
               </div>
             </div>
           </div>
@@ -100,7 +99,8 @@ export const ExplainableRiskPanel = React.memo(function ExplainableRiskPanel({
               <div>
                 <div className="font-semibold text-foreground">Monitoring Unavailable</div>
                 <div className="text-muted-foreground text-[11px]">
-                  Driver face not reliably tracked or sensor quality degraded. Drowsiness evaluation paused.
+                  Driver face not reliably tracked or sensor quality degraded. Drowsiness evaluation
+                  paused.
                 </div>
               </div>
             </div>
@@ -130,7 +130,8 @@ export const ExplainableRiskPanel = React.memo(function ExplainableRiskPanel({
                     : "All Physiological Signals Nominal"}
                 </div>
                 <div className="text-muted-foreground text-[11px]">
-                  EAR, blink dynamics, 60s PERCLOS, MAR yawn tracking, and head pose are within safe bounds.
+                  EAR, blink dynamics, 60s PERCLOS, MAR yawn tracking, and head pose are within safe
+                  bounds.
                 </div>
               </div>
             </div>

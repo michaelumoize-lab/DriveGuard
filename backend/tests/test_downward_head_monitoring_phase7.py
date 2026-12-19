@@ -39,10 +39,10 @@ from backend.app.intelligence.reason_codes import (
 from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer, TemporalMetrics
 from backend.app.vision.face_landmarker import FaceLandmarkStatus
 
-
 # ==============================================================================
 # Synthetic Feature Helpers
 # ==============================================================================
+
 
 def make_features(
     timestamp_ms: float,
@@ -149,6 +149,7 @@ def make_quality(
 # ==============================================================================
 # Group A: Channel Availability Decoupling (Tests 1–9)
 # ==============================================================================
+
 
 def test_1_valid_head_pose_with_invalid_ear():
     """Scenario 1: Valid head pose with invalid EAR leaves head pose available."""
@@ -265,7 +266,9 @@ def test_9_poor_but_viable_lighting_preserves_head_pose():
     """Scenario 9: POOR_LIGHTING (viable for inference) does not disable valid head pose."""
     evaluator = SignalConfidenceEvaluator()
     features = make_features(0.0, pose_valid=True, zone=PoseZone.CENTER)
-    quality_poor = make_quality(is_viable=True, status=QualityStatus.POOR_LIGHTING, lighting=LightingCondition.UNDEREXPOSED)
+    quality_poor = make_quality(
+        is_viable=True, status=QualityStatus.POOR_LIGHTING, lighting=LightingCondition.UNDEREXPOSED
+    )
     conf = evaluator.evaluate(features, quality_poor)
 
     assert conf.is_head_pose_available is True
@@ -275,6 +278,7 @@ def test_9_poor_but_viable_lighting_preserves_head_pose():
 # ==============================================================================
 # Group B: Downward Dwell Tracking (Tests 10–15)
 # ==============================================================================
+
 
 def test_10_valid_dashboard_downward_accumulates_dwell():
     """Scenario 10: Continuous downward posture in DASHBOARD accumulates downward_dwell_ms."""
@@ -354,21 +358,21 @@ def test_13_ocular_tracking_gap_preserves_head_pose_dwell():
 
 
 def test_14_camera_sampling_gap_reanchors_dwell():
-    """Scenario 14: Camera sampling gap (> 250ms) re-anchors dwell without crediting missing interval."""
+    """Scenario 14: Camera freeze (> 1500ms) re-anchors dwell without crediting missing interval."""
     analyzer = TemporalAnalyzer(max_sampling_gap_ms=250.0)
 
     analyzer.update(make_features(0.0, zone=PoseZone.DASHBOARD, rel_pitch=-14.0))
     m1 = analyzer.update(make_features(200.0, zone=PoseZone.DASHBOARD, rel_pitch=-14.0))
     assert m1.downward_dwell_ms == 200.0
 
-    # Frame arrives at 1000ms (gap = 800ms > 250ms)
-    # Re-anchors at t=1000ms with zero elapsed time credited
-    f_gap = make_features(1000.0, zone=PoseZone.DASHBOARD, rel_pitch=-14.0)
+    # Frame arrives at 2000ms (gap = 1800ms > 1500ms)
+    # Re-anchors at t=2000ms with zero elapsed time credited
+    f_gap = make_features(2000.0, zone=PoseZone.DASHBOARD, rel_pitch=-14.0)
     m_gap = analyzer.update(f_gap)
     assert m_gap.downward_dwell_ms == 0.0
 
-    # Next frame at 1100ms (delta = 100ms <= 250ms) accumulates 100ms from the new anchor
-    m_next = analyzer.update(make_features(1100.0, zone=PoseZone.DASHBOARD, rel_pitch=-14.0))
+    # Next frame at 2100ms (delta = 100ms <= 250ms) accumulates 100ms from the new anchor
+    m_next = analyzer.update(make_features(2100.0, zone=PoseZone.DASHBOARD, rel_pitch=-14.0))
     assert m_next.downward_dwell_ms == 100.0
 
 
@@ -400,6 +404,7 @@ def test_15_duplicate_backward_invalid_timestamps_do_not_corrupt_dwell():
 # ==============================================================================
 # Group C: Decision Arbitration & Boundary Verification (Tests 16–23)
 # ==============================================================================
+
 
 def test_16_downward_dwell_1999ms_no_slump_candidate():
     """Scenario 16: Dwell of 1,999 ms is benign dashboard context (<= 2000.0 ms); no slump candidate."""
@@ -779,6 +784,7 @@ def test_23_higher_severity_candidate_never_downgraded_by_slump():
 # Group D: Yawn & Alert Regression (Tests 24–29)
 # ==============================================================================
 
+
 def test_24_completed_yawn_recorded_during_primary_channel_failure():
     """Scenario 24: TemporalAnalyzer records completed yawn even during primary channel failure."""
     analyzer = TemporalAnalyzer()
@@ -937,7 +943,9 @@ def test_27_yawn_event_deduplication_intact():
 def test_28_active_alert_continuity_intact_across_dropouts():
     """Scenario 28: CRITICAL_WARNING alert remains latched across prolonged sensor dropout."""
     engine = DecisionEngine(sensor_unreliable_grace_ms=1000.0)
-    conf_ok = ConfidenceAssessment(1.0, ConfidenceTier.HIGH, True, is_head_pose_available=True, is_ocular_available=True)
+    conf_ok = ConfidenceAssessment(
+        1.0, ConfidenceTier.HIGH, True, is_head_pose_available=True, is_ocular_available=True
+    )
 
     # 1. Trigger CRITICAL_WARNING via severe eye closure
     m_crit = TemporalMetrics(
@@ -969,7 +977,9 @@ def test_28_active_alert_continuity_intact_across_dropouts():
     assert r0.unresolved_alert_state == DrowsinessState.CRITICAL_WARNING
 
     # 2. Both sensors drop out: initial fault at 500ms starts the sensor-fault timer
-    conf_down = ConfidenceAssessment(0.0, ConfidenceTier.UNAVAILABLE, False, is_head_pose_available=False, is_ocular_available=False)
+    conf_down = ConfidenceAssessment(
+        0.0, ConfidenceTier.UNAVAILABLE, False, is_head_pose_available=False, is_ocular_available=False
+    )
     m_drop_init = TemporalMetrics(
         timestamp_ms=500.0,
         active_closure_duration_ms=0.0,
@@ -1031,7 +1041,9 @@ def test_28_active_alert_continuity_intact_across_dropouts():
 def test_29_attention_from_slump_or_yawn_does_not_resolve_active_alert():
     """Scenario 29: ATTENTION candidate (from slump or yawn) cannot resolve active warning/critical alert."""
     engine = DecisionEngine()
-    conf_ok = ConfidenceAssessment(1.0, ConfidenceTier.HIGH, True, is_head_pose_available=True, is_ocular_available=True)
+    conf_ok = ConfidenceAssessment(
+        1.0, ConfidenceTier.HIGH, True, is_head_pose_available=True, is_ocular_available=True
+    )
 
     # 1. Trigger DROWSINESS_WARNING
     m_warn = TemporalMetrics(
@@ -1061,7 +1073,9 @@ def test_29_attention_from_slump_or_yawn_does_not_resolve_active_alert():
     assert r0.alert_active is True
 
     # 2. Next frame: candidate is ATTENTION from SUSPECTED_HEAD_SLUMP
-    conf_slump = ConfidenceAssessment(0.50, ConfidenceTier.ACCEPTABLE, True, is_head_pose_available=True, is_ocular_available=False)
+    conf_slump = ConfidenceAssessment(
+        0.50, ConfidenceTier.ACCEPTABLE, True, is_head_pose_available=True, is_ocular_available=False
+    )
     m_slump = TemporalMetrics(
         timestamp_ms=100.0,
         active_closure_duration_ms=0.0,

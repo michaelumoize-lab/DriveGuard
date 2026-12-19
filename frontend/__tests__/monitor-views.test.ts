@@ -20,11 +20,10 @@ import {
   resolveMonitorStatus,
 } from "../lib/monitor/monitor-view-model";
 import type { FrameTelemetry } from "../types/telemetry";
+import { loadParityFixtures } from "./helpers/parity-fixtures";
 
 const ROOT = path.resolve(__dirname, "../..");
-const fixtures = JSON.parse(
-  fs.readFileSync(path.join(ROOT, "scripts/validation/parity_fixtures.json"), "utf8")
-);
+const fixtures = loadParityFixtures();
 
 /** Recorded landmarks through the real browser engine. */
 function replay(sequence: string): FrameTelemetry[] {

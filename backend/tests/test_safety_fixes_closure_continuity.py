@@ -18,14 +18,12 @@ from __future__ import annotations
 import dataclasses
 from typing import Callable, Dict, List, Optional, Tuple
 
-
 from backend.app.features.blink_detector import BlinkKinematicsDetector
 from backend.app.features.ear import is_binocular_closed
 from backend.app.features.head_pose import PoseZone
 from backend.app.features.perclos import PerclosCalculator
 from backend.app.intelligence.drowsiness_engine import DrowsinessEngine
 from backend.app.intelligence.reason_codes import DrowsinessState, ReasonCode
-
 from backend.tests.test_drowsiness_engine import make_driver_features
 
 C, R = 0.1677, 0.1927  # real CENTER thresholds from a calibrated profile
@@ -47,13 +45,27 @@ def _run(frames: List[Frame]) -> Dict[str, object]:
         r = re_ if face else 0.0
         mean = (left_ear_v + r) / 2.0
         closed = face and is_binocular_closed(left_ear_v, r, mean, C, R)
-        b = bd.update(left_ear=left_ear_v, right_ear=r, compensated_ear=mean, timestamp_ms=ts,
-                      has_face=face, left_valid=face, right_valid=face)
-        p = pc.update(ts, is_closed=(closed or b.is_eye_closed) if face else None,
-                      has_face=face, is_valid=face)
+        b = bd.update(
+            left_ear=left_ear_v,
+            right_ear=r,
+            compensated_ear=mean,
+            timestamp_ms=ts,
+            has_face=face,
+            left_valid=face,
+            right_valid=face,
+        )
+        p = pc.update(ts, is_closed=(closed or b.is_eye_closed) if face else None, has_face=face, is_valid=face)
         zone = (PoseZone.DASHBOARD if pitch <= -6.0 else PoseZone.CENTER) if face else PoseZone.UNKNOWN
-        f = make_driver_features(ts, has_face=face, is_closed=closed, ear_val=mean,
-                                 pitch_deg=pitch, ear_is_valid=face, pose_is_valid=face, zone=zone)
+        f = make_driver_features(
+            ts,
+            has_face=face,
+            is_closed=closed,
+            ear_val=mean,
+            pitch_deg=pitch,
+            ear_is_valid=face,
+            pose_is_valid=face,
+            zone=zone,
+        )
         f = dataclasses.replace(f, blink=b, perclos=p)
         a = eng.evaluate(f)
         first.setdefault(a.state, ts)
@@ -61,7 +73,9 @@ def _run(frames: List[Frame]) -> Dict[str, object]:
     return {"first": first, "states": states}
 
 
-def _stream(t0: float, t1: float, dt: float, fn: Callable[[float], Tuple[Optional[float], float, float]]) -> List[Frame]:
+def _stream(
+    t0: float, t1: float, dt: float, fn: Callable[[float], Tuple[Optional[float], float, float]]
+) -> List[Frame]:
     out: List[Frame] = []
     t = t0
     while t < t1:
@@ -79,9 +93,11 @@ def _both(v: float, pitch: float = 0.0) -> Tuple[float, float, float]:
 # Fix 1
 # ---------------------------------------------------------------------------
 
+
 def test_fix1_closure_with_camera_stalls_still_reaches_critical() -> None:
     frames = [
-        f for f in _stream(0, 7000, 33.3, lambda t: _both(SHUT if 2000 <= t < 5000 else OPEN))
+        f
+        for f in _stream(0, 7000, 33.3, lambda t: _both(SHUT if 2000 <= t < 5000 else OPEN))
         if not any(s <= f[0] < s + 300 for s in (2900, 4100))
     ]
     res = _run(frames)
@@ -99,6 +115,7 @@ def test_fix1_normal_blinks_with_stalls_do_not_alert() -> None:
     def fn(t: float):
         blink = (t % 3000) < 150
         return _both(SHUT if blink else OPEN)
+
     frames = [f for f in _stream(0, 20000, 33.3, fn) if not (5100 <= f[0] < 5400 or 11100 <= f[0] < 11400)]
     res = _run(frames)
     assert set(res["first"]) == {DrowsinessState.NORMAL}
@@ -108,11 +125,13 @@ def test_fix1_normal_blinks_with_stalls_do_not_alert() -> None:
 # Fix 2
 # ---------------------------------------------------------------------------
 
+
 def test_fix2_fast_slump_out_of_frame_with_closed_eyes_is_critical() -> None:
     def fn(t: float):
         if 2400 <= t < 9000:
             return (None, 0.0, 0.0)
         return _both(SHUT if t >= 2000 else OPEN)
+
     res = _run(_stream(0, 10000, 33.3, fn))
     crit = res["first"].get(DrowsinessState.CRITICAL_WARNING)
     assert crit is not None and crit < 3700.0
@@ -126,6 +145,7 @@ def test_fix2_head_drop_then_face_loss_is_warning() -> None:
             return (None, 0.0, 0.0)
         pitch = -20.0 if t >= 2200 else 0.0  # eyes open, head drops, then face leaves view
         return _both(OPEN, pitch)
+
     res = _run(_stream(0, 6000, 33.3, fn))
     warn = res["first"].get(DrowsinessState.DROWSINESS_WARNING)
     assert warn is not None and warn < 4200.0
@@ -146,6 +166,7 @@ def test_fix2_blink_then_short_shoulder_check_does_not_alert() -> None:
         if 5000 <= t < 6200:
             return (None, 0.0, 0.0)  # 1.2 s face loss (shoulder check)
         return _both(SHUT if 4800 <= t < 4950 else OPEN)  # normal blink just before
+
     res = _run(_stream(0, 9000, 33.3, fn))
     assert DrowsinessState.ATTENTION not in res["first"]
     assert DrowsinessState.DROWSINESS_WARNING not in res["first"]
@@ -156,11 +177,12 @@ def test_fix2_blink_then_short_shoulder_check_does_not_alert() -> None:
 # Fix 3
 # ---------------------------------------------------------------------------
 
+
 def test_fix3_binocular_rule() -> None:
-    assert is_binocular_closed(0.10, 0.12, 0.11, C, R) is True        # both shut
-    assert is_binocular_closed(0.12, 0.18, 0.15, C, R) is True        # one shut, one drooping
-    assert is_binocular_closed(0.10, 0.23, 0.165, C, R) is False      # wink (other eye open)
-    assert is_binocular_closed(0.12, 0.18, 0.15, C, None) is False    # legacy strict rule
+    assert is_binocular_closed(0.10, 0.12, 0.11, C, R) is True  # both shut
+    assert is_binocular_closed(0.12, 0.18, 0.15, C, R) is True  # one shut, one drooping
+    assert is_binocular_closed(0.10, 0.23, 0.165, C, R) is False  # wink (other eye open)
+    assert is_binocular_closed(0.12, 0.18, 0.15, C, None) is False  # legacy strict rule
 
 
 def test_fix3_blink_detector_reports_asymmetric_closure() -> None:
@@ -180,6 +202,7 @@ def test_fix3_asymmetric_closure_reaches_critical() -> None:
         if 2000 <= t < 5000:
             return (0.12, 0.18, 0.0)
         return _both(OPEN)
+
     res = _run(_stream(0, 7000, 33.3, fn))
     crit = res["first"].get(DrowsinessState.CRITICAL_WARNING)
     assert crit is not None and crit < 3700.0

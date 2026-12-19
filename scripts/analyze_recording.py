@@ -22,10 +22,10 @@ from __future__ import annotations
 
 import argparse
 import csv
-from dataclasses import dataclass, field
 import json
-from pathlib import Path
 import sys
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 
@@ -314,7 +314,10 @@ class RecordingAnalyzer:
                             category="YAWN_SPEECH_FALSE_POSITIVE",
                             severity="MEDIUM",
                             description=f"Short mouth opening ({open_ms:.0f}ms) incorrectly flagged as an authentic yawn.",
-                            observed_values={"duration_ms": open_ms, "max_mar": max(self.rows[k].get("mar", 0) for k in range(i, j))},
+                            observed_values={
+                                "duration_ms": open_ms,
+                                "max_mar": max(self.rows[k].get("mar", 0) for k in range(i, j)),
+                            },
                             recommendation="Enforce minimum physiological yawn opening envelope duration (>= 1.8s) to reject speech.",
                         )
                     )
@@ -335,7 +338,7 @@ class RecordingAnalyzer:
                         timestamp_ms=self.rows[0]["timestamp_ms"],
                         category="OPTICAL_LIGHTING_DEGRADATION",
                         severity="MEDIUM",
-                        description=f"{low_light_count} frames ({low_light_count/total*100:.1f}%) suffered from extreme low luminance (< 20).",
+                        description=f"{low_light_count} frames ({low_light_count / total * 100:.1f}%) suffered from extreme low luminance (< 20).",
                         observed_values={"low_light_ratio": low_light_count / total},
                         recommendation="Improve in-cabin illumination or enable near-infrared (NIR) camera lighting.",
                     )
@@ -347,7 +350,7 @@ class RecordingAnalyzer:
                         timestamp_ms=self.rows[0]["timestamp_ms"],
                         category="OPTICAL_BLUR_DEGRADATION",
                         severity="MEDIUM",
-                        description=f"{blurry_count} frames ({blurry_count/total*100:.1f}%) suffered from high motion blur (variance < 40).",
+                        description=f"{blurry_count} frames ({blurry_count / total * 100:.1f}%) suffered from high motion blur (variance < 40).",
                         observed_values={"blurry_ratio": blurry_count / total},
                         recommendation="Tighten camera mount to reduce vibration or increase shutter speed/frame rate.",
                     )
@@ -357,9 +360,7 @@ class RecordingAnalyzer:
         """Builds a comprehensive markdown audit report."""
         total_frames = len(self.rows)
         duration_s = (
-            (self.rows[-1]["timestamp_ms"] - self.rows[0]["timestamp_ms"]) / 1000.0
-            if total_frames > 1
-            else 0.0
+            (self.rows[-1]["timestamp_ms"] - self.rows[0]["timestamp_ms"]) / 1000.0 if total_frames > 1 else 0.0
         )
         avg_fps = (total_frames / duration_s) if duration_s > 0 else 0.0
 
@@ -385,18 +386,22 @@ class RecordingAnalyzer:
         ]
 
         if not self.anomalies:
-            lines.extend([
-                "> [!NOTE]",
-                "> **Zero anomalies detected!** All physiological metrics, zone transitions, and kinematic velocities were fully consistent with DriveGuard safety specifications.",
-                "",
-            ])
+            lines.extend(
+                [
+                    "> [!NOTE]",
+                    "> **Zero anomalies detected!** All physiological metrics, zone transitions, and kinematic velocities were fully consistent with DriveGuard safety specifications.",
+                    "",
+                ]
+            )
         else:
-            lines.extend([
-                "## 2. Detected Anomaly Log",
-                "",
-                "| Frame ID | Time (s) | Severity | Category | Description | Recommendation |",
-                "|:---:|:---:|:---:|:---|:---|:---|",
-            ])
+            lines.extend(
+                [
+                    "## 2. Detected Anomaly Log",
+                    "",
+                    "| Frame ID | Time (s) | Severity | Category | Description | Recommendation |",
+                    "|:---:|:---:|:---:|:---|:---|:---|",
+                ]
+            )
             for a in self.anomalies:
                 t_sec = (a.timestamp_ms - self.rows[0]["timestamp_ms"]) / 1000.0
                 sev_badge = f"**{a.severity}**" if a.severity == "HIGH" else a.severity
@@ -406,21 +411,33 @@ class RecordingAnalyzer:
             lines.append("")
 
             # Actionable engineering takeaways
-            lines.extend([
-                "## 3. Targeted Tuning Recommendations",
-                "",
-            ])
+            lines.extend(
+                [
+                    "## 3. Targeted Tuning Recommendations",
+                    "",
+                ]
+            )
             cats = set(a.category for a in self.anomalies)
             if "ZONE_CHATTERING" in cats:
-                lines.append("- **Cockpit Zone Hysteresis:** Some boundary transitions flickered. Consider widening the zone transition deadband from 1.5° to 2.0°.")
+                lines.append(
+                    "- **Cockpit Zone Hysteresis:** Some boundary transitions flickered. Consider widening the zone transition deadband from 1.5° to 2.0°."
+                )
             if "OPTICAL_FORESHORTENING_CLOSURE" in cats:
-                lines.append("- **Yaw-Weighted EAR Tuning:** During mirror glances, the far eye narrowed due to perspective. Increase weighting factor on the near eye.")
+                lines.append(
+                    "- **Yaw-Weighted EAR Tuning:** During mirror glances, the far eye narrowed due to perspective. Increase weighting factor on the near eye."
+                )
             if "KINEMATIC_LANDMARK_JITTER" in cats:
-                lines.append("- **Camera Mount Stabilization:** Angular velocity spikes detected. Ensure the phone or camera mount is rigidly fixed.")
+                lines.append(
+                    "- **Camera Mount Stabilization:** Angular velocity spikes detected. Ensure the phone or camera mount is rigidly fixed."
+                )
             if "FALSE_DISTRACTION_DURING_GLANCE" in cats:
-                lines.append("- **Mirror Grace Window:** Ensure the distraction timer strictly respects the 1.5-second mirror check freeze.")
+                lines.append(
+                    "- **Mirror Grace Window:** Ensure the distraction timer strictly respects the 1.5-second mirror check freeze."
+                )
             if "YAWN_SPEECH_FALSE_POSITIVE" in cats:
-                lines.append("- **Yawn Temporal Envelope:** Ensure transient mouth openings (< 1.5s) are suppressed as conversational speech.")
+                lines.append(
+                    "- **Yawn Temporal Envelope:** Ensure transient mouth openings (< 1.5s) are suppressed as conversational speech."
+                )
             lines.append("")
 
         report_content = "\n".join(lines)

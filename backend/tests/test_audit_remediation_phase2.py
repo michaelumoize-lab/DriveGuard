@@ -34,8 +34,8 @@ from backend.app.features.blink_detector import BlinkKinematicsDetector, BlinkSt
 from backend.app.features.feature_extractor import DriverFeatureExtractor
 from backend.app.features.head_pose import (
     CANONICAL_3D_FACE_POINTS,
-    PoseZone,
     SOLVEPNP_LANDMARK_INDICES,
+    PoseZone,
     build_neutral_matrix,
     estimate_head_pose,
     is_valid_rotation_matrix,
@@ -111,6 +111,7 @@ def _make_mouth_landmarks(mar_target: float) -> list[NormalizedLandmark]:
 # HIGH-2: REOPENING Timeout Prevents Deadlock & Fabricated Multi-Second Blinks
 # ---------------------------------------------------------------------------
 
+
 def test_high2_reopening_stalled_times_out_cleanly_without_fabricated_blink() -> None:
     """
     If EAR enters REOPENING (c < EAR < r) and stays stalled there beyond REOPENING_TIMEOUT_MS
@@ -149,6 +150,7 @@ def test_high2_reopening_stalled_times_out_cleanly_without_fabricated_blink() ->
 # HIGH-6: 2D Profile Fallback Never Fabricates rot_mat=I or Distorts Yaw/Pitch
 # ---------------------------------------------------------------------------
 
+
 def test_high6_2d_profile_fallback_returns_no_rot_mat_and_consistent_yaw() -> None:
     """
     When 3D solvePnP fails and the 2D profile fallback triggers on geometrically plausible
@@ -162,11 +164,11 @@ def test_high6_2d_profile_fallback_returns_no_rot_mat_and_consistent_yaw() -> No
     lms = [NormalizedLandmark(0.5, 0.5, 0.0) for _ in range(478)]
     # Realistic profile geometry matching real oblique session_20261120_005232 (frame 89):
     # eye_span_x = 0.090 * 1280 = 115.2px, nose_ratio = -0.04, sellion_ratio = +0.21
-    lms[33] = NormalizedLandmark(0.450, 0.40, 0.0)    # left outer eye corner
-    lms[263] = NormalizedLandmark(0.540, 0.40, 0.0)   # right outer eye corner
-    lms[6] = NormalizedLandmark(0.469, 0.36, 0.0)     # sellion (between eyes, ratio ~0.21)
-    lms[1] = NormalizedLandmark(0.446, 0.50, 0.0)     # nose tip (ratio ~-0.044)
-    lms[152] = NormalizedLandmark(0.475, 0.68, 0.0)   # chin
+    lms[33] = NormalizedLandmark(0.450, 0.40, 0.0)  # left outer eye corner
+    lms[263] = NormalizedLandmark(0.540, 0.40, 0.0)  # right outer eye corner
+    lms[6] = NormalizedLandmark(0.469, 0.36, 0.0)  # sellion (between eyes, ratio ~0.21)
+    lms[1] = NormalizedLandmark(0.446, 0.50, 0.0)  # nose tip (ratio ~-0.044)
+    lms[152] = NormalizedLandmark(0.475, 0.68, 0.0)  # chin
     lms[61] = NormalizedLandmark(0.455, 0.60, 0.0)
     lms[291] = NormalizedLandmark(0.515, 0.60, 0.0)
     lms[10] = NormalizedLandmark(0.475, 0.25, 0.0)
@@ -208,6 +210,7 @@ def test_high6_2d_profile_fallback_returns_no_rot_mat_and_consistent_yaw() -> No
 # ---------------------------------------------------------------------------
 # HIGH-7: Persisted neutral_rot_mat Conjugation Across Mirror Mode Toggle
 # ---------------------------------------------------------------------------
+
 
 def test_high7_neutral_rot_mat_mirror_conjugation_and_persistence(tmp_path: Path) -> None:
     """
@@ -298,13 +301,14 @@ def test_high7_neutral_rot_mat_mirror_conjugation_and_persistence(tmp_path: Path
 # MEDIUM-2: YawnDetector Alignment, Max Cap, Dropout Grace & DecisionEngine Gate
 # ---------------------------------------------------------------------------
 
+
 def test_medium2_yawn_detector_gap_cap_dropout_and_decision_gate() -> None:
-    assert DEFAULT_MAX_SAMPLING_GAP_MS == 400.0
+    assert DEFAULT_MAX_SAMPLING_GAP_MS == 1500.0
 
     open_lms = _make_mouth_landmarks(0.65)
     closed_lms = _make_mouth_landmarks(0.08)
 
-    # 0. Brief ~10 FPS jitter (284ms <= 400ms) preserves in-progress yawn; >400ms (450ms) aborts it
+    # 0. Brief ~10 FPS jitter (284ms) preserves in-progress yawn; a freeze above 1500ms aborts it
     det_gap = YawnDetector(min_yawn_duration_ms=1500.0, max_yawn_duration_ms=8000.0)
     for t in range(1000, 2701, 100):
         det_gap.update(open_lms, timestamp_ms=float(t), aspect_ratio=1.0, is_normalized=True)
@@ -317,9 +321,9 @@ def test_medium2_yawn_detector_gap_cap_dropout_and_decision_gate() -> None:
     det_gap.reset()
     for t in range(1000, 2701, 100):
         det_gap.update(open_lms, timestamp_ms=float(t), aspect_ratio=1.0, is_normalized=True)
-    # 450ms camera freeze > 400ms -> must abort cleanly
-    det_gap.update(open_lms, timestamp_ms=3150.0, aspect_ratio=1.0, is_normalized=True)
-    res_aborted = det_gap.update(closed_lms, timestamp_ms=3250.0, aspect_ratio=1.0, is_normalized=True)
+    # 1600ms camera freeze > 1500ms -> must abort cleanly
+    det_gap.update(open_lms, timestamp_ms=4300.0, aspect_ratio=1.0, is_normalized=True)
+    res_aborted = det_gap.update(closed_lms, timestamp_ms=4400.0, aspect_ratio=1.0, is_normalized=True)
     assert res_aborted.total_yawn_count == 0
     assert res_aborted.completed_yawn is None
 
@@ -390,6 +394,7 @@ def test_medium2_yawn_detector_gap_cap_dropout_and_decision_gate() -> None:
 # MEDIUM-3, MEDIUM-8, MEDIUM-9, LOW-2: BlinkKinematicsDetector Edge Invariants
 # ---------------------------------------------------------------------------
 
+
 def test_medium3_medium8_medium9_low2_blink_detector_invariants() -> None:
     # MEDIUM-3: NaN / backward timestamps never yield NaN or negative current_closure_duration_ms
     det = BlinkKinematicsDetector(closure_threshold=0.20, reopen_threshold=0.25)
@@ -447,6 +452,7 @@ def test_medium3_medium8_medium9_low2_blink_detector_invariants() -> None:
 # ---------------------------------------------------------------------------
 # LOW-3 & LOW-5: Face-Loss Threshold Consistency & Monotonic Frame Grace
 # ---------------------------------------------------------------------------
+
 
 def test_low3_face_loss_reports_active_closure_threshold() -> None:
     # Uncalibrated extractor: active_closure_threshold == 0.0

@@ -1,15 +1,13 @@
-import type { InitialDriverProfileData } from "@/components/monitor/unified-live-monitor";
+import type { InitialDriverProfileData } from "@/components/monitor/monitor-types";
+import { keepMeasuredBlinkBaseline, type BlinkBaseline } from "@/lib/calibration/blink-baseline";
 
-export interface DriverProfileRow {
+export interface DriverProfileRow extends BlinkBaseline {
   engineType: string;
   isCalibrated: boolean;
   calibrationMode: string;
   centerEarMedian: number;
   centerEarMadScaled: number;
-  blinkDurationMedianMs: number;
-  blinkDurationMadMs: number;
-  blinkRcrMedian: number;
-  blinkRcrMad: number;
+  temporalBlinksSampled: number;
   neutralPitchDeg: number;
   neutralYawDeg: number;
   neutralRotMat: unknown;
@@ -22,7 +20,7 @@ export interface DriverProfileRow {
 
 /**
  * Maps a persisted Prisma `DriverProfile` row into the serialized client
- * initialization payload shared by the Live Monitor and Calibration pages.
+ * initialization payload shared by the Live Monitor, Calibration and Onboarding pages.
  */
 export function mapDriverProfileData(
   profile: DriverProfileRow | null | undefined
@@ -35,10 +33,7 @@ export function mapDriverProfileData(
     calibrationMode: profile.calibrationMode,
     centerEarMedian: profile.centerEarMedian,
     centerEarMadScaled: profile.centerEarMadScaled,
-    blinkDurationMedianMs: profile.blinkDurationMedianMs,
-    blinkDurationMadMs: profile.blinkDurationMadMs,
-    blinkRcrMedian: profile.blinkRcrMedian,
-    blinkRcrMad: profile.blinkRcrMad,
+    blinkBaseline: keepMeasuredBlinkBaseline(profile),
     neutralPitchDeg: profile.neutralPitchDeg,
     neutralYawDeg: profile.neutralYawDeg,
     neutralRotMat: (profile.neutralRotMat as number[][] | null) ?? null,

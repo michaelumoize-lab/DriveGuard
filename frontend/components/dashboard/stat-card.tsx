@@ -107,7 +107,12 @@ export function StatCard({
         <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider leading-snug">
           {title}
         </span>
-        <div className={cn("p-1.5 rounded-lg border shrink-0 transition-transform duration-300 group-hover:scale-105", vStyles.iconBg)}>
+        <div
+          className={cn(
+            "p-1.5 rounded-lg border shrink-0 transition-transform duration-300 group-hover:scale-105",
+            vStyles.iconBg
+          )}
+        >
           {icon}
         </div>
       </div>

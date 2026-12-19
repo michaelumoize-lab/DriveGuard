@@ -16,18 +16,8 @@ import {
   type ReportSummarySnapshot,
   type SummarySourceSession,
 } from "./canonical";
-import {
-  buildChain,
-  formatShortCode,
-  verifyChain,
-  type ChainAlertInput,
-} from "./hash-chain";
-import {
-  generateVerifyToken,
-  hashIpAddress,
-  signHash,
-  verifySignature,
-} from "./sign";
+import { buildChain, formatShortCode, verifyChain, type ChainAlertInput } from "./hash-chain";
+import { generateVerifyToken, hashIpAddress, signHash, verifySignature } from "./sign";
 
 assertServerOnly("lib/reports/service");
 
@@ -39,12 +29,7 @@ async function loadPrismaClient() {
 export const REPORT_VERIFY_RATE_LIMIT_MAX = 10;
 export const REPORT_VERIFY_RATE_LIMIT_WINDOW_MS = 60_000;
 
-export type VerificationStatus =
-  | "VERIFIED"
-  | "INVALID"
-  | "REVOKED"
-  | "EXPIRED"
-  | "RATE_LIMITED";
+export type VerificationStatus = "VERIFIED" | "INVALID" | "REVOKED" | "EXPIRED" | "RATE_LIMITED";
 
 export interface SerializedOwnerReport {
   id: string;
@@ -463,10 +448,7 @@ export async function createOrGetSessionReport(
     };
   }
 
-  const sensitivityLevel = await db.findSensitivityLevel(
-    userId,
-    drivingSession.engineType
-  );
+  const sensitivityLevel = await db.findSensitivityLevel(userId, drivingSession.engineType);
   const summary = buildReportSummarySnapshot(
     drivingSession,
     drivingSession.alerts.length,
@@ -570,10 +552,7 @@ export async function listReportVerifications(
 export async function loadReportForPdf(
   userId: string,
   reportId: string
-): Promise<
-  | { ok: true; payload: ReportPdfPayload }
-  | { ok: false; status: 404; error: string }
-> {
+): Promise<{ ok: true; payload: ReportPdfPayload } | { ok: false; status: 404; error: string }> {
   const db = getDb();
   const loaded = await db.findReportForPdf(reportId);
   if (!loaded || loaded.report.userId !== userId) {

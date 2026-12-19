@@ -15,8 +15,8 @@ Validates:
 
 from __future__ import annotations
 
-from pathlib import Path
 import time
+from pathlib import Path
 from typing import Callable
 
 from backend.app.alerts.alert_dispatcher import AlertDispatcher
@@ -148,12 +148,8 @@ class TestAudioToggleAndPersistence:
         store.set_audio_enabled(False)
 
         mock_backend = MockAudioBackend(simulated_play_sec=0.01)
-        audio_engine = AudioWarningEngine(
-            backend=mock_backend, assets_dir=tmp_path, critical_bypasses_mute=False
-        )
-        dispatcher = AlertDispatcher(
-            audio_engine=audio_engine, settings_store=store, continuous_critical_alarm=False
-        )
+        audio_engine = AudioWarningEngine(backend=mock_backend, assets_dir=tmp_path, critical_bypasses_mute=False)
+        dispatcher = AlertDispatcher(audio_engine=audio_engine, settings_store=store, continuous_critical_alarm=False)
 
         try:
             # Active state is CRITICAL while audio is disabled
@@ -168,8 +164,9 @@ class TestAudioToggleAndPersistence:
             # User re-enables audio warnings
             dispatcher.toggle_audio(active_state=AlertState.CRITICAL, timestamp_ms=1500.0)
             assert _wait_until(
-                lambda: len(mock_backend.played_files) >= 2
-                and mock_backend.played_files[-1].name == "critical_voice.wav"
+                lambda: (
+                    len(mock_backend.played_files) >= 2 and mock_backend.played_files[-1].name == "critical_voice.wav"
+                )
             )
 
             # Should announce active CRITICAL warning once

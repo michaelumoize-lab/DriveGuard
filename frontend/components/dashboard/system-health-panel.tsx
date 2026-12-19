@@ -8,11 +8,19 @@ export function SystemHealthPanel() {
   const { health, isLoading, isRefreshing, isError, dataUpdatedAt, refresh } = useSystemHealth();
 
   const lastChecked = dataUpdatedAt
-    ? new Date(dataUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
+    ? new Date(dataUpdatedAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      })
     : null;
 
   const getStatusBadge = (status: string) => {
-    const isOk = status === "online" || status === "connected" || status === "available" || status === "configured";
+    const isOk =
+      status === "online" ||
+      status === "connected" ||
+      status === "available" ||
+      status === "configured";
     if (isOk) {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-semibold text-xs w-fit">
@@ -60,7 +68,9 @@ export function SystemHealthPanel() {
           </div>
           <div>
             <div className="flex items-center flex-wrap gap-2">
-              <h3 className="text-base font-semibold text-foreground tracking-tight">System Service Health</h3>
+              <h3 className="text-base font-semibold text-foreground tracking-tight">
+                System Service Health
+              </h3>
               {health && (
                 <span
                   className={`text-[11px] font-mono px-2.5 py-0.5 rounded-full font-medium ${
@@ -82,9 +92,7 @@ export function SystemHealthPanel() {
         {/* Refresh & Last Checked */}
         <div className="flex items-center gap-3 self-start sm:self-auto">
           {lastChecked && (
-            <span className="text-xs font-mono text-muted-foreground">
-              Checked: {lastChecked}
-            </span>
+            <span className="text-xs font-mono text-muted-foreground">Checked: {lastChecked}</span>
           )}
           <button
             onClick={() => refresh()}
@@ -144,7 +152,9 @@ export function SystemHealthPanel() {
             <div className="flex flex-col gap-1 min-w-0">
               {getStatusBadge(health.services.postgresql.status)}
               <span className="text-[11px] font-mono text-muted-foreground pt-0.5 truncate">
-                {health.services.postgresql.latencyMs ? `Latency: ${health.services.postgresql.latencyMs}ms` : "Offline"}
+                {health.services.postgresql.latencyMs
+                  ? `Latency: ${health.services.postgresql.latencyMs}ms`
+                  : "Offline"}
               </span>
             </div>
           </div>
@@ -155,7 +165,9 @@ export function SystemHealthPanel() {
               <div className="p-1.5 bg-emerald-500/10 rounded-lg border border-emerald-500/20 text-emerald-500 shrink-0">
                 <Sparkles className="w-4 h-4" />
               </div>
-              <span className="text-xs font-semibold text-foreground truncate">Browser AI Runtime</span>
+              <span className="text-xs font-semibold text-foreground truncate">
+                Browser AI Runtime
+              </span>
             </div>
 
             <div className="flex flex-col gap-1 min-w-0">

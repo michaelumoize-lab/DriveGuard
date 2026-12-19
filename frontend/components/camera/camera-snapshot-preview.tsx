@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { CapturedFrame } from "@/types/camera";
+import { type CapturedFrame } from "@/types/camera";
 import {
   Dialog,
   DialogContent,
@@ -20,11 +20,7 @@ interface CameraSnapshotPreviewProps {
   onClose: () => void;
 }
 
-export function CameraSnapshotPreview({
-  frame,
-  isOpen,
-  onClose,
-}: CameraSnapshotPreviewProps) {
+export function CameraSnapshotPreview({ frame, isOpen, onClose }: CameraSnapshotPreviewProps) {
   if (!frame) return null;
 
   const handleDownload = () => {
@@ -91,12 +87,7 @@ export function CameraSnapshotPreview({
         </div>
 
         <DialogFooter className="flex flex-row items-center justify-end gap-2 pt-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            className="rounded-xl text-xs h-9"
-          >
+          <Button variant="outline" size="sm" onClick={onClose} className="rounded-xl text-xs h-9">
             Close
           </Button>
           <Button

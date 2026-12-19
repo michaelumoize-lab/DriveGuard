@@ -9,8 +9,8 @@ to eliminate alert chattering and alarm fatigue.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import math
+from dataclasses import dataclass, field
 from typing import ClassVar, Dict, List, Optional, Tuple
 
 from backend.app.features.blink_detector import BlinkClassification
@@ -22,7 +22,6 @@ from backend.app.intelligence.reason_codes import (
     ReasonCode,
 )
 from backend.app.intelligence.temporal_analyzer import TemporalMetrics
-
 
 # Canonical Sensitivity Presets (Decision C / Section 2.4).
 # Invariant: Sensitivity modifies ONLY DecisionEngine escalation thresholds;
@@ -85,6 +84,7 @@ class DecisionResult:
     """
     Final evaluated state, severity, operational readiness, and explainable reasons for a single frame.
     """
+
     timestamp_ms: float
     state: DrowsinessState
     severity: int  # 0: NORMAL, 1: ATTENTION, 2: WARNING, 3: CRITICAL, -1: INSUFFICIENT_DATA
@@ -108,15 +108,17 @@ class DecisionEngine:
     Stateful decision arbiter enforcing priority rules, hysteresis, and explainability.
     """
 
-    OCULAR_REASON_CODES = frozenset({
-        ReasonCode.SUSTAINED_EYE_CLOSURE,
-        ReasonCode.NODDING_MICROSLEEP,
-        ReasonCode.SEVERE_PERCLOS_CRISIS,
-        ReasonCode.PERCLOS_ELEVATED,
-        ReasonCode.PROLONGED_BLINK,
-        ReasonCode.EXTENDED_CLOSURE,
-        ReasonCode.MILD_PERCLOS,
-    })
+    OCULAR_REASON_CODES = frozenset(
+        {
+            ReasonCode.SUSTAINED_EYE_CLOSURE,
+            ReasonCode.NODDING_MICROSLEEP,
+            ReasonCode.SEVERE_PERCLOS_CRISIS,
+            ReasonCode.PERCLOS_ELEVATED,
+            ReasonCode.PROLONGED_BLINK,
+            ReasonCode.EXTENDED_CLOSURE,
+            ReasonCode.MILD_PERCLOS,
+        }
+    )
 
     SEVERITY_MAP: ClassVar[Dict[DrowsinessState, int]] = {
         DrowsinessState.NORMAL: 0,
@@ -207,19 +209,13 @@ class DecisionEngine:
         )
 
         self.recovery_critical_ms = (
-            float(recovery_critical_ms)
-            if recovery_critical_ms is not None
-            else preset["recovery_critical_ms"]
+            float(recovery_critical_ms) if recovery_critical_ms is not None else preset["recovery_critical_ms"]
         )
         self.recovery_warning_ms = (
-            float(recovery_warning_ms)
-            if recovery_warning_ms is not None
-            else preset["recovery_warning_ms"]
+            float(recovery_warning_ms) if recovery_warning_ms is not None else preset["recovery_warning_ms"]
         )
         self.recovery_attention_ms = (
-            float(recovery_attention_ms)
-            if recovery_attention_ms is not None
-            else preset["recovery_attention_ms"]
+            float(recovery_attention_ms) if recovery_attention_ms is not None else preset["recovery_attention_ms"]
         )
         self.face_loss_grace_ms = face_loss_grace_ms
         self.sensor_unreliable_grace_ms = sensor_unreliable_grace_ms
@@ -404,10 +400,7 @@ class DecisionEngine:
         # Eyes unmeasurable while the face is tracked: TemporalAnalyzer reports is_eye_closed=None
         # (it already ignores blink-timing gaps when EAR itself is valid).
         is_ocular_unavailable = bool(
-            is_profile_calibrated
-            and not is_calibrating
-            and metrics.has_face
-            and metrics.is_eye_closed is None
+            is_profile_calibrated and not is_calibrating and metrics.has_face and metrics.is_eye_closed is None
         )
         if is_ocular_unavailable:
             if self._ocular_unavailable_start_ts_ms is None:
@@ -479,10 +472,7 @@ class DecisionEngine:
 
         # Track sensor unreliability duration (optical / landmark degradation with face present)
         # Decoupled primary monitoring viability requires at least one primary channel (head pose or ocular)
-        is_primary_viable = (
-            confidence.head_pose_viable
-            or confidence.ocular_viable
-        )
+        is_primary_viable = confidence.head_pose_viable or confidence.ocular_viable
 
         if not is_face_lost and not is_primary_viable:
             if self._sensor_unreliable_start_ts_ms is None:
@@ -496,9 +486,7 @@ class DecisionEngine:
             is_prolonged_sensor_fault = False
             is_sensor_unreliable = False
 
-        face_loss_escalation = (
-            self._evaluate_face_loss_escalation(metrics) if is_face_lost else None
-        )
+        face_loss_escalation = self._evaluate_face_loss_escalation(metrics) if is_face_lost else None
 
         if face_loss_escalation is None and (is_prolonged_face_loss or is_prolonged_sensor_fault):
             self._stable_face_start_ts_ms = None
@@ -605,10 +593,7 @@ class DecisionEngine:
                 )
             )
 
-        if (
-            metrics.perclos_is_reliable
-            and metrics.perclos_pct >= self.severe_perclos_threshold_pct
-        ):
+        if metrics.perclos_is_reliable and metrics.perclos_pct >= self.severe_perclos_threshold_pct:
             candidate_state = DrowsinessState.CRITICAL_WARNING
             reasons.append(
                 ExplainableReason(
@@ -621,10 +606,7 @@ class DecisionEngine:
 
         # Tier 2: DROWSINESS_WARNING (Cumulative Fatigue)
         if candidate_state != DrowsinessState.CRITICAL_WARNING:
-            if (
-                metrics.perclos_is_reliable
-                and metrics.perclos_pct >= self.perclos_warning_threshold_pct
-            ):
+            if metrics.perclos_is_reliable and metrics.perclos_pct >= self.perclos_warning_threshold_pct:
                 candidate_state = DrowsinessState.DROWSINESS_WARNING
                 reasons.append(
                     ExplainableReason(
@@ -643,10 +625,8 @@ class DecisionEngine:
             if short_n is None or short_mean is None:
                 short_n, short_mean = metrics.blink_count_60s, metrics.mean_blink_duration_ms_60s
             if (
-                (prolonged_n >= self.prolonged_blink_min_count
-                 and prolonged_frac >= self.prolonged_blink_min_fraction)
-                or (short_mean >= self.prolonged_blink_threshold_ms and short_n >= 3)
-            ):
+                prolonged_n >= self.prolonged_blink_min_count and prolonged_frac >= self.prolonged_blink_min_fraction
+            ) or (short_mean >= self.prolonged_blink_threshold_ms and short_n >= 3):
                 candidate_state = DrowsinessState.DROWSINESS_WARNING
                 reasons.append(
                     ExplainableReason(
@@ -703,6 +683,8 @@ class DecisionEngine:
             if (
                 confidence.head_pose_viable
                 and not confidence.ocular_viable
+                # Verified-open eyes are observable even when slow frames break blink timing.
+                and metrics.is_eye_closed is not False
                 and metrics.downward_dwell_ms > 2000.0
             ):
                 candidate_state = DrowsinessState.ATTENTION
@@ -744,10 +726,7 @@ class DecisionEngine:
                     )
                 )
 
-            if (
-                metrics.perclos_is_reliable
-                and metrics.perclos_pct >= self.perclos_attention_threshold_pct
-            ):
+            if metrics.perclos_is_reliable and metrics.perclos_pct >= self.perclos_attention_threshold_pct:
                 candidate_state = DrowsinessState.ATTENTION
                 reasons.append(
                     ExplainableReason(
@@ -782,12 +761,25 @@ class DecisionEngine:
         # run. Appended as context, not a drowsiness finding: an elevated reason or a mirror /
         # dashboard glance (which often explains the unreadable eyes) stays primary.
         if is_ocular_unavailable:
-            reasons.append(ExplainableReason(
-                code=ReasonCode.OCULAR_UNAVAILABLE,
-                message="Eye measurements unavailable; head-pose and yawn monitoring only",
-                metric_value=ocular_unavailable_ms,
-                threshold=self.sensor_unreliable_grace_ms,
-            ))
+            reasons.append(
+                ExplainableReason(
+                    code=ReasonCode.OCULAR_UNAVAILABLE,
+                    message="Eye measurements unavailable; head-pose and yawn monitoring only",
+                    metric_value=ocular_unavailable_ms,
+                    threshold=self.sensor_unreliable_grace_ms,
+                )
+            )
+
+        if metrics.is_low_frame_rate:
+            reasons.append(
+                ExplainableReason(
+                    code=ReasonCode.LOW_FRAME_RATE,
+                    message=f"Camera frame rate too low ({metrics.frame_interval_ms:.0f}ms between frames); "
+                    "short blinks cannot be measured",
+                    metric_value=metrics.frame_interval_ms,
+                    threshold=self.max_sampling_gap_ms,
+                )
+            )
 
         # Tier 0: NORMAL (Nominal Alert Driving)
         if candidate_state == DrowsinessState.NORMAL and not reasons:
@@ -867,10 +859,7 @@ class DecisionEngine:
             # never de-escalate.
             ocular_unobservable = metrics.is_eye_closed is not False and (
                 (not confidence.ocular_viable)
-                or (
-                    confidence.is_ocular_available is not None
-                    and metrics.is_eye_closed is None
-                )
+                or (confidence.is_ocular_available is not None and metrics.is_eye_closed is None)
             )
             if self._ocular_elevated_active and ocular_unobservable:
                 self._recovery_start_ts_ms = None
@@ -941,7 +930,8 @@ class DecisionEngine:
                     completed_blink is not None
                     and completed_blink.is_binocular
                     and (
-                        completed_blink.classification in (
+                        completed_blink.classification
+                        in (
                             BlinkClassification.PROLONGED,
                             BlinkClassification.MICROSLEEP_CANDIDATE,
                         )
@@ -977,10 +967,10 @@ class DecisionEngine:
             ReasonCode.MIRROR_CHECK_CONTEXT,
             ReasonCode.DASHBOARD_CHECK_CONTEXT,
             ReasonCode.OCULAR_UNAVAILABLE,
+            ReasonCode.LOW_FRAME_RATE,
         )
-        if (
-            self.SEVERITY_MAP[self.current_state] > candidate_sev
-            and (primary_reason is None or primary_reason.code in nominal_or_context_codes)
+        if self.SEVERITY_MAP[self.current_state] > candidate_sev and (
+            primary_reason is None or primary_reason.code in nominal_or_context_codes
         ):
             # During hysteresis cooldown hold, retain the most recent elevated reason
             # (falling back to historical alert reason) rather than emitting a nominal or
@@ -997,9 +987,7 @@ class DecisionEngine:
             severity=self.SEVERITY_MAP[self.current_state],
             reasons=reasons,
             primary_reason=primary_reason,
-            is_mirror_check_context=bool(
-                self.mirror_suppression_enabled and metrics.is_mirror_check_context
-            ),
+            is_mirror_check_context=bool(self.mirror_suppression_enabled and metrics.is_mirror_check_context),
             alert_active=self.alert_active,
             unresolved_alert_state=self._unresolved_alert_state,
             historical_reason=self._historical_reason,
@@ -1008,7 +996,7 @@ class DecisionEngine:
             # faults, so a single bad frame does not flicker the state.
             operational_state=(
                 OperationalState.DEGRADED
-                if is_face_lost or ocular_unavailable_ms >= self.sensor_unreliable_grace_ms
+                if is_face_lost or metrics.is_low_frame_rate or ocular_unavailable_ms >= self.sensor_unreliable_grace_ms
                 else OperationalState.MONITORING_ACTIVE
             ),
         )

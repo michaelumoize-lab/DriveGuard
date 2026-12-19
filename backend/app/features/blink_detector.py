@@ -36,14 +36,15 @@ DriveGuard — Temporal Blink Kinematics & Sub-Frame Event Detector (Phase 5).
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from enum import Enum
-import math
 from typing import Optional
 
 
 class BlinkState(str, Enum):
     """Explicit states of the eyelid kinematic state machine."""
+
     OPEN = "OPEN"
     CLOSING = "CLOSING"
     CLOSED = "CLOSED"
@@ -54,10 +55,11 @@ class BlinkState(str, Enum):
 
 class BlinkClassification(str, Enum):
     """Deterministic classification of observed blinks and closures."""
-    NORMAL = "NORMAL"                         # 40ms <= duration <= 500ms
-    PROLONGED = "PROLONGED"                   # 500ms < duration < 800ms
-    MICROSLEEP_CANDIDATE = "MICROSLEEP"       # Unbroken closure >= 800ms
-    UNCERTAIN = "UNCERTAIN"                   # Incomplete or contaminated by gap
+
+    NORMAL = "NORMAL"  # 40ms <= duration <= 500ms
+    PROLONGED = "PROLONGED"  # 500ms < duration < 800ms
+    MICROSLEEP_CANDIDATE = "MICROSLEEP"  # Unbroken closure >= 800ms
+    UNCERTAIN = "UNCERTAIN"  # Incomplete or contaminated by gap
 
 
 @dataclass(frozen=True)
@@ -66,6 +68,7 @@ class BlinkEvent:
     Completed blink event with kinematic measurements.
     Preserves exact positional order of fields 0 through 11 for backward compatibility.
     """
+
     start_ts_ms: float
     min_ts_ms: float
     end_ts_ms: float
@@ -86,6 +89,7 @@ class BlinkSnapshot:
     """
     Current real-time blink state and rolling kinematic indicators.
     """
+
     state: BlinkState
     is_eye_closed: bool
     current_closure_duration_ms: float
@@ -130,7 +134,7 @@ class BlinkKinematicsDetector:
     ) -> None:
         """
         Initialize the blink kinematics detector.
-        
+
         Note on provisional thresholds:
         - min_blink_duration_ms (default 40.0 ms): A provisional filter against sub-frame
           landmark flutter. Configurable and subject to real-world calibration.
@@ -144,9 +148,7 @@ class BlinkKinematicsDetector:
             raise ValueError(f"Invalid duration thresholds: {err}") from err
 
         if not (math.isfinite(val_prolonged) and val_prolonged > 0.0):
-            raise ValueError(
-                f"prolonged_duration_ms must be a finite positive number, got {prolonged_duration_ms}"
-            )
+            raise ValueError(f"prolonged_duration_ms must be a finite positive number, got {prolonged_duration_ms}")
         if not (math.isfinite(val_microsleep) and val_microsleep > val_prolonged):
             raise ValueError(
                 f"microsleep_duration_ms ({microsleep_duration_ms}) must be finite and strictly "
@@ -263,7 +265,7 @@ class BlinkKinematicsDetector:
     ) -> BlinkSnapshot:
         """
         Process a new frame measurement and update blink kinematics state machine.
-        
+
         Args:
             left_ear: Left eye aspect ratio.
             right_ear: Right eye aspect ratio.
@@ -604,9 +606,7 @@ class BlinkKinematicsDetector:
                             else (self._closure_start_ts if self._closure_start_ts is not None else self._prev_ts)
                         )
                         min_ts = (
-                            self._min_ear_ts
-                            if self._min_ear_ts is not None
-                            else (start_ts + (t_end - start_ts) * 0.5)
+                            self._min_ear_ts if self._min_ear_ts is not None else (start_ts + (t_end - start_ts) * 0.5)
                         )
 
                         measured_duration_ms = t_end - start_ts

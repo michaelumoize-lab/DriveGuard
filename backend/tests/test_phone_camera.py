@@ -99,8 +99,8 @@ def test_phone_camera_mocked_lifecycle() -> None:
     mock_cap.retrieve.return_value = (True, dummy_frame)
     mock_cap.get.side_effect = lambda prop: {
         3: 1280.0,  # cv2.CAP_PROP_FRAME_WIDTH
-        4: 720.0,   # cv2.CAP_PROP_FRAME_HEIGHT
-        5: 30.0,    # cv2.CAP_PROP_FPS
+        4: 720.0,  # cv2.CAP_PROP_FRAME_HEIGHT
+        5: 30.0,  # cv2.CAP_PROP_FPS
     }.get(prop, 0.0)
 
     with patch("cv2.VideoCapture", return_value=mock_cap) as mock_vc_ctor:

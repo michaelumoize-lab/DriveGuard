@@ -1,5 +1,8 @@
 # DriveGuard — Feature Audit, Research Verification and Graduate Report 1 Material
 
+> **Archived.** Kept as a record of its date; file names, numbers and plans may be out of date.
+> Current documents are listed in [the documentation index](../README.md).
+
 **Project:** DriveGuard: a personalised, AI-based system that detects driver drowsiness and gives early warnings
 **Audit type:** Read-only repository audit (no source, configuration, model or database files were changed)
 **Repository state audited:** branch `main`, commit `659316c` (merge of PR #24, which contains commit `431d72e`, "Safety and accuracy fixes…")
@@ -459,7 +462,7 @@ Reliable if ≥ 0.50. Tiers: HIGH ≥ 0.80, ACCEPTABLE ≥ 0.50, DEGRADED ≥ 0.
 - **AudioWarningEngine:** priority queue, CRITICAL interrupts lower levels, uses `sounddevice`. If no speaker or package is present, it uses a silent backend and reports `audio_available=False` on the HUD.
 - **"Offline TTS":** voice clips are generated **once, offline**, with Windows SAPI by `scripts/generate_audio_assets.py` and stored as WAV files. There is no speech synthesis at run time.
 - **Browser:** Web Audio oscillator tones (different patterns per level), with clean teardown (`audioEngine.resetSilent()`). No voice.
-- **Visual:** dashboard status cards and the Python desktop HUD (`camera/desktop_hud.py`).
+- **Visual:** dashboard status cards and the Python desktop HUD (`camera/hud/`).
 - **Not implemented:** buzzer, OLED, RGB LED, haptics, physical acknowledgement, escalation when an alert is not acknowledged, and ESP32 disconnection handling.
 
 ## J. Hardware and communication
@@ -661,7 +664,7 @@ MediaPipe Face Landmarker gives 478 3D landmarks, optional 52 blendshapes, and a
 
 ### G15 — Verification not repeated in this audit (ESSENTIAL before submission)
 - Re-run `pytest backend/tests`, both parity scripts, the frontend regression suites, `tsc --noEmit`, `npm run build` and the recording analyzers, and quote only results you have run yourself.
-- **Done (9 Dec 2026, refreshed on `53f720e`):** see [`docs/verification/G15_VERIFICATION_RECORD.md`](verification/G15_VERIFICATION_RECORD.md). Backend 742 passed / 7 skipped (clean checkout), parity 6,030/6,030, frontend 178/178 across 15 suites, `tsc` and 26-page build clean. Two timing-flaky backend tests were made robust during the initial `2347273` run (test-only). The recording analyzers exit cleanly without input and could not be run on real data because no recordings exist yet (G2).
+- **Done (9 Dec 2026, refreshed on `53f720e`):** see [`docs/verification/G15_VERIFICATION_RECORD.md`](../verification/G15_VERIFICATION_RECORD.md). Backend 742 passed / 7 skipped (clean checkout), parity 6,030/6,030, frontend 178/178 across 15 suites, `tsc` and 26-page build clean. Two timing-flaky backend tests were made robust during the initial `2347273` run (test-only). The recording analyzers exit cleanly without input and could not be run on real data because no recordings exist yet (G2).
 
 ### Priorities and execution order (revised after review)
 
@@ -773,7 +776,7 @@ Video is processed on the user's device and is not uploaded or stored in the clo
 
 ## 19. Limitations and identified gaps
 
-*Full write-up (checked against the code): [`LIMITATIONS_AND_FUTURE_WORK.md`](LIMITATIONS_AND_FUTURE_WORK.md).*
+*Full write-up (checked against the code): [`LIMITATIONS_AND_FUTURE_WORK.md`](../LIMITATIONS_AND_FUTURE_WORK.md).*
 
 Daytime/visible-light only; no detection of sunglasses or hidden eyes; head pose used instead of gaze; thresholds not yet validated on a dataset; browser engine behind the latest Python safety rules; limited frame rate for blink-velocity measurement; hardware not built; academic prototype, not a certified automotive safety system.
 

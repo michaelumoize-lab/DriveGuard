@@ -9,8 +9,9 @@ interface SwUpdateEventDetail {
 }
 
 export function SwUpdateNotice() {
-  const [waitingRegistration, setWaitingRegistration] =
-    useState<ServiceWorkerRegistration | null>(null);
+  const [waitingRegistration, setWaitingRegistration] = useState<ServiceWorkerRegistration | null>(
+    null
+  );
   const [dismissed, setDismissed] = useState<boolean>(false);
   const [isApplying, setIsApplying] = useState<boolean>(false);
 
@@ -64,9 +65,7 @@ export function SwUpdateNotice() {
     >
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-0.5">
-          <p className="font-semibold text-foreground text-sm leading-tight">
-            App Update Ready
-          </p>
+          <p className="font-semibold text-foreground text-sm leading-tight">App Update Ready</p>
           <p className="text-muted-foreground leading-relaxed">
             A newer DriveGuard offline shell is cached and ready when you are idle.
           </p>

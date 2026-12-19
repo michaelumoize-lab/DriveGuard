@@ -54,7 +54,11 @@ async function main() {
       },
     });
 
-    assert(!!user && !!user.id, "Neon PostgreSQL Connected & Ephemeral User Created", `User ID: ${user.id}`);
+    assert(
+      !!user && !!user.id,
+      "Neon PostgreSQL Connected & Ephemeral User Created",
+      `User ID: ${user.id}`
+    );
 
     // -------------------------------------------------------------------------
     // TEST 2: Personalized Driver Profile (PDBP) Baseline Persistence
@@ -63,7 +67,7 @@ async function main() {
     const dummyZoneBaselines = {
       CENTER: { ear_median: 0.285, ear_mad_scaled: 0.016, sample_count: 35 },
       LEFT_MIRROR: { ear_median: 0.262, ear_mad_scaled: 0.018, sample_count: 20 },
-      RIGHT_MIRROR: { ear_median: 0.260, ear_mad_scaled: 0.019, sample_count: 20 },
+      RIGHT_MIRROR: { ear_median: 0.26, ear_mad_scaled: 0.019, sample_count: 20 },
       DASHBOARD: { ear_median: 0.251, ear_mad_scaled: 0.021, sample_count: 20 },
     };
 
@@ -135,7 +139,10 @@ async function main() {
       },
     });
     sessionId = session.id;
-    assert(!!session && session.sessionCode === testSessionCode, "Driving Session Created in Postgres");
+    assert(
+      !!session && session.sessionCode === testSessionCode,
+      "Driving Session Created in Postgres"
+    );
 
     // Create Critical Drowsiness Alert Log
     const alert = await prisma.drowsinessAlert.create({
@@ -174,7 +181,6 @@ async function main() {
       endedSession.durationSeconds === 120 && endedSession.criticalAlertsCount === 1,
       "Driving Session Completed & Telemetry Aggregates Persisted"
     );
-
   } finally {
     // -------------------------------------------------------------------------
     // DG-16 Cleanup: Safely remove all ephemeral test records
@@ -195,7 +201,9 @@ async function main() {
   }
 
   console.log("\n======================================================================");
-  console.log(`   [DriveGuard Test Results] ${passedTests}/${totalTests} Tests Passed Successfully!`);
+  console.log(
+    `   [DriveGuard Test Results] ${passedTests}/${totalTests} Tests Passed Successfully!`
+  );
   console.log("======================================================================\n");
 }
 

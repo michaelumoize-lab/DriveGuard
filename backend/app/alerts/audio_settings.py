@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import json
 import logging
-from pathlib import Path
 import tempfile
 import threading
+from pathlib import Path
 from typing import Callable, List, Optional
 
 from backend.app.core.config import settings
@@ -114,7 +114,7 @@ class AudioSettingsStore:
         try:
             target_dir = self.settings_file.parent
             target_dir.mkdir(parents=True, exist_ok=True)
-            
+
             # Atomic write via tempfile and replace
             with tempfile.NamedTemporaryFile(
                 mode="w",

@@ -3,14 +3,15 @@
  */
 
 import {
-  AlertState,
-  AuthoritativeAlertState,
-  AuthoritativeDrowsinessState,
-  FrameTelemetry,
-  MonitoringStatus,
-  OperationalState as TelemetryOperationalState,
+  type AlertState,
+  type AuthoritativeAlertState,
+  type AuthoritativeDrowsinessState,
+  type FrameTelemetry,
+  type MonitoringStatus,
+  type OperationalState as TelemetryOperationalState,
 } from "@/types/telemetry";
-import { DetectionTelemetry, DrowsinessState, OperationalState } from "./types";
+import { resolveMonitoringState } from "./monitoring-state";
+import { type DetectionTelemetry, OperationalState } from "./types";
 import { severityScoreForState } from "./severity";
 
 export function convertBrowserTelemetryToFrameTelemetry(
@@ -22,33 +23,16 @@ export function convertBrowserTelemetryToFrameTelemetry(
     t.operationalState ??
     (t.hasFace ? OperationalState.MONITORING_ACTIVE : OperationalState.DEGRADED);
 
-  const isUnavailable =
-    !t.hasFace ||
-    operationalState === OperationalState.CALIBRATION_REQUIRED ||
-    operationalState === OperationalState.CALIBRATING ||
-    operationalState === OperationalState.DEGRADED ||
-    operationalState === OperationalState.ERROR ||
-    t.alertState === DrowsinessState.INSUFFICIENT_DATA;
-
-  let displayState: AlertState = "NORMAL";
-  let authAlertState: AuthoritativeAlertState | null = "NORMAL";
-
-  if (isUnavailable) {
-    displayState = "MONITORING_UNAVAILABLE";
-    authAlertState = null;
-  } else if (t.alertState === DrowsinessState.CRITICAL_WARNING) {
-    displayState = "CRITICAL";
-    authAlertState = "CRITICAL";
-  } else if (t.alertState === DrowsinessState.DROWSINESS_WARNING) {
-    displayState = "WARNING";
-    authAlertState = "WARNING";
-  } else if (t.alertState === DrowsinessState.ATTENTION) {
-    displayState = "WARNING";
-    authAlertState = "ATTENTION";
-  } else {
-    displayState = "NORMAL";
-    authAlertState = "NORMAL";
-  }
+  const monitoringState = resolveMonitoringState(
+    t.hasFace || operationalState !== OperationalState.MONITORING_ACTIVE
+      ? operationalState
+      : OperationalState.DEGRADED,
+    t.alertState
+  );
+  const authAlertState: AuthoritativeAlertState | null =
+    monitoringState === "MONITORING_UNAVAILABLE" ? null : monitoringState;
+  // The older four-value display state has no ATTENTION.
+  const displayState: AlertState = monitoringState === "ATTENTION" ? "WARNING" : monitoringState;
 
   const monitoringStatus: MonitoringStatus =
     operationalState === OperationalState.MONITORING_ACTIVE && t.hasFace
@@ -57,18 +41,9 @@ export function convertBrowserTelemetryToFrameTelemetry(
 
   // G8: `risk_score` is the normalised severity level (NORMAL 0, ATTENTION 0.33, WARNING 0.67,
   // CRITICAL 1.0), not a risk probability. Same scale as backend/app/ai/severity.py.
-  // While the face is lost the engine can still hold a live alert; keep its severity.
-  const liveAlertWithoutFace =
-    operationalState === OperationalState.DEGRADED &&
-    t.alertState !== DrowsinessState.INSUFFICIENT_DATA;
-  const riskScore =
-    displayState !== "MONITORING_UNAVAILABLE"
-      ? severityScoreForState(authAlertState)
-      : liveAlertWithoutFace
-        ? severityScoreForState(t.alertState)
-        : 0.0;
+  const riskScore = authAlertState === null ? 0.0 : severityScoreForState(authAlertState);
 
-  const closureThreshold = t.earClosureThreshold ?? 0.20;
+  const closureThreshold = t.earClosureThreshold ?? 0.2;
   const blinkRatePerMin = t.blinkCount60s ?? 0;
   const totalBlinkCount = t.totalBlinkCount ?? t.blinkCount;
   const perclosCoveragePct = t.perclosCoveragePct ?? 0.0;
@@ -141,13 +116,9 @@ export function convertBrowserTelemetryToFrameTelemetry(
       fixed_false_alarm: false,
       personalised_zone: t.poseZone,
       personalised_threshold: closureThreshold,
-      is_mirror_check_suppressed:
-        t.reasons.includes("MIRROR_CHECK_CONTEXT"),
+      is_mirror_check_suppressed: t.reasons.includes("MIRROR_CHECK_CONTEXT"),
     },
-    engine_mode:
-      operationalState === OperationalState.CALIBRATING
-        ? "CALIBRATING"
-        : "MONITORING",
+    engine_mode: operationalState === OperationalState.CALIBRATING ? "CALIBRATING" : "MONITORING",
     runtime_mode: "browser",
     runtimeMode: "browser",
     inference_latency_ms: t.inferenceLatencyMs,

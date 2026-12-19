@@ -21,16 +21,15 @@ Design Contract:
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
 import json
 import logging
 import math
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
 
 import numpy as np
 
-from backend.app.features.head_pose import PoseZone
 from backend.app.ai.pdbp_calibration import (
     RECOMMENDED_MIN_COLLECTION_SEC,
     DriverBehaviourProfile,
@@ -38,6 +37,7 @@ from backend.app.ai.pdbp_calibration import (
     create_immutable_profile_snapshot,
 )
 from backend.app.ai.profile_adapter import dto_to_profile, profile_to_dto
+from backend.app.features.head_pose import PoseZone
 
 if TYPE_CHECKING:
     from backend.app.ai.eye_shadow_observer import (
@@ -87,6 +87,7 @@ logger = logging.getLogger("driveguard.services.local_monitoring")
 # ---------------------------------------------------------------------------
 # Authoritative Profile & Calibration Helpers
 # ---------------------------------------------------------------------------
+
 
 def commit_and_activate_profile(
     profile: DriverBehaviourProfile,
@@ -197,9 +198,7 @@ def load_profile_from_file(p_path: Path) -> DriverBehaviourProfile:
     """
     with open(p_path, "r", encoding="utf-8") as f:
         data = json.load(f)
-    if isinstance(data, dict) and "zone_baselines" in data and (
-        "is_calibrated" in data or "schema_version" in data
-    ):
+    if isinstance(data, dict) and "zone_baselines" in data and ("is_calibrated" in data or "schema_version" in data):
         dto = DriverProfileDTO.model_validate(data)
         return dto_to_profile(dto)
     return DriverBehaviourProfile.load_json(p_path)
@@ -209,9 +208,11 @@ def load_profile_from_file(p_path: Path) -> DriverBehaviourProfile:
 # Processed Telemetry & Service Output Contracts (No Raw Video Transmitted)
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class LocalMonitoringConfig:
     """Configuration for the local authoritative drowsiness monitoring service."""
+
     driver_id: str = "driver_default"
     profile_arg: Optional[str] = None
     is_mirrored: bool = True
@@ -235,6 +236,7 @@ class ProcessedTelemetrySnapshot:
     Processed, privacy-preserving per-frame telemetry snapshot containing zero raw image data.
     Suitable for local UI display, JSONL recording, or future local telemetry endpoints.
     """
+
     timestamp_ms: float
     face_detected: bool
     face_status: str
@@ -356,11 +358,17 @@ class SessionAggregateAccumulator:
         emitted_alert = str(alert_state or "").upper()
         zone = str(pose_zone or "").upper()
 
-        is_monitoring_active = (
-            op_state == "MONITORING_ACTIVE" and drowsy_state != "INSUFFICIENT_DATA"
+        is_monitoring_active = op_state == "MONITORING_ACTIVE" and drowsy_state != "INSUFFICIENT_DATA"
+
+        # A live alert on a visible driver counts as alert time even when the camera is degraded
+        # (for example too slow). Time without a face stays degraded time.
+        is_alert_live = (
+            has_face
+            and op_state in ("MONITORING_ACTIVE", "DEGRADED")
+            and drowsy_state not in ("NORMAL", "INSUFFICIENT_DATA")
         )
 
-        if not is_monitoring_active:
+        if not is_monitoring_active and not is_alert_live:
             self._degraded_seconds += dt_sec
         elif emitted_alert == "CRITICAL":
             self._critical_seconds += dt_sec
@@ -370,12 +378,7 @@ class SessionAggregateAccumulator:
             self._attention_seconds += dt_sec
         # Otherwise emitted state is NORMAL (computed as duration minus the rest).
 
-        if (
-            is_monitoring_active
-            and has_face
-            and head_pose_valid
-            and zone not in ("CENTER", "UNKNOWN", "")
-        ):
+        if is_monitoring_active and has_face and head_pose_valid and zone not in ("CENTER", "UNKNOWN", ""):
             self._off_road_seconds += dt_sec
 
         if isinstance(total_yawn_count, (int, float)) and math.isfinite(total_yawn_count) and total_yawn_count >= 0:
@@ -409,6 +412,7 @@ class SessionAggregateAccumulator:
 @dataclass(frozen=True)
 class LocalMonitoringFrameResult:
     """Complete result produced by processing one local camera frame."""
+
     quality: FrameQualityResult
     landmark: FaceLandmarkResult
     features: DriverFeatures
@@ -488,16 +492,14 @@ class LocalMonitoringService:
             self.landmarker = DriveGuardFaceLandmarker(config=lm_cfg)
         else:
             self.landmarker = None
-        self._owns_landmarker = (landmarker is None and self.landmarker is not None)
+        self._owns_landmarker = landmarker is None and self.landmarker is not None
 
         self.feature_extractor = DriverFeatureExtractor(
             is_mirrored=self.config.is_mirrored,
             profile=profile_loaded,
         )
         resolved_sensitivity = (
-            getattr(profile_loaded, "sensitivity_level", None)
-            if profile_loaded is not None
-            else None
+            getattr(profile_loaded, "sensitivity_level", None) if profile_loaded is not None else None
         ) or self.config.sensitivity_level
         self.drowsiness_engine = DrowsinessEngine(
             face_loss_grace_ms=float(face_loss_grace_ms),
@@ -526,18 +528,15 @@ class LocalMonitoringService:
         self.shadow_policy: Optional[EyeCNNInvocationPolicy] = None
         self.shadow_worker: Optional[EyeCNNShadowWorker] = None
         if enable_shadow_worker:
-            from backend.app.ai.eye_shadow_observer import (
-                EyeCNNInvocationPolicy,
-                EyeCNNShadowWorker,
-            )
+            from backend.app.ai.eye_shadow_observer import EyeCNNInvocationPolicy
 
             self.shadow_policy = EyeCNNInvocationPolicy(
                 enabled=self.config.cnn_shadow_enabled,
                 max_frequency_hz=self.config.cnn_shadow_hz,
                 max_staleness_ms=200.0,
             )
-            self.shadow_worker = EyeCNNShadowWorker(policy=self.shadow_policy)
-            self.shadow_worker.start()
+            if self.shadow_policy.enabled:
+                self._start_shadow_worker()
 
         # 4. Guided calibration state
         self.calibration_session: Optional[GuidedCalibrationSession] = None
@@ -545,9 +544,7 @@ class LocalMonitoringService:
         # E4: outcome of a calibration finished outside process_frame() (skipping the last step),
         # reported on the next frame through the same channel as a normal completion:
         # (activated profile or None, status message, rejection reason or None).
-        self._pending_calibration_outcome: Optional[
-            Tuple[Optional[DriverBehaviourProfile], str, Optional[str]]
-        ] = None
+        self._pending_calibration_outcome: Optional[Tuple[Optional[DriverBehaviourProfile], str, Optional[str]]] = None
         if self.config.start_calibrating:
             self.start_calibration(is_mirrored=self.config.is_mirrored)
 
@@ -648,11 +645,7 @@ class LocalMonitoringService:
         if self.config.separate_mount_profiles:
             target_driver_id = resolve_mount_driver_id(self._base_driver_id, new_mount)
             self._active_driver_id = target_driver_id
-            loaded = (
-                self._load_initial_profile(None, target_driver_id)
-                if self._auto_load_profile
-                else None
-            )
+            loaded = self._load_initial_profile(None, target_driver_id) if self._auto_load_profile else None
             self.set_profile(loaded)
             logger.info(
                 "Switched camera mount to '%s' (profile slot='%s', loaded=%s).",
@@ -771,14 +764,11 @@ class LocalMonitoringService:
         # PROLONGED_BLINK WARNING at t=0 from blinks made during calibration).
         self.drowsiness_engine.temporal_analyzer.clear_event_history()
         if self.feature_extractor.has_pending_profile:
-            return True, (
-                f"CALIBRATION SAVED: '{profile.driver_id}' pending safe activation (after current blink)"
-            )
+            return True, (f"CALIBRATION SAVED: '{profile.driver_id}' pending safe activation (after current blink)")
         c_ctr = self.feature_extractor.active_closure_threshold
         r_ctr = self.feature_extractor.active_reopening_threshold
         return True, (
-            f"CALIBRATION COMPLETE: '{profile.driver_id}' active! "
-            f"Thresholds: Center c={c_ctr:.3f}/r={r_ctr:.3f}"
+            f"CALIBRATION COMPLETE: '{profile.driver_id}' active! Thresholds: Center c={c_ctr:.3f}/r={r_ctr:.3f}"
         )
 
     def skip_calibration_step(self, timestamp_ms: Optional[float] = None) -> Optional[DriverBehaviourProfile]:
@@ -878,7 +868,17 @@ class LocalMonitoringService:
         if self.shadow_policy is None:
             return False
         self.shadow_policy.enabled = not self.shadow_policy.enabled
+        if self.shadow_policy.enabled:
+            self._start_shadow_worker()
         return self.shadow_policy.enabled
+
+    def _start_shadow_worker(self) -> None:
+        """Load the research eye model and start its thread on first use, not at start-up."""
+        if self.shadow_worker is None:
+            from backend.app.ai.eye_shadow_observer import EyeCNNShadowWorker
+
+            self.shadow_worker = EyeCNNShadowWorker(policy=self.shadow_policy)
+        self.shadow_worker.start()
 
     def get_latest_telemetry(self) -> Optional[ProcessedTelemetrySnapshot]:
         """Return the most recent processed telemetry snapshot (never contains raw video)."""
@@ -968,11 +968,8 @@ class LocalMonitoringService:
                 )
                 if should_shadow and landmark.has_face:
                     import cv2
-                    shadow_bgr = (
-                        cv2.cvtColor(frame_bgr, cv2.COLOR_RGB2BGR)
-                        if fmt == "RGB"
-                        else frame_bgr
-                    )
+
+                    shadow_bgr = cv2.cvtColor(frame_bgr, cv2.COLOR_RGB2BGR) if fmt == "RGB" else frame_bgr
                     lms_xyz = np.array(
                         [[lm.x * f_w, lm.y * f_h, lm.z * f_w] for lm in landmark.landmarks],
                         dtype=np.float64,
@@ -999,9 +996,7 @@ class LocalMonitoringService:
         calib_rejection_reason: Optional[str] = None
         if self._pending_calibration_outcome is not None:
             # A calibration finished by skip_calibration_step(); report it on this frame.
-            completed_calib_profile, calib_status_msg, calib_rejection_reason = (
-                self._pending_calibration_outcome
-            )
+            completed_calib_profile, calib_status_msg, calib_rejection_reason = self._pending_calibration_outcome
             self._pending_calibration_outcome = None
         if self.calibration_session is not None and self.calibration_session.is_running:
             calib_progress = self.calibration_session.get_progress(timestamp_ms)
@@ -1012,8 +1007,7 @@ class LocalMonitoringService:
             is_closed_for_calib = (
                 features.ear.is_closed
                 if (
-                    self.calibration_session.existing_profile is not None
-                    and self.feature_extractor.is_profile_feasible
+                    self.calibration_session.existing_profile is not None and self.feature_extractor.is_profile_feasible
                 )
                 else None
             )
@@ -1070,9 +1064,7 @@ class LocalMonitoringService:
 
         active_profile_id = self.calibrated_profile_id
         active_reason_text = (
-            str(self.alert_manager.active_reason)
-            if self.alert_manager.active_reason is not None
-            else None
+            str(self.alert_manager.active_reason) if self.alert_manager.active_reason is not None else None
         )
         quality_score = float(np.clip(assessment.confidence.overall_confidence, 0.0, 1.0))
 

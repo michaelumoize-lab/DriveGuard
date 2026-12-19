@@ -85,10 +85,10 @@ def make_features(
         observed_yawn_duration_ms=0.0,
     )
 
-    b_state = BlinkState.UNCERTAIN_GAP if (sampling_gap_detected or not ear_is_valid) else (
-        blink_state if blink_state != BlinkState.OPEN else (
-            BlinkState.CLOSED if is_closed else BlinkState.OPEN
-        )
+    b_state = (
+        BlinkState.UNCERTAIN_GAP
+        if (sampling_gap_detected or not ear_is_valid)
+        else (blink_state if blink_state != BlinkState.OPEN else (BlinkState.CLOSED if is_closed else BlinkState.OPEN))
     )
 
     blink = BlinkSnapshot(
@@ -254,10 +254,10 @@ def test_3_valid_dashboard_pose_with_invalid_ear_preserves_dwell() -> None:
 
 def test_4_actual_camera_sampling_gap_resets_pitch_history_and_reanchors_dwell() -> None:
     """
-    Scenario 4: Actual camera sampling gap exceeding 250 ms.
-    - True inter-frame drop: dt = 800ms > 250ms.
+    Scenario 4: Camera freeze exceeding 1500 ms.
+    - True inter-frame drop: dt = 1800ms > 1500ms.
     - Pitch history must be cleared (cannot bridge unobserved camera gap).
-    - Off-road dwell must not count missing 800ms interval.
+    - Off-road dwell must not count missing 1800ms interval.
     """
     analyzer = TemporalAnalyzer(max_sampling_gap_ms=250.0)
 
@@ -274,9 +274,9 @@ def test_4_actual_camera_sampling_gap_resets_pitch_history_and_reanchors_dwell()
     assert len(analyzer.pitch_history) == 3
     assert analyzer.current_off_road_duration_ms == 200.0
 
-    # Camera freeze: next frame arrives at t=2000ms (dt = 800ms > 250ms)
+    # Camera freeze: next frame arrives at t=3000ms (dt = 1800ms > 1500ms)
     f_gap = make_features(
-        timestamp_ms=2000.0,
+        timestamp_ms=3000.0,
         pitch_deg=-12.0,
         zone=PoseZone.DASHBOARD,
         ear_is_valid=True,
@@ -285,16 +285,16 @@ def test_4_actual_camera_sampling_gap_resets_pitch_history_and_reanchors_dwell()
 
     # Pitch history must be cleared of pre-gap data and re-anchored to fresh post-gap observation
     assert len(analyzer.pitch_history) == 1
-    assert analyzer.pitch_history[0] == (2000.0, -12.0)
+    assert analyzer.pitch_history[0] == (3000.0, -12.0)
 
-    # Off-road dwell must NOT include the 800ms missing interval!
-    # Re-anchors fresh to 0.0ms at t=2000ms
+    # Off-road dwell must NOT include the 1800ms missing interval!
+    # Re-anchors fresh to 0.0ms at t=3000ms
     assert m_gap.active_off_road_dwell_ms == 0.0
     assert analyzer.current_off_road_duration_ms == 0.0
 
-    # Next continuous frame at t=2100ms (dt = 100ms <= 250ms)
+    # Next continuous frame at t=3100ms (dt = 100ms <= 250ms)
     f_next = make_features(
-        timestamp_ms=2100.0,
+        timestamp_ms=3100.0,
         pitch_deg=-12.0,
         zone=PoseZone.DASHBOARD,
         ear_is_valid=True,
@@ -415,7 +415,7 @@ def test_7_eye_visibility_returning_recovers_without_fabricated_blink() -> None:
 def test_8_combined_camera_gap_and_ocular_gap_camera_gap_precedence() -> None:
     """
     Scenario 8: Combined camera sampling gap and ocular tracking gap.
-    When both conditions occur simultaneously (e.g. dt = 600ms > 250ms AND ear_is_valid=False),
+    When both conditions occur simultaneously (e.g. dt = 1600ms > 1500ms AND ear_is_valid=False),
     the camera sampling-gap protection strictly takes precedence:
     - Pitch history is cleared of pre-gap data.
     - Off-road dwell resets to 0.0ms.
@@ -436,9 +436,9 @@ def test_8_combined_camera_gap_and_ocular_gap_camera_gap_precedence() -> None:
     assert len(analyzer.pitch_history) == 2
     assert analyzer.current_off_road_duration_ms == 100.0
 
-    # Frame after large gap (dt = 600ms > 250ms) with simultaneous ocular invalidity
+    # Frame after a freeze (dt = 1600ms > 1500ms) with simultaneous ocular invalidity
     f_combined = make_features(
-        timestamp_ms=1700.0,
+        timestamp_ms=2700.0,
         pitch_deg=-15.0,
         zone=PoseZone.DASHBOARD,
         ear_is_valid=False,
@@ -446,13 +446,13 @@ def test_8_combined_camera_gap_and_ocular_gap_camera_gap_precedence() -> None:
     )
     m_combined = analyzer.update(f_combined)
 
-    # Camera sampling gap must reset dwell to 0.0ms (not carry forward pre-gap 100ms or 600ms gap)
+    # Camera sampling gap must reset dwell to 0.0ms (not carry forward pre-gap 100ms or 1600ms gap)
     assert m_combined.active_off_road_dwell_ms == 0.0
     assert analyzer.current_off_road_duration_ms == 0.0
 
     # Pitch history must be cleared of pre-gap entries and retain only fresh observation
     assert len(analyzer.pitch_history) == 1
-    assert analyzer.pitch_history[0] == (1700.0, -15.0)
+    assert analyzer.pitch_history[0] == (2700.0, -15.0)
 
     # Eye closure is 0.0ms
     assert m_combined.active_closure_duration_ms == 0.0
@@ -594,7 +594,7 @@ def test_d_sampling_gap_still_clears_history_even_with_degraded_confidence() -> 
     """
     Task 3.1.1 — Test D: Sampling gap still clears history.
     - Valid head pose with is_reliable = False.
-    - Frame interval exceeds 250 ms limit (dt = 750 ms > 250 ms).
+    - Frame interval exceeds the freeze limit (dt = 1750 ms > 1500 ms).
     Expected:
     - Sampling gap clears pre-gap pitch history.
     - Pre-gap head pose is not carried across the gap.
@@ -607,9 +607,9 @@ def test_d_sampling_gap_still_clears_history_even_with_degraded_confidence() -> 
     analyzer.update(make_features(timestamp_ms=1050.0, pitch_deg=-12.0, zone=PoseZone.DASHBOARD), is_reliable=False)
     assert len(analyzer.pitch_history) == 2
 
-    # Camera sampling gap: dt = 750 ms > 250 ms
+    # Camera freeze: dt = 1750 ms > 1500 ms
     f_gap = make_features(
-        timestamp_ms=1800.0,
+        timestamp_ms=2800.0,
         pitch_deg=-15.0,
         zone=PoseZone.DASHBOARD,
     )
@@ -617,7 +617,7 @@ def test_d_sampling_gap_still_clears_history_even_with_degraded_confidence() -> 
 
     # History cleared of pre-gap entries; only fresh post-gap observation retained
     assert len(analyzer.pitch_history) == 1
-    assert analyzer.pitch_history[0] == (1800.0, -15.0)
+    assert analyzer.pitch_history[0] == (2800.0, -15.0)
 
 
 def test_e_dashboard_off_road_dwell_continuation_under_degraded_confidence() -> None:
@@ -675,4 +675,3 @@ def test_e_dashboard_off_road_dwell_continuation_under_degraded_confidence() -> 
     # Dwell continues accumulating to 2200 ms, context expired
     assert m.active_off_road_dwell_ms == 2200.0
     assert m.is_dashboard_check_context is False
-

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import type { EngineType } from "@prisma/client";
+import { POPULATION_BLINK_BASELINE, type BlinkBaselineField } from "./blink-baseline";
 
 export interface CanonicalProfileInput {
   engineType: EngineType | "BROWSER" | "PYTHON";
@@ -7,14 +8,14 @@ export interface CanonicalProfileInput {
   isCalibrated: boolean;
   centerEarMedian: number;
   centerEarMadScaled: number;
-  blinkDurationMedianMs: number;
-  blinkDurationMadMs: number;
-  blinkRcrMedian: number;
-  blinkRcrMad: number;
-  blinkFreqMedianPerMin: number;
-  blinkFreqMadPerMin: number;
-  baselinePerclosPct: number;
-  blinkAmplitudeMedian: number;
+  blinkDurationMedianMs: number | null;
+  blinkDurationMadMs: number | null;
+  blinkRcrMedian: number | null;
+  blinkRcrMad: number | null;
+  blinkFreqMedianPerMin: number | null;
+  blinkFreqMadPerMin: number | null;
+  baselinePerclosPct: number | null;
+  blinkAmplitudeMedian: number | null;
   temporalBlinksSampled: number;
   temporalWindowSec: number;
   sensitivityLevel: string;
@@ -34,6 +35,11 @@ export interface ProfileValidationResult {
 function round6(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.round(value * 1_000_000) / 1_000_000;
+}
+
+/** A value stored as "not measured" hashes like the average that older rows stored in its place. */
+function hashableBlink(input: CanonicalProfileInput, field: BlinkBaselineField): number {
+  return round6(Number(input[field] ?? POPULATION_BLINK_BASELINE[field]));
 }
 
 export function isValidRotationMatrix(mat: unknown): mat is number[][] {
@@ -134,7 +140,11 @@ export function validateCalibrationBiometrics(
     }
   }
 
-  if (input.zoneBaselines && typeof input.zoneBaselines === "object" && !Array.isArray(input.zoneBaselines)) {
+  if (
+    input.zoneBaselines &&
+    typeof input.zoneBaselines === "object" &&
+    !Array.isArray(input.zoneBaselines)
+  ) {
     for (const [key, rawVal] of Object.entries(input.zoneBaselines)) {
       if (key.startsWith("_")) continue;
       if (!rawVal || typeof rawVal !== "object" || Array.isArray(rawVal)) {
@@ -169,14 +179,14 @@ export function computeCanonicalProfileHash(input: CanonicalProfileInput): strin
     isCalibrated: Boolean(input.isCalibrated),
     centerEarMedian: round6(Number(input.centerEarMedian)),
     centerEarMadScaled: round6(Number(input.centerEarMadScaled)),
-    blinkDurationMedianMs: round6(Number(input.blinkDurationMedianMs)),
-    blinkDurationMadMs: round6(Number(input.blinkDurationMadMs)),
-    blinkRcrMedian: round6(Number(input.blinkRcrMedian)),
-    blinkRcrMad: round6(Number(input.blinkRcrMad)),
-    blinkFreqMedianPerMin: round6(Number(input.blinkFreqMedianPerMin)),
-    blinkFreqMadPerMin: round6(Number(input.blinkFreqMadPerMin)),
-    baselinePerclosPct: round6(Number(input.baselinePerclosPct)),
-    blinkAmplitudeMedian: round6(Number(input.blinkAmplitudeMedian)),
+    blinkDurationMedianMs: hashableBlink(input, "blinkDurationMedianMs"),
+    blinkDurationMadMs: hashableBlink(input, "blinkDurationMadMs"),
+    blinkRcrMedian: hashableBlink(input, "blinkRcrMedian"),
+    blinkRcrMad: hashableBlink(input, "blinkRcrMad"),
+    blinkFreqMedianPerMin: hashableBlink(input, "blinkFreqMedianPerMin"),
+    blinkFreqMadPerMin: hashableBlink(input, "blinkFreqMadPerMin"),
+    baselinePerclosPct: hashableBlink(input, "baselinePerclosPct"),
+    blinkAmplitudeMedian: hashableBlink(input, "blinkAmplitudeMedian"),
     temporalBlinksSampled: Math.max(0, Math.round(Number(input.temporalBlinksSampled) || 0)),
     temporalWindowSec: round6(Number(input.temporalWindowSec)),
     sensitivityLevel: String(input.sensitivityLevel).toUpperCase(),
@@ -191,8 +201,5 @@ export function computeCanonicalProfileHash(input: CanonicalProfileInput): strin
     zoneBaselines: canonicalizeSpatialZones(input.zoneBaselines),
   };
 
-  return crypto
-    .createHash("sha256")
-    .update(JSON.stringify(canonicalPayload))
-    .digest("hex");
+  return crypto.createHash("sha256").update(JSON.stringify(canonicalPayload)).digest("hex");
 }

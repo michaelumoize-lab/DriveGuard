@@ -19,7 +19,7 @@ import time
 import traceback
 import uuid
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator, Dict, Any
+from typing import Any, AsyncGenerator, Dict
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -27,6 +27,8 @@ from fastapi.responses import JSONResponse
 
 from backend.app.api.routes.local_monitor import (
     local_ws_router,
+)
+from backend.app.api.routes.local_monitor import (
     router as local_monitor_router,
 )
 from backend.app.core.config import settings
@@ -81,9 +83,7 @@ async def global_exception_handler(request: Request, exc: Exception) -> JSONResp
     """Capture uncaught runtime exceptions, log stack traces with correlation ID, and return sanitized JSON."""
     correlation_id = uuid.uuid4().hex[:12]
     tb = traceback.format_exc()
-    logger.error(
-        f"[{correlation_id}] Uncaught exception on {request.method} {request.url.path}: {exc}\n{tb}"
-    )
+    logger.error(f"[{correlation_id}] Uncaught exception on {request.method} {request.url.path}: {exc}\n{tb}")
 
     client_msg = str(exc) if settings.DEBUG else "An internal server error occurred."
     return JSONResponse(

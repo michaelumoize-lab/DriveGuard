@@ -2,7 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
+import {
+  AnimatePresence,
+  motion,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+} from "motion/react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { Logo } from "@/components/logo";
 import {
@@ -66,11 +72,7 @@ export function LandingNavbar({ user }: LandingNavbarProps) {
     closeMobile = false
   ) => {
     setActiveSection(id);
-    scrollToSection(
-      e,
-      href,
-      closeMobile ? () => setMobileMenuOpen(false) : undefined
-    );
+    scrollToSection(e, href, closeMobile ? () => setMobileMenuOpen(false) : undefined);
   };
 
   return (
@@ -123,9 +125,7 @@ export function LandingNavbar({ user }: LandingNavbarProps) {
                 onClick={(e) => handleAnchorClick(e, item.href, item.id)}
                 className={cn(
                   "relative px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  isActive
-                    ? "text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
+                  isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {isActive && (
@@ -141,10 +141,7 @@ export function LandingNavbar({ user }: LandingNavbarProps) {
                 )}
                 <span className="relative z-10 inline-flex items-center gap-1.5">
                   {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="size-1.5 rounded-full bg-primary"
-                    />
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
                   )}
                   <span>{item.label}</span>
                 </span>
@@ -173,7 +170,11 @@ export function LandingNavbar({ user }: LandingNavbarProps) {
             aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
             className="md:hidden inline-flex items-center justify-center size-11 rounded-xl border border-border bg-card/80 text-foreground hover:bg-accent transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {mobileMenuOpen ? <X className="size-4" aria-hidden="true" /> : <Menu className="size-4" aria-hidden="true" />}
+            {mobileMenuOpen ? (
+              <X className="size-4" aria-hidden="true" />
+            ) : (
+              <Menu className="size-4" aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>
@@ -204,7 +205,9 @@ export function LandingNavbar({ user }: LandingNavbarProps) {
                   )}
                 >
                   <span>{item.label}</span>
-                  {isActive && <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />}
+                  {isActive && (
+                    <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+                  )}
                 </a>
               );
             })}

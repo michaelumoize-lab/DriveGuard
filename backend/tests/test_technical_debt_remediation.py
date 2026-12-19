@@ -26,11 +26,12 @@ from backend.app.alerts.audio_warning_engine import (
 )
 from backend.app.features.head_pose import (
     PoseZone as CanonicalPoseZone,
+)
+from backend.app.features.head_pose import (
     classify_pose_zone,
     estimate_head_pose,
 )
 from backend.app.main import app
-
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -38,7 +39,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # ---------------------------------------------------------------------------
 # Phase 9.1 — Unified PoseZone
 # ---------------------------------------------------------------------------
-
 
 
 def test_phase_9_1_invalid_pose_never_becomes_center():
@@ -113,6 +113,7 @@ def test_phase_9_2_fresh_process_startup_loads_zero_legacy_modules():
 # ---------------------------------------------------------------------------
 # Phase 9.3 — Optional Desktop Audio Headless Fallback
 # ---------------------------------------------------------------------------
+
 
 def test_phase_9_3_audio_engine_falls_back_gracefully_when_sounddevice_missing():
     with patch(

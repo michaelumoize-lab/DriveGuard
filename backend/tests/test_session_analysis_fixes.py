@@ -15,16 +15,21 @@ from backend.app.features.head_pose import (
 )
 from backend.app.intelligence.decision_engine import DecisionEngine
 from backend.app.intelligence.reason_codes import DrowsinessState
-
 from backend.tests.test_alert_continuity_phase6 import make_conf, make_metrics
 
 
 def _blinks(total: int, prolonged_only: int, prolonged_incl_microsleep: int, mean_ms: float = 430.0):
     eng = DecisionEngine()
     m = make_metrics(timestamp_ms=1000.0, is_eye_closed=False)
-    m = m.__class__(**{**m.__dict__, "blink_count_60s": total, "prolonged_only_count_60s": prolonged_only,
-                       "prolonged_blink_count_60s": prolonged_incl_microsleep,
-                       "mean_blink_duration_ms_60s": mean_ms})
+    m = m.__class__(
+        **{
+            **m.__dict__,
+            "blink_count_60s": total,
+            "prolonged_only_count_60s": prolonged_only,
+            "prolonged_blink_count_60s": prolonged_incl_microsleep,
+            "mean_blink_duration_ms_60s": mean_ms,
+        }
+    )
     return eng.evaluate(m, make_conf(True)).state
 
 
@@ -64,19 +69,34 @@ def test_dashboard_classification_uses_boundary_and_hysteresis() -> None:
     assert classify_pose_zone(-8.0, 0.0) == PoseZone.DASHBOARD  # old fixed -6 boundary
     assert classify_pose_zone(-12.0, 0.0, dashboard_pitch_deg=b) == PoseZone.DASHBOARD
     # Hysteresis: once in DASHBOARD, stays until pitch rises above b + 2.5
-    assert classify_pose_zone(-9.5, 0.0, current_zone=PoseZone.DASHBOARD, dashboard_pitch_deg=b,
-                              dashboard_hysteresis_deg=2.5) == PoseZone.DASHBOARD
-    assert classify_pose_zone(-8.5, 0.0, current_zone=PoseZone.DASHBOARD, dashboard_pitch_deg=b,
-                              dashboard_hysteresis_deg=2.5) == PoseZone.CENTER
+    assert (
+        classify_pose_zone(
+            -9.5, 0.0, current_zone=PoseZone.DASHBOARD, dashboard_pitch_deg=b, dashboard_hysteresis_deg=2.5
+        )
+        == PoseZone.DASHBOARD
+    )
+    assert (
+        classify_pose_zone(
+            -8.5, 0.0, current_zone=PoseZone.DASHBOARD, dashboard_pitch_deg=b, dashboard_hysteresis_deg=2.5
+        )
+        == PoseZone.CENTER
+    )
 
 
 def _mean(total: int, mean_all: float, short_n, short_mean):
     eng = DecisionEngine()
     m = make_metrics(timestamp_ms=1000.0, is_eye_closed=False)
-    m = m.__class__(**{**m.__dict__, "blink_count_60s": total, "mean_blink_duration_ms_60s": mean_all,
-                       "prolonged_only_count_60s": 0, "prolonged_blink_count_60s": 1,
-                       "blink_count_excl_microsleep_60s": short_n,
-                       "mean_blink_duration_excl_microsleep_ms_60s": short_mean})
+    m = m.__class__(
+        **{
+            **m.__dict__,
+            "blink_count_60s": total,
+            "mean_blink_duration_ms_60s": mean_all,
+            "prolonged_only_count_60s": 0,
+            "prolonged_blink_count_60s": 1,
+            "blink_count_excl_microsleep_60s": short_n,
+            "mean_blink_duration_excl_microsleep_ms_60s": short_mean,
+        }
+    )
     return eng.evaluate(m, make_conf(True)).state
 
 

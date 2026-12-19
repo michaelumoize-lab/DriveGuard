@@ -16,11 +16,11 @@
 import { isValidRotationMatrix, matMul3x3, transpose3x3 } from "./head-pose";
 import { computePerclosP80Threshold, estimateClosedFraction } from "./perclos";
 import {
-  CalibrationProgress,
-  CalibrationTarget,
-  DriverBehaviourProfileData,
+  type CalibrationProgress,
+  type CalibrationTarget,
+  type DriverBehaviourProfileData,
   PoseZone,
-  ZoneBaselineData,
+  type ZoneBaselineData,
 } from "./types";
 
 export function computeMedian(values: number[]): number {
@@ -37,7 +37,7 @@ export function computeMedian(values: number[]): number {
  * Remove the lowest and highest `trimFraction` tails (default 10% each side)
  * when sample count is sufficient, protecting baseline stats from transient artifacts.
  */
-export function bilateralTrim(values: number[], trimFraction: number = 0.10): number[] {
+export function bilateralTrim(values: number[], trimFraction: number = 0.1): number[] {
   if (!values || values.length === 0) return [];
   const finite = values.filter((v) => Number.isFinite(v));
   if (finite.length < 5) return finite;
@@ -86,7 +86,7 @@ export function computeZoneThresholds(
 } {
   if (!Number.isFinite(earMedian) || !Number.isFinite(earMadScaled) || earMedian <= 0) {
     return {
-      closureThreshold: 0.20,
+      closureThreshold: 0.2,
       reopenThreshold: 0.23,
       span: 0,
       isFeasible: false,
@@ -95,13 +95,10 @@ export function computeZoneThresholds(
   const rawC = Math.min(earMedian * 0.76, earMedian - 2.3 * earMadScaled);
   const c = Math.max(0.12, Math.min(0.22, rawC));
   const span = earMedian - c;
-  const r = Math.min(0.30, Math.max(c + 0.025, Math.min(earMedian * 0.82, earMedian - 0.015)));
+  const r = Math.min(0.3, Math.max(c + 0.025, Math.min(earMedian * 0.82, earMedian - 0.015)));
 
   const isFeasible =
-    span >= 0.040 - 1e-9 &&
-    c < r &&
-    r - c >= 0.025 - 1e-9 &&
-    earMedian - r >= 0.015 - 1e-9;
+    span >= 0.04 - 1e-9 && c < r && r - c >= 0.025 - 1e-9 && earMedian - r >= 0.015 - 1e-9;
 
   return {
     closureThreshold: c,
@@ -400,8 +397,8 @@ export class GuidedCalibrationEngine {
   }
 
   private _lockLearnedNeutralFromCenterSamples(): void {
-    const centerYaws = bilateralTrim(this._zoneYawSamples.get(PoseZone.CENTER) || [], 0.10);
-    const centerPitches = bilateralTrim(this._zonePitchSamples.get(PoseZone.CENTER) || [], 0.10);
+    const centerYaws = bilateralTrim(this._zoneYawSamples.get(PoseZone.CENTER) || [], 0.1);
+    const centerPitches = bilateralTrim(this._zonePitchSamples.get(PoseZone.CENTER) || [], 0.1);
     if (centerYaws.length > 0 && centerPitches.length > 0) {
       this._learnedNeutralYaw = computeMedian(centerYaws);
       this._learnedNeutralPitch = computeMedian(centerPitches);
@@ -726,7 +723,12 @@ export class GuidedCalibrationEngine {
 
     if (!hasFace) {
       guidanceText = "Face not detected. Position yourself inside the camera frame.";
-    } else if (!isEyeValid || !Number.isFinite(rawWeightedEar) || rawWeightedEar <= 0.0 || rawWeightedEar > 1.0) {
+    } else if (
+      !isEyeValid ||
+      !Number.isFinite(rawWeightedEar) ||
+      rawWeightedEar <= 0.0 ||
+      rawWeightedEar > 1.0
+    ) {
       guidanceText = "Keep both eyes clearly visible in good lighting.";
     }
 
@@ -740,8 +742,7 @@ export class GuidedCalibrationEngine {
 
       // Blink-dip rejection (< 0.72 * running median once >= 5 baseline samples exist)
       const runningMedian = samples.length >= 5 ? computeMedian(samples) : null;
-      const isBlinkDip =
-        runningMedian !== null && rawWeightedEar < 0.72 * runningMedian;
+      const isBlinkDip = runningMedian !== null && rawWeightedEar < 0.72 * runningMedian;
 
       if (!motionJump) {
         // Fix 11: steady, aligned, good-quality time counts toward the step (blinks included).
@@ -815,9 +816,7 @@ export class GuidedCalibrationEngine {
     const activeZonePct = this._stageProgressPct(activeStage);
     const overallProgressPct = Math.min(
       100,
-      Math.round(
-        ((this._stageIndex * 100 + activeZonePct) / (this._stages.length * 100)) * 100
-      )
+      Math.round(((this._stageIndex * 100 + activeZonePct) / (this._stages.length * 100)) * 100)
     );
 
     return {
@@ -843,7 +842,7 @@ export class GuidedCalibrationEngine {
     // the bilateral 10 % trim for residual outliers.
     const trimmedCenter = bilateralTrim(
       filterOpenEyeSamples(rawCenterEars).map((i) => rawCenterEars[i]),
-      0.10
+      0.1
     );
 
     let centerMed: number;
@@ -855,13 +854,17 @@ export class GuidedCalibrationEngine {
     if (trimmedCenter.length >= 10) {
       [centerMed, centerMad] = computeMedianAndScaledMad(trimmedCenter, 0.015);
       centerPitch = computeMedian(
-        bilateralTrim(this._zonePitchSamples.get(PoseZone.CENTER) || [], 0.10)
+        bilateralTrim(this._zonePitchSamples.get(PoseZone.CENTER) || [], 0.1)
       );
       centerYaw = computeMedian(
-        bilateralTrim(this._zoneYawSamples.get(PoseZone.CENTER) || [], 0.10)
+        bilateralTrim(this._zoneYawSamples.get(PoseZone.CENTER) || [], 0.1)
       );
       neutralRotMat = computeSo3Medoid(this._settledCenterRotMats());
-    } else if (this._existingProfile && this._stages.length === 1 && this._stages[0].zone !== PoseZone.CENTER) {
+    } else if (
+      this._existingProfile &&
+      this._stages.length === 1 &&
+      this._stages[0].zone !== PoseZone.CENTER
+    ) {
       // Single peripheral-zone recalibration: preserve existing calibrated CENTER reference
       centerMed = this._existingProfile.centerEarMedian;
       centerMad = this._existingProfile.centerEarMadScaled;
@@ -869,7 +872,8 @@ export class GuidedCalibrationEngine {
       centerYaw = this._existingProfile.neutralYawDeg;
       neutralRotMat = this._existingProfile.neutralRotMat ?? null;
     } else {
-      this._rejectionReason = "Insufficient stable open-eye samples collected during CENTER calibration.";
+      this._rejectionReason =
+        "Insufficient stable open-eye samples collected during CENTER calibration.";
       this._generatedProfile = undefined;
       return;
     }
@@ -890,10 +894,10 @@ export class GuidedCalibrationEngine {
       const rawEars = this._zoneEarSamples.get(stage.zone) || [];
       const trimmedEars = bilateralTrim(
         filterOpenEyeSamples(rawEars).map((i) => rawEars[i]),
-        0.10
+        0.1
       );
-      const pitches = bilateralTrim(this._zonePitchSamples.get(stage.zone) || [], 0.10);
-      const yaws = bilateralTrim(this._zoneYawSamples.get(stage.zone) || [], 0.10);
+      const pitches = bilateralTrim(this._zonePitchSamples.get(stage.zone) || [], 0.1);
+      const yaws = bilateralTrim(this._zoneYawSamples.get(stage.zone) || [], 0.1);
 
       if (trimmedEars.length >= 6) {
         const [zMed, zMad] = computeMedianAndScaledMad(trimmedEars, 0.015);
@@ -967,7 +971,10 @@ export class GuidedCalibrationEngine {
       [blinkDurationMedianMs, blinkDurationMadMs] = computeMedianAndScaledMad(durs, 35.0);
       // Upper-quartile amplitude: blink minima at 15-30 fps under-read full closure.
       blinkAmplitudeMedian = clip(
-        computePercentile(this._sessionBlinks.map((b) => b.amplitude), 75),
+        computePercentile(
+          this._sessionBlinks.map((b) => b.amplitude),
+          75
+        ),
         0.04,
         0.38
       );

@@ -136,7 +136,11 @@ def _git_dirty(repo_root: Path) -> Optional[bool]:
     try:
         out = subprocess.run(
             ["git", "status", "--porcelain", "--untracked-files=no"],
-            cwd=repo_root, capture_output=True, text=True, timeout=5, check=False,
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
         )
         return bool(out.stdout.strip())
     except (OSError, subprocess.SubprocessError):
@@ -164,7 +168,9 @@ class VideoTimestamper:
 
     def next(self, index: int, pos_msec: Optional[float]) -> float:
         fallback = index * 1000.0 / self.fps
-        raw = pos_msec if (pos_msec is not None and np.isfinite(pos_msec) and (pos_msec > 0 or index == 0)) else fallback
+        raw = (
+            pos_msec if (pos_msec is not None and np.isfinite(pos_msec) and (pos_msec > 0 or index == 0)) else fallback
+        )
         if self._origin_ms is None:
             self._origin_ms = raw
         ts = raw - self._origin_ms
@@ -324,7 +330,7 @@ class _Preview:
 
     def _size_window(self) -> None:
         if self.options.layout in ("dashboard", "driver"):
-            from backend.app.camera.dashboard_view import DASHBOARD_WINDOW_SIZE
+            from backend.app.camera.dashboard.theme import DASHBOARD_WINDOW_SIZE
             from backend.app.camera.monitor_view import scaled_window_size
 
             width, height = DASHBOARD_WINDOW_SIZE
@@ -342,8 +348,10 @@ class _Preview:
         cv2.putText(strip, text, (8, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (230, 230, 230), 1, cv2.LINE_AA)
         return strip
 
-    def show(self, frame: np.ndarray, frame_res: Any, service: Any, video_s: float, frame_index: int, title: str) -> None:
-        from backend.app.camera.dashboard_view import DashboardState
+    def show(
+        self, frame: np.ndarray, frame_res: Any, service: Any, video_s: float, frame_index: int, title: str
+    ) -> None:
+        from backend.app.camera.dashboard.state import DashboardState
         from backend.app.camera.monitor_view import (
             MonitorViewOptions,
             MonitorViewSourceInfo,
@@ -390,13 +398,17 @@ class _Preview:
                 show_help=self._show_help,
                 hotkeys=_PREVIEW_HOTKEYS,
                 canvas_size=(
-                    window_canvas_size(self.window, _PREVIEW_STRIP_PX) if self.options.layout in ("dashboard", "driver") else None
+                    window_canvas_size(self.window, _PREVIEW_STRIP_PX)
+                    if self.options.layout in ("dashboard", "driver")
+                    else None
                 ),
             ),
         )
         canvas = np.vstack([hud, self._strip(hud.shape[1], video_s, frame_index)])
         cv2.imshow(self.window, canvas)
-        self._pace_and_handle_keys(video_s, lambda: cv2.imshow(self.window, np.vstack([hud, self._strip(hud.shape[1], video_s, frame_index)])))
+        self._pace_and_handle_keys(
+            video_s, lambda: cv2.imshow(self.window, np.vstack([hud, self._strip(hud.shape[1], video_s, frame_index)]))
+        )
 
     def _handle_key(self, key: int) -> None:
         if key in (27, ord("q"), ord("Q")):
@@ -645,7 +657,12 @@ def run_video(
     (out_dir / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     logger.info(
         "%s: %d/%d frames processed (%.1f s of video, %.1fx real time), face in %d, calibration %s",
-        title, processed, decoded, duration_s, manifest["speed_x_realtime"] or 0.0, face_frames,
+        title,
+        processed,
+        decoded,
+        duration_s,
+        manifest["speed_x_realtime"] or 0.0,
+        face_frames,
         "ok" if calibration["completed"] else (calibration["failure_reason"] or config.calibration_mode),
     )
     return VideoRunResult(out_dir=out_dir, manifest=manifest)

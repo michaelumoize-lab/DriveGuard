@@ -22,6 +22,7 @@ from backend.app.vision.face_landmarker import FaceLandmarkStatus
 
 class ConfidenceTier(str, Enum):
     """Discrete reliability classification."""
+
     HIGH = "HIGH"
     ACCEPTABLE = "ACCEPTABLE"
     DEGRADED = "DEGRADED"
@@ -33,6 +34,7 @@ class ConfidenceAssessment:
     """
     Evaluated reliability of upstream sensing pipeline for the current frame.
     """
+
     overall_confidence: float
     tier: ConfidenceTier
     is_reliable: bool
@@ -160,16 +162,11 @@ class SignalConfidenceEvaluator:
         is_reliable = score >= self.min_reliable_confidence
 
         # Channel availability evaluation (independent signal channels)
-        is_face_viable = (
-            features.has_face
-            and features.face_status in (
-                FaceLandmarkStatus.TRACKING,
-                FaceLandmarkStatus.OCCLUDED_OR_MARGINAL,
-            )
+        is_face_viable = features.has_face and features.face_status in (
+            FaceLandmarkStatus.TRACKING,
+            FaceLandmarkStatus.OCCLUDED_OR_MARGINAL,
         )
-        is_optical_viable = (
-            quality is None or quality.is_viable_for_inference
-        )
+        is_optical_viable = quality is None or quality.is_viable_for_inference
         is_head_pose_available = (
             is_face_viable
             and is_optical_viable
@@ -179,17 +176,8 @@ class SignalConfidenceEvaluator:
         blink_gap = getattr(features.blink, "sampling_gap_detected", False) or (
             getattr(features.blink, "state", None) == BlinkState.UNCERTAIN_GAP
         )
-        is_ocular_available = (
-            is_face_viable
-            and is_optical_viable
-            and features.ear.is_valid
-            and not blink_gap
-        )
-        is_yawn_available = (
-            is_face_viable
-            and is_optical_viable
-            and features.mar.is_valid
-        )
+        is_ocular_available = is_face_viable and is_optical_viable and features.ear.is_valid and not blink_gap
+        is_yawn_available = is_face_viable and is_optical_viable and features.mar.is_valid
 
         return ConfidenceAssessment(
             overall_confidence=score,

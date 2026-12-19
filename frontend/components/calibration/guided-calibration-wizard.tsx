@@ -9,13 +9,10 @@ import {
   executeTwoPhaseCameraHandoff,
   stopAndVerifyBrowserMediaStream,
 } from "@/lib/monitor/engine-adapter";
-import { DriverBehaviourProfileData, PoseZone } from "@/lib/ai";
-import { BackendProcessingStatus, CalibrationPhase } from "@/types/telemetry";
+import { type DriverBehaviourProfileData, type PoseZone } from "@/lib/ai";
+import { type BackendProcessingStatus, type CalibrationPhase } from "@/types/telemetry";
 import type { InitialDriverProfileData } from "@/components/monitor/monitor-types";
-import {
-  CalibrationJourneyStage,
-  CalibrationStepper,
-} from "./calibration-stepper";
+import { type CalibrationJourneyStage, CalibrationStepper } from "./calibration-stepper";
 import { CalibrationViewport } from "./calibration-viewport";
 import { CalibrationGuidancePanel } from "./calibration-guidance-panel";
 import { CalibrationProfileInspector } from "./calibration-profile-inspector";
@@ -46,26 +43,22 @@ export function GuidedCalibrationWizard({
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Default to Browser AI (local MediaPipe WASM — works offline, zero backend required)
-  const [calibrationEngine, setCalibrationEngine] = useState<"browser" | "python">(
-    defaultEngine
-  );
+  const [calibrationEngine, setCalibrationEngine] = useState<"browser" | "python">(defaultEngine);
   const [isSwitchingEngine, setIsSwitchingEngine] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
 
-  const [browserSavedProfile, setBrowserSavedProfile] =
-    useState<InitialDriverProfileData | null>(
-      initialDriverProfile && initialDriverProfile.engineType !== "PYTHON"
-        ? initialDriverProfile
-        : null
-    );
-  const [pythonSavedProfile, setPythonSavedProfile] =
-    useState<InitialDriverProfileData | null>(
-      initialPythonProfile ??
-        (initialDriverProfile?.engineType === "PYTHON" ? initialDriverProfile : null)
-    );
+  const [browserSavedProfile, setBrowserSavedProfile] = useState<InitialDriverProfileData | null>(
+    initialDriverProfile && initialDriverProfile.engineType !== "PYTHON"
+      ? initialDriverProfile
+      : null
+  );
+  const [pythonSavedProfile, setPythonSavedProfile] = useState<InitialDriverProfileData | null>(
+    initialPythonProfile ??
+      (initialDriverProfile?.engineType === "PYTHON" ? initialDriverProfile : null)
+  );
 
   const lastAnnouncedZoneRef = useRef<string | null>(null);
   const pendingBrowserActionRef = useRef<
@@ -115,7 +108,7 @@ export function GuidedCalibrationWizard({
     setOpticalQuality: setBrowserOpticalQuality,
   } = useBrowserDetection({
     driverId,
-    initialProfile: (browserSavedProfile as unknown) as DriverBehaviourProfileData | null,
+    initialProfile: browserSavedProfile as unknown as DriverBehaviourProfileData | null,
     isMirrored: false,
     targetInferenceFps: 15,
     autoStartSession: false,
@@ -135,9 +128,7 @@ export function GuidedCalibrationWizard({
     onCalibrationProgress: (progress) => {
       if (progress.isCompleted && progress.rejectedReason) {
         setIsSuccess(false);
-        setLiveAnnouncement(
-          "Calibration could not be completed. Check your lighting and retry."
-        );
+        setLiveAnnouncement("Calibration could not be completed. Check your lighting and retry.");
         toast.error(`Calibration rejected: ${progress.rejectedReason}`, {
           id: "browser-calibration-rejected-toast",
         });
@@ -184,9 +175,7 @@ export function GuidedCalibrationWizard({
         }
       } else if (cal.is_completed && cal.rejection_reason) {
         setIsSuccess(false);
-        setLiveAnnouncement(
-          "Calibration could not be completed. Check your lighting and retry."
-        );
+        setLiveAnnouncement("Calibration could not be completed. Check your lighting and retry.");
         toast.error(`Calibration rejected: ${cal.rejection_reason}`, {
           id: "calibration-rejected-toast",
         });
@@ -240,8 +229,7 @@ export function GuidedCalibrationWizard({
     return pythonLocal.calibration;
   }, [calibrationEngine, browserCalibrationPhase, pythonLocal.calibration]);
 
-  const savedProfile =
-    calibrationEngine === "browser" ? browserSavedProfile : pythonSavedProfile;
+  const savedProfile = calibrationEngine === "browser" ? browserSavedProfile : pythonSavedProfile;
 
   const isCalibrating =
     effectiveCameraState === "active" &&
@@ -347,10 +335,7 @@ export function GuidedCalibrationWizard({
     if (isPythonLocalMode) {
       const ok = await pythonLocal.start({ isMirrored: true, enableAudio: false });
       if (!ok) {
-        toast.error(
-          pythonLocal.error ||
-            "Could not start Local Python camera on 127.0.0.1:8000."
-        );
+        toast.error(pythonLocal.error || "Could not start Local Python camera on 127.0.0.1:8000.");
       }
       return;
     }
@@ -382,8 +367,7 @@ export function GuidedCalibrationWizard({
       });
       if (!ok) {
         toast.error(
-          pythonLocal.error ||
-            "Could not start Local Python calibration on 127.0.0.1:8000."
+          pythonLocal.error || "Could not start Local Python calibration on 127.0.0.1:8000."
         );
         return;
       }
@@ -590,7 +574,9 @@ export function GuidedCalibrationWizard({
             resolution={resolution}
             opticalQuality={opticalQuality}
             calibrationEngine={calibrationEngine}
-            profileSyncStatus={isPythonLocalMode ? pythonLocal.profileSyncStatus : profileSyncStatus}
+            profileSyncStatus={
+              isPythonLocalMode ? pythonLocal.profileSyncStatus : profileSyncStatus
+            }
             isEngineConnected={
               calibrationEngine === "browser"
                 ? browserEngineStatus === "running"

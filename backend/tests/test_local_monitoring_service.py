@@ -10,8 +10,8 @@ Verifies:
 
 from __future__ import annotations
 
-from collections import deque
 import json
+from collections import deque
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -139,7 +139,9 @@ def test_local_monitoring_service_calibration_detection_and_telemetry_contract(t
         ts += 500.0
         for _ in range(5):
             ts += 33.0
-            svc.process_frame(frame, ts, frame_width=1280, frame_height=720, landmark_result_override=_lm_result(ts, ear=0.30))
+            svc.process_frame(
+                frame, ts, frame_width=1280, frame_height=720, landmark_result_override=_lm_result(ts, ear=0.30)
+            )
 
         last_res = None
         for _ in range(55):

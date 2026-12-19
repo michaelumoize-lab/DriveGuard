@@ -6,8 +6,8 @@ Regression tests for review fixes, step 1:
 
 from __future__ import annotations
 
-from pathlib import Path
 import time
+from pathlib import Path
 
 import numpy as np
 
@@ -19,19 +19,24 @@ from backend.app.camera.frame_quality import BlurCondition, FrameQualityAnalyzer
 from backend.app.camera.session_recorder import CSV_COLUMNS
 from backend.app.intelligence.decision_engine import DecisionEngine
 from backend.app.intelligence.reason_codes import DrowsinessState, ExplainableReason, ReasonCode
-
 from backend.tests.test_alert_continuity_phase6 import make_conf, make_metrics
 
-
 # ---------------- #13 ----------------
+
 
 def _dwell(engine: DecisionEngine, dwell_ms: float, in_mirror: bool) -> DrowsinessState:
     state = DrowsinessState.NORMAL
     t = 0.0
     while t <= dwell_ms:
         m = make_metrics(timestamp_ms=1000.0 + t, is_eye_closed=False)
-        m = m.__class__(**{**m.__dict__, "active_off_road_dwell_ms": t, "is_in_mirror_zone": in_mirror,
-                           "is_mirror_check_context": in_mirror and t <= 3000.0})
+        m = m.__class__(
+            **{
+                **m.__dict__,
+                "active_off_road_dwell_ms": t,
+                "is_in_mirror_zone": in_mirror,
+                "is_mirror_check_context": in_mirror and t <= 3000.0,
+            }
+        )
         state = engine.evaluate(m, make_conf(True)).state
         t += 50.0
     return state
@@ -50,6 +55,7 @@ def test_fix13_toggle_off_uses_normal_limit_in_mirror_zone() -> None:
 
 # ---------------- #16 ----------------
 
+
 def _frame_with_sharpness(seed: int, amplitude: float) -> np.ndarray:
     rng = np.random.default_rng(seed)
     base = np.full((240, 320), 128.0)
@@ -66,8 +72,8 @@ def test_fix16_low_sharpness_camera_is_not_permanently_blurry() -> None:
     qa = FrameQualityAnalyzer()
     results = [qa.analyze(_frame_with_sharpness(i, amp)) for i in range(120)]
     assert results[0].blur_variance < 80.0
-    assert results[0].blur == BlurCondition.BLURRY          # absolute threshold before baseline exists
-    assert results[-1].blur == BlurCondition.SHARP          # learned camera baseline afterwards
+    assert results[0].blur == BlurCondition.BLURRY  # absolute threshold before baseline exists
+    assert results[-1].blur == BlurCondition.SHARP  # learned camera baseline afterwards
     assert qa.effective_blur_threshold < 80.0
     # A genuinely degraded frame (much softer than this camera's normal) is still BLURRY
     soft = qa.analyze(_frame_with_sharpness(999, amp * 0.4))
@@ -90,31 +96,50 @@ def test_fix16_adaptive_can_be_disabled() -> None:
 
 # ---------------- #17 ----------------
 
+
 def test_fix17_yawn_rule_uses_preset_perclos() -> None:
     def run(level: str, perclos: float) -> DrowsinessState:
         eng = DecisionEngine(sensitivity_level=level)
         m = make_metrics(timestamp_ms=1000.0, is_eye_closed=False)
-        m = m.__class__(**{**m.__dict__, "yawn_count_60s": 2, "perclos_pct": perclos,
-                           "perclos_is_reliable": True, "prolonged_blink_count_60s": 0})
+        m = m.__class__(
+            **{
+                **m.__dict__,
+                "yawn_count_60s": 2,
+                "perclos_pct": perclos,
+                "perclos_is_reliable": True,
+                "prolonged_blink_count_60s": 0,
+            }
+        )
         return eng.evaluate(m, make_conf(True)).state
+
     # HIGH preset attention PERCLOS = 6 %: 7 % + 2 yawns -> WARNING; STANDARD (8 %) -> not WARNING
     assert run("HIGH", 7.0) == DrowsinessState.DROWSINESS_WARNING
     assert run("STANDARD", 7.0) != DrowsinessState.DROWSINESS_WARNING
 
 
 def _tr(prev: AlertState, new: AlertState, ts: float, recovery: bool = False) -> AlertTransition:
-    return AlertTransition(timestamp_ms=ts, previous_state=prev, new_state=new, severity=new.severity,
-                           reason=ExplainableReason(code=ReasonCode.ALERT_NORMAL, message="t"),
-                           reason_code=ReasonCode.ALERT_NORMAL.value, alert_active=new != AlertState.NORMAL,
-                           is_recovery=recovery)
+    return AlertTransition(
+        timestamp_ms=ts,
+        previous_state=prev,
+        new_state=new,
+        severity=new.severity,
+        reason=ExplainableReason(code=ReasonCode.ALERT_NORMAL, message="t"),
+        reason_code=ReasonCode.ALERT_NORMAL.value,
+        alert_active=new != AlertState.NORMAL,
+        is_recovery=recovery,
+    )
 
 
 def test_fix17_recovery_voice_skipped_after_attention_and_rate_limited(tmp_path: Path) -> None:
     store = AudioSettingsStore(settings_file=tmp_path / "a.json")
     mock = MockAudioBackend()
-    disp = AlertDispatcher(audio_engine=AudioWarningEngine(backend=mock, assets_dir=tmp_path),
-                           settings_store=store, continuous_critical_alarm=False)
+    disp = AlertDispatcher(
+        audio_engine=AudioWarningEngine(backend=mock, assets_dir=tmp_path),
+        settings_store=store,
+        continuous_critical_alarm=False,
+    )
     try:
+
         def rec() -> int:
             return sum(1 for p in mock.played_files if p.name == "recovery_voice.wav")
 
@@ -135,6 +160,7 @@ def test_fix17_recovery_voice_skipped_after_attention_and_rate_limited(tmp_path:
 
 
 # ---------------- #15 ----------------
+
 
 def test_fix15_recorder_logs_closure_basis_ear() -> None:
     assert "ear_weighted" in CSV_COLUMNS

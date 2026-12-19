@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { normalizeSensitivityLevel } from "@/lib/sensitivity-level";
 import type { UserProfile, SensitivityLevel } from "@prisma/client";
 
 export async function getUserProfile(userId: string): Promise<UserProfile | null> {
@@ -28,19 +29,6 @@ export async function getOrCreateUserProfile(userId: string): Promise<UserProfil
   });
 }
 
-export function normalizeSensitivityLevel(raw?: string | null): SensitivityLevel | undefined {
-  if (!raw) return undefined;
-  const upper = raw.trim().toUpperCase();
-  if (upper === "RELAXED" || upper === "STANDARD" || upper === "HIGH") {
-    return upper as SensitivityLevel;
-  }
-  // Legacy enum compatibility: map deprecated HIGHWAY to STANDARD defensively
-  if (upper === "HIGHWAY") {
-    return "STANDARD";
-  }
-  return undefined;
-}
-
 export interface OnboardingUpdatePayload {
   step: number;
   completedStepKey?: string;
@@ -67,8 +55,7 @@ export async function saveOnboardingStep(
   const currentProfile = await getOrCreateUserProfile(userId);
   const normalizedSensitivity = normalizeSensitivityLevel(payload.sensitivityLevel);
 
-  const trimmedFullName =
-    typeof payload.fullName === "string" ? payload.fullName.trim() : "";
+  const trimmedFullName = typeof payload.fullName === "string" ? payload.fullName.trim() : "";
   if (trimmedFullName.length > 0) {
     await prisma.user.update({
       where: { id: userId },
@@ -97,11 +84,19 @@ export async function saveOnboardingStep(
       ...(payload.vehicleModel !== undefined && { vehicleModel: payload.vehicleModel }),
       ...(payload.vehicleYear !== undefined && { vehicleYear: payload.vehicleYear }),
       ...(payload.licensePlate !== undefined && { licensePlate: payload.licensePlate }),
-      ...(payload.emergencyContactName !== undefined && { emergencyContactName: payload.emergencyContactName }),
-      ...(payload.emergencyContactPhone !== undefined && { emergencyContactPhone: payload.emergencyContactPhone }),
+      ...(payload.emergencyContactName !== undefined && {
+        emergencyContactName: payload.emergencyContactName,
+      }),
+      ...(payload.emergencyContactPhone !== undefined && {
+        emergencyContactPhone: payload.emergencyContactPhone,
+      }),
       ...(normalizedSensitivity !== undefined && { sensitivityLevel: normalizedSensitivity }),
-      ...(payload.audioAlertsEnabled !== undefined && { audioAlertsEnabled: payload.audioAlertsEnabled }),
-      ...(payload.mirrorSuppression !== undefined && { mirrorSuppression: payload.mirrorSuppression }),
+      ...(payload.audioAlertsEnabled !== undefined && {
+        audioAlertsEnabled: payload.audioAlertsEnabled,
+      }),
+      ...(payload.mirrorSuppression !== undefined && {
+        mirrorSuppression: payload.mirrorSuppression,
+      }),
       ...(payload.wearsGlasses !== undefined && { wearsGlasses: payload.wearsGlasses }),
     },
   });

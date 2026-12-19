@@ -58,19 +58,19 @@ class OpenCVCamera(BaseCamera):
     def __init__(self, config: Optional[CameraConfig] = None) -> None:
         """
         Initialize the camera adapter.
-        
+
         Args:
             config: Camera configuration settings (defaults to HP webcam index 0 via DirectShow).
         """
         self._config = config or CameraConfig()
         self._cap: Optional[cv2.VideoCapture] = None
         self._buffer = FrameBuffer(capacity=self._config.buffer_size)
-        
+
         # Thread synchronization
         self._capture_thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
         self._lock = threading.Lock()
-        
+
         # Hardware diagnostics
         self._is_connected: bool = False
         self._actual_width: int = 0
@@ -80,7 +80,7 @@ class OpenCVCamera(BaseCamera):
         self._frame_count: int = 0
         self._flip_horizontal: bool = self._config.flip_horizontal
         self._flip_vertical: bool = self._config.flip_vertical
-        
+
         # Rolling FPS calculation window
         self._fps_window_start: float = time.monotonic()
         self._fps_window_frames: int = 0
@@ -162,7 +162,7 @@ class OpenCVCamera(BaseCamera):
             self._cap.set(cv2.CAP_PROP_FRAME_WIDTH, float(self._config.target_width))
             self._cap.set(cv2.CAP_PROP_FRAME_HEIGHT, float(self._config.target_height))
             self._cap.set(cv2.CAP_PROP_FPS, float(self._config.target_fps))
-            
+
             # Minimize internal OS buffer queue to prevent lag
             self._cap.set(cv2.CAP_PROP_BUFFERSIZE, 1.0)
 
@@ -201,7 +201,7 @@ class OpenCVCamera(BaseCamera):
             self._is_connected = True
             self._fps_window_start = time.monotonic()
             self._fps_window_frames = 0
-            
+
             self._capture_thread = threading.Thread(
                 target=self._capture_worker,
                 name=f"CameraCapture-{self._config.device_index}",

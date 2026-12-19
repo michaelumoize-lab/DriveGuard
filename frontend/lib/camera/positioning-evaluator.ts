@@ -6,7 +6,7 @@
  * and reticle centering.
  */
 
-import { PositioningGuidance } from "@/types/camera";
+import { type PositioningGuidance } from "@/types/camera";
 
 export function evaluateCameraPositioning(params: {
   hasFace: boolean;
@@ -82,9 +82,7 @@ export function evaluateCameraPositioning(params: {
   }
 
   const isOptimal =
-    distanceStatus === "PERFECT" &&
-    centeringStatus === "CENTERED" &&
-    angleStatus === "OPTIMAL";
+    distanceStatus === "PERFECT" && centeringStatus === "CENTERED" && angleStatus === "OPTIMAL";
 
   return {
     isOptimal,

@@ -90,13 +90,7 @@ async function loadPrismaClient() {
 }
 
 const defaultPrismaSessionStartDb: SessionStartDbClient = {
-  async startWithClientSessionId({
-    userId,
-    clientSessionId,
-    customCode,
-    engineType,
-    startedAt,
-  }) {
+  async startWithClientSessionId({ userId, clientSessionId, customCode, engineType, startedAt }) {
     const prisma = await loadPrismaClient();
     let attempts = 0;
     const maxAttempts = 3;

@@ -11,7 +11,7 @@
  * - Schmitt-trigger hysteresis across closure_threshold and reopen_threshold
  */
 
-import { BlinkClassification, BlinkEvent, BlinkSnapshot, BlinkState } from "./types";
+import { BlinkClassification, type BlinkEvent, type BlinkSnapshot, BlinkState } from "./types";
 
 export interface BlinkDetectorOptions {
   closureThreshold?: number;
@@ -53,7 +53,7 @@ export class BlinkKinematicsDetector {
   private _closingReanchored: boolean = false;
   private _minEar: number = 1.0;
   private _minEarTs: number | null = null;
-  private _openEarBefore: number = 0.30;
+  private _openEarBefore: number = 0.3;
   private _lastOpenEar: number | null = null;
   private _wasLeftClosed: boolean = false;
   private _wasRightClosed: boolean = false;
@@ -68,7 +68,7 @@ export class BlinkKinematicsDetector {
   constructor(options?: BlinkDetectorOptions) {
     const closure = options?.closureThreshold ?? options?.earClosureThreshold ?? 0.205;
     this.closureThreshold = closure;
-    this.reopenThreshold = options?.reopenThreshold ?? (closure + 0.035);
+    this.reopenThreshold = options?.reopenThreshold ?? closure + 0.035;
     this.minBlinkDurationMs = options?.minBlinkDurationMs ?? 40.0;
     this.prolongedDurationMs = options?.prolongedDurationMs ?? options?.maxBlinkDurationMs ?? 500.0;
     this.microsleepDurationMs = options?.microsleepDurationMs ?? 800.0;
@@ -82,7 +82,11 @@ export class BlinkKinematicsDetector {
     if (this._lastOpenEar !== null && this._lastOpenEar < this.reopenThreshold) {
       this._lastOpenEar = null;
     }
-    if (this._state === BlinkState.CLOSING && this._prevEar !== null && this._prevEar >= this.reopenThreshold) {
+    if (
+      this._state === BlinkState.CLOSING &&
+      this._prevEar !== null &&
+      this._prevEar >= this.reopenThreshold
+    ) {
       this._state = BlinkState.OPEN;
       this._blinkStartTs = null;
       this._closingEntryTs = null;
@@ -157,7 +161,7 @@ export class BlinkKinematicsDetector {
       rightEar = leftEar;
     }
 
-    const earVal = ear !== null ? ear : (compensatedEar !== null ? compensatedEar : 0.0);
+    const earVal = ear !== null ? ear : compensatedEar !== null ? compensatedEar : 0.0;
 
     // 1. Input Validation: Guard against NaN, Inf, and negative values
     if (
@@ -257,8 +261,8 @@ export class BlinkKinematicsDetector {
     const isBelowClosed = earVal < this.closureThreshold;
     const isAboveReopen = earVal >= this.reopenThreshold;
 
-    const lVal = (leftEar !== null && leftEar !== undefined) ? leftEar : earVal;
-    const rVal = (rightEar !== null && rightEar !== undefined) ? rightEar : earVal;
+    const lVal = leftEar !== null && leftEar !== undefined ? leftEar : earVal;
+    const rVal = rightEar !== null && rightEar !== undefined ? rightEar : earVal;
     const leftClosedNow = Boolean(leftValid && lVal < this.closureThreshold);
     const rightClosedNow = Boolean(rightValid && rVal < this.closureThreshold);
     const leftBelowReopen = Boolean(leftValid && lVal < this.reopenThreshold);
@@ -439,7 +443,8 @@ export class BlinkKinematicsDetector {
             this._closingMinEar = earVal;
             this._closingLastProgressTs = timestampMs;
           } else {
-            const stalledByRebound = earVal > this._closingMinEar + BlinkKinematicsDetector.CLOSING_NOISE_TOLERANCE;
+            const stalledByRebound =
+              earVal > this._closingMinEar + BlinkKinematicsDetector.CLOSING_NOISE_TOLERANCE;
             const stalledByTime =
               timestampMs - this._closingLastProgressTs >= BlinkKinematicsDetector.CLOSING_STALL_MS;
             if (stalledByRebound || stalledByTime) {
@@ -448,7 +453,10 @@ export class BlinkKinematicsDetector {
             }
           }
         }
-      } else if (this._state === BlinkState.CLOSED || this._state === BlinkState.PROLONGED_CLOSURE) {
+      } else if (
+        this._state === BlinkState.CLOSED ||
+        this._state === BlinkState.PROLONGED_CLOSURE
+      ) {
         if (earVal < this._minEar) {
           this._minEar = earVal;
           this._minEarTs = timestampMs;
@@ -729,4 +737,3 @@ export class BlinkKinematicsDetector {
 }
 
 export { BlinkKinematicsDetector as BlinkDetector };
-

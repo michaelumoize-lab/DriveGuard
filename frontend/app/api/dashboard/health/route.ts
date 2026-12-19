@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "@/lib/get-session";
 import type { HealthCheckResponse } from "@/types/health";
@@ -34,7 +34,9 @@ async function runHealthCheckProbe(): Promise<HealthCheckResponse> {
   // web server and the PostgreSQL sync database are probed.
 
   // 2. PostgreSQL Health Check
-  let postgresStatus: { status: "connected" | "disconnected"; latencyMs?: number } = { status: "disconnected" };
+  let postgresStatus: { status: "connected" | "disconnected"; latencyMs?: number } = {
+    status: "disconnected",
+  };
 
   try {
     const pgStart = Date.now();

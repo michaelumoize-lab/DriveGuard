@@ -184,10 +184,7 @@ export function VisionDemoSection() {
   const mouthRy = 2.5 + active.mouthOpen * 13;
 
   return (
-    <section
-      id="vision"
-      className="py-20 md:py-28 border-t border-border scroll-mt-24"
-    >
+    <section id="vision" className="py-20 md:py-28 border-t border-border scroll-mt-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
         {/* Section Header + Interactive State Switcher */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
@@ -200,7 +197,8 @@ export function VisionDemoSection() {
               How DriveGuard sees what others miss
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-              Switch between driver states below to inspect how DriveGuard extracts Eye Aspect Ratio (EAR), blink duration, 6DoF head pose, and yawning kinematics in real time.
+              Switch between driver states below to inspect how DriveGuard extracts Eye Aspect Ratio
+              (EAR), blink duration, 6DoF head pose, and yawning kinematics in real time.
             </p>
           </div>
 
@@ -228,9 +226,7 @@ export function VisionDemoSection() {
                   onKeyDown={(e) => handleKeyDown(e, idx)}
                   className={cn(
                     "relative shrink-0 px-4 py-2 rounded-xl text-xs font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    selected
-                      ? "text-foreground"
-                      : "text-muted-foreground hover:text-foreground"
+                    selected ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   {selected && (
@@ -364,10 +360,22 @@ export function VisionDemoSection() {
                   <motion.circle
                     cx={activeKey === "distracted" ? 128 : 134}
                     cy="128"
-                    animate={{ r: active.eyeOpenFactor > 0.35 ? 3 : 1.2, opacity: active.eyeOpenFactor }}
+                    animate={{
+                      r: active.eyeOpenFactor > 0.35 ? 3 : 1.2,
+                      opacity: active.eyeOpenFactor,
+                    }}
                     fill={active.hudColor}
                   />
-                  <line x1="134" y1="117" x2="134" y2="139" stroke={active.hudColor} strokeOpacity="0.45" strokeWidth="0.9" strokeDasharray="2 2" />
+                  <line
+                    x1="134"
+                    y1="117"
+                    x2="134"
+                    y2="139"
+                    stroke={active.hudColor}
+                    strokeOpacity="0.45"
+                    strokeWidth="0.9"
+                    strokeDasharray="2 2"
+                  />
 
                   <motion.ellipse
                     cx="186"
@@ -382,10 +390,22 @@ export function VisionDemoSection() {
                   <motion.circle
                     cx={activeKey === "distracted" ? 180 : 186}
                     cy="128"
-                    animate={{ r: active.eyeOpenFactor > 0.35 ? 3 : 1.2, opacity: active.eyeOpenFactor }}
+                    animate={{
+                      r: active.eyeOpenFactor > 0.35 ? 3 : 1.2,
+                      opacity: active.eyeOpenFactor,
+                    }}
                     fill={active.hudColor}
                   />
-                  <line x1="186" y1="117" x2="186" y2="139" stroke={active.hudColor} strokeOpacity="0.45" strokeWidth="0.9" strokeDasharray="2 2" />
+                  <line
+                    x1="186"
+                    y1="117"
+                    x2="186"
+                    y2="139"
+                    stroke={active.hudColor}
+                    strokeOpacity="0.45"
+                    strokeWidth="0.9"
+                    strokeDasharray="2 2"
+                  />
 
                   <g transform="translate(160, 158)">
                     <motion.line
@@ -413,7 +433,11 @@ export function VisionDemoSection() {
                     rx="17"
                     animate={{ ry: mouthRy }}
                     transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                    fill={activeKey === "drowsy" ? "rgba(228, 94, 82, 0.2)" : "rgba(245, 243, 236, 0.06)"}
+                    fill={
+                      activeKey === "drowsy"
+                        ? "rgba(228, 94, 82, 0.2)"
+                        : "rgba(245, 243, 236, 0.06)"
+                    }
                     stroke={activeKey === "drowsy" ? "#E45E52" : "rgba(245, 243, 236, 0.45)"}
                     strokeWidth="1.35"
                   />
@@ -509,9 +533,7 @@ export function VisionDemoSection() {
                     key={metric.label}
                     className="rounded-xl border border-border bg-card p-3.5 space-y-1"
                   >
-                    <span className="block text-[11px] text-muted-foreground">
-                      {metric.label}
-                    </span>
+                    <span className="block text-[11px] text-muted-foreground">{metric.label}</span>
                     <span
                       className="block text-sm font-semibold transition-colors duration-300"
                       style={{ color: active.themeColor }}
@@ -548,9 +570,7 @@ export function VisionDemoSection() {
                 </div>
               </div>
 
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                {active.summary}
-              </p>
+              <p className="text-xs text-muted-foreground leading-relaxed">{active.summary}</p>
             </div>
 
             <div className="pt-3 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">

@@ -50,9 +50,7 @@ def compute_median_and_scaled_mad(
     return med, scaled_mad
 
 
-def compute_robust_z(
-    x: float, median_val: float, scaled_mad: float, eps: float = 1e-6
-) -> float:
+def compute_robust_z(x: float, median_val: float, scaled_mad: float, eps: float = 1e-6) -> float:
     """
     Compute robust deviation score:
         z_r = (x - median(B)) / (1.4826 * MAD(B) + eps)
@@ -145,13 +143,9 @@ class DriverBehaviourProfile:
             try:
                 zone_enum = PoseZone(zone)
             except ValueError:
-                raise ValueError(
-                    f"Invalid zone string: '{zone}'. Must be one of {[z.value for z in PoseZone]}."
-                )
+                raise ValueError(f"Invalid zone string: '{zone}'. Must be one of {[z.value for z in PoseZone]}.")
         else:
-            raise TypeError(
-                f"Zone must be a PoseZone enum or string, got {type(zone).__name__}: {zone!r}"
-            )
+            raise TypeError(f"Zone must be a PoseZone enum or string, got {type(zone).__name__}: {zone!r}")
 
         zone_key = zone_enum.value
         if zone_key in self.zone_baselines:
@@ -204,9 +198,7 @@ class DriverBehaviourProfile:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         data = asdict(self)
         if data.get("neutral_rot_mat") is not None:
-            data["neutral_rot_mat"] = [
-                [round(float(v), 6) for v in row] for row in data["neutral_rot_mat"]
-            ]
+            data["neutral_rot_mat"] = [[round(float(v), 6) for v in row] for row in data["neutral_rot_mat"]]
         out_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
     @classmethod
@@ -355,7 +347,7 @@ def _pack_matrix(mat: Any, field_name: str) -> bytes:
 
 
 def compute_canonical_profile_fingerprint(
-    profile: Union[DriverBehaviourProfile, "ImmutableProfileSnapshot", Any]
+    profile: Union[DriverBehaviourProfile, "ImmutableProfileSnapshot", Any],
 ) -> str:
     """
     Compute strict, deterministic 64-character SHA-256 fingerprint over all 24 profile fields
@@ -519,13 +511,9 @@ class ImmutableProfileSnapshot:
             try:
                 zone_enum = PoseZone(zone)
             except ValueError:
-                raise ValueError(
-                    f"Invalid zone string: '{zone}'. Must be one of {[z.value for z in PoseZone]}."
-                )
+                raise ValueError(f"Invalid zone string: '{zone}'. Must be one of {[z.value for z in PoseZone]}.")
         else:
-            raise TypeError(
-                f"Zone must be a PoseZone enum or string, got {type(zone).__name__}: {zone!r}"
-            )
+            raise TypeError(f"Zone must be a PoseZone enum or string, got {type(zone).__name__}: {zone!r}")
 
         zone_key = zone_enum.value
         if zone_key in self.zone_baselines:
@@ -618,9 +606,9 @@ def create_immutable_profile_snapshot(profile: DriverBehaviourProfile) -> Immuta
             confidence_median=float(zb.confidence_median) if zb.confidence_median is not None else None,
         )
 
-    rot_tuple: Optional[
-        Tuple[Tuple[float, float, float], Tuple[float, float, float], Tuple[float, float, float]]
-    ] = None
+    rot_tuple: Optional[Tuple[Tuple[float, float, float], Tuple[float, float, float], Tuple[float, float, float]]] = (
+        None
+    )
     if profile.neutral_rot_mat is not None:
         arr = np.asarray(profile.neutral_rot_mat, dtype=np.float64)
         if arr.shape != (3, 3):

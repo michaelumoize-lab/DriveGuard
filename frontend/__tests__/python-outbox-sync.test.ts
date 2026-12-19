@@ -33,10 +33,7 @@ import {
   __setSessionEndDbMock,
   type SessionEndDbClient,
 } from "../lib/sessions/session-end-service";
-import {
-  __setAlertLogDbMock,
-  type AlertLogDbClient,
-} from "../lib/sessions/alert-log-service";
+import { __setAlertLogDbMock, type AlertLogDbClient } from "../lib/sessions/alert-log-service";
 import {
   __setReportsDbMock,
   verifyPublicReportToken,
@@ -182,13 +179,7 @@ function createUnifiedNeonMockDb() {
   };
 
   const startDb: SessionStartDbClient = {
-    async startWithClientSessionId({
-      userId,
-      clientSessionId,
-      customCode,
-      engineType,
-      startedAt,
-    }) {
+    async startWithClientSessionId({ userId, clientSessionId, customCode, engineType, startedAt }) {
       const existing = findByClientOrCode({ clientSessionId });
       if (existing) {
         if (existing.userId !== userId) {
@@ -327,22 +318,13 @@ function createUnifiedNeonMockDb() {
       s.totalBlinks = params.totalBlinks > 0 ? params.totalBlinks : s.totalBlinks;
       s.averageBlinkRate =
         params.averageBlinkRate > 0 ? params.averageBlinkRate : s.averageBlinkRate;
-      s.normalFramesCount = Math.max(
-        s.normalFramesCount,
-        Math.round(params.normalFramesCount)
-      );
-      s.warningAlertsCount = Math.max(
-        s.warningAlertsCount,
-        Math.round(params.warningAlertsCount)
-      );
+      s.normalFramesCount = Math.max(s.normalFramesCount, Math.round(params.normalFramesCount));
+      s.warningAlertsCount = Math.max(s.warningAlertsCount, Math.round(params.warningAlertsCount));
       s.criticalAlertsCount = Math.max(
         s.criticalAlertsCount,
         Math.round(params.criticalAlertsCount)
       );
-      s.mirrorSuppressions = Math.max(
-        s.mirrorSuppressions,
-        Math.round(params.mirrorSuppressions)
-      );
+      s.mirrorSuppressions = Math.max(s.mirrorSuppressions, Math.round(params.mirrorSuppressions));
       s.attentionSeconds = params.aggregates.attentionSeconds ?? s.attentionSeconds;
       s.warningSeconds = params.aggregates.warningSeconds ?? s.warningSeconds;
       s.criticalSeconds = params.aggregates.criticalSeconds ?? s.criticalSeconds;
@@ -447,7 +429,10 @@ interface SimulatedLocalOutboxRow extends PythonOutboxItem {
   status: "PENDING" | "SYNCED" | "DROPPED";
 }
 
-function createFakeLocalServer(initialRows: SimulatedLocalOutboxRow[], unclaimed: UnclaimedPythonSession[]) {
+function createFakeLocalServer(
+  initialRows: SimulatedLocalOutboxRow[],
+  unclaimed: UnclaimedPythonSession[]
+) {
   const rows: SimulatedLocalOutboxRow[] = initialRows.map((r) => ({ ...r }));
   const unclaimedSessions: UnclaimedPythonSession[] = unclaimed.map((u) => ({ ...u }));
   const reportedResults: Array<{
@@ -533,10 +518,10 @@ function createFakeLocalServer(initialRows: SimulatedLocalOutboxRow[], unclaimed
           r.status === "PENDING" &&
           (r.driverId === driverId || r.payload.__forceReturnForeign === true)
       );
-      return new Response(
-        JSON.stringify({ driverId, items: pending, count: pending.length }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ driverId, items: pending, count: pending.length }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     // Remote Next.js API routes (invoking REAL route handlers)
@@ -1074,19 +1059,22 @@ async function main() {
     );
 
     // 7. Lock contention skips concurrent tab drain
-    await runTest("7. Contended multi-tab lock skips sync pass cleanly with zero requests", async () => {
-      let called = false;
-      const res = await syncPythonOutboxOnce({
-        driverId: "user_alice",
-        lockRunner: async () => ({ acquired: false }),
-        fetchFn: (async () => {
-          called = true;
-          throw new Error("Should not call fetch when lock is contended");
-        }) as typeof fetch,
-      });
-      assert.equal(res.lockContended, true);
-      assert.equal(called, false);
-    });
+    await runTest(
+      "7. Contended multi-tab lock skips sync pass cleanly with zero requests",
+      async () => {
+        let called = false;
+        const res = await syncPythonOutboxOnce({
+          driverId: "user_alice",
+          lockRunner: async () => ({ acquired: false }),
+          fetchFn: (async () => {
+            called = true;
+            throw new Error("Should not call fetch when lock is contended");
+          }) as typeof fetch,
+        });
+        assert.equal(res.lockContended, true);
+        assert.equal(called, false);
+      }
+    );
   } finally {
     __setGetServerSessionMock(null);
     __setSessionStartDbMock(null);

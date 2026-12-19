@@ -23,8 +23,8 @@ import numpy as np
 
 from backend.app.ai.pdbp_calibration import (
     DEFAULT_INITIAL_CENTER_MAX_PITCH_DEG,
-    DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG,
     DEFAULT_INITIAL_CENTER_MAX_YAW_DEG,
+    DEFAULT_INITIAL_CENTER_MIN_PITCH_DEG,
 )
 from backend.app.camera.frame_quality import FrameQualityResult
 from backend.app.features.head_pose import HeadPoseResult
@@ -255,13 +255,21 @@ def evaluate_camera_position(
             )
     elif pitch > max_pitch_deg:
         angle_status = "TOO_STEEP"
-        angle_issues.append(f"Camera angled too far upward or chin tilted up ({pitch:+.0f}° > +{max_pitch_deg:.0f}°). Level head or tilt camera slightly down.")
+        angle_issues.append(
+            f"Camera angled too far upward or chin tilted up ({pitch:+.0f}° > +{max_pitch_deg:.0f}°). Level head or tilt camera slightly down."
+        )
     elif pitch < min_pitch_deg:
         angle_status = "TOO_STEEP"
-        angle_issues.append(f"Camera angled too far downward or head tilted down ({pitch:+.0f}° < {min_pitch_deg:.0f}°). Tilt camera slightly up toward eye level.")
+        angle_issues.append(
+            f"Camera angled too far downward or head tilted down ({pitch:+.0f}° < {min_pitch_deg:.0f}°). Tilt camera slightly up toward eye level."
+        )
     else:
         angle_status = "OPTIMAL"
-        mount_desc = "Webcam" if mount_mode == CAMERA_MOUNT_WEBCAM else ("Centered camera" if abs(yaw) <= 8.0 else "Oblique mount")
+        mount_desc = (
+            "Webcam"
+            if mount_mode == CAMERA_MOUNT_WEBCAM
+            else ("Centered camera" if abs(yaw) <= 8.0 else "Oblique mount")
+        )
         angle_issues.append(f"{mount_desc} angle is optimal ({yaw:+.0f}° yaw, {pitch:+.0f}° pitch).")
 
     angle_feedback = " ".join(angle_issues)
@@ -337,7 +345,13 @@ def draw_positioning_guide(
     if is_calibrating:
         return canvas
 
-    from backend.app.camera.desktop_hud import (
+    from backend.app.camera.hud.drawing import (
+        blend_rounded_rect,
+        draw_pill,
+        put_fitted_text,
+        wrap_text_lines,
+    )
+    from backend.app.camera.hud.theme import (
         AMBER,
         AMBER_BG,
         BG_SLATE_950,
@@ -349,10 +363,6 @@ def draw_positioning_guide(
         TEXT_MUTED,
         TEXT_WHITE,
         TOP_BAR_HEIGHT,
-        blend_rounded_rect,
-        draw_pill,
-        put_fitted_text,
-        wrap_text_lines,
     )
 
     height, width = canvas.shape[:2]

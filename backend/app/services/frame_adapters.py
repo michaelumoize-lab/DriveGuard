@@ -97,19 +97,10 @@ class AdaptedFrame:
 
 
 def _validate_bgr_array(frame: np.ndarray, source_id: str) -> np.ndarray:
-    if (
-        not isinstance(frame, np.ndarray)
-        or frame.size == 0
-        or frame.ndim != 3
-        or frame.shape[2] != 3
-    ):
-        raise FrameDecodeError(
-            f"Invalid frame array from '{source_id}': expected non-empty HxWx3 uint8 array."
-        )
+    if not isinstance(frame, np.ndarray) or frame.size == 0 or frame.ndim != 3 or frame.shape[2] != 3:
+        raise FrameDecodeError(f"Invalid frame array from '{source_id}': expected non-empty HxWx3 uint8 array.")
     if frame.dtype != np.uint8:
-        raise FrameDecodeError(
-            f"Invalid frame dtype from '{source_id}': expected uint8, got {frame.dtype}."
-        )
+        raise FrameDecodeError(f"Invalid frame dtype from '{source_id}': expected uint8, got {frame.dtype}.")
     return frame
 
 
@@ -148,9 +139,7 @@ class EncodedBytesFrameAdapter:
         if not isinstance(frame_bytes, (bytes, bytearray)) or len(frame_bytes) == 0:
             raise FrameDecodeError("Empty image payload.")
         if max_bytes is not None and len(frame_bytes) > max_bytes:
-            raise FrameDecodeError(
-                f"Frame payload ({len(frame_bytes)} bytes) exceeds limit ({max_bytes} bytes)."
-            )
+            raise FrameDecodeError(f"Frame payload ({len(frame_bytes)} bytes) exceeds limit ({max_bytes} bytes).")
 
         nparr = np.frombuffer(frame_bytes, dtype=np.uint8)
         decoded = cv2.imdecode(nparr, cv2.IMREAD_COLOR)

@@ -25,7 +25,7 @@ import {
   ManagedAlertState,
   matMul3x3,
   normalizeDriverProfile,
-  NormalizedLandmark,
+  type NormalizedLandmark,
   OperationalState,
   PoseZone,
   ReasonCode,
@@ -76,14 +76,16 @@ function buildRotationYXZ(yawDeg: number, pitchDeg: number, rollDeg: number): nu
  * Construct synthetic 478 MediaPipe landmarks rotated by exact driver-centric (yaw, pitch, roll)
  * with configurable open/closed eye aperture (EAR).
  */
-function makeSyntheticFaceLandmarks(options: {
-  driverYawDeg?: number;
-  driverPitchDeg?: number;
-  driverRollDeg?: number;
-  earTarget?: number;
-  frameWidth?: number;
-  frameHeight?: number;
-} = {}): NormalizedLandmark[] {
+function makeSyntheticFaceLandmarks(
+  options: {
+    driverYawDeg?: number;
+    driverPitchDeg?: number;
+    driverRollDeg?: number;
+    earTarget?: number;
+    frameWidth?: number;
+    frameHeight?: number;
+  } = {}
+): NormalizedLandmark[] {
   const {
     driverYawDeg = 0,
     driverPitchDeg = 0,
@@ -138,10 +140,30 @@ function makeSyntheticFaceLandmarks(options: {
     // Preserve exact 3D-rotated outer eye corner (33 at pos 0, 263 at pos 3)
     const otherPos = anchorPos === 0 ? 3 : 0;
     lm[indices[otherPos]] = { x: otherX, y: cy, z, visibility: 1 };
-    lm[indices[1]] = { x: midX - dirToOtherCorner * (horizNorm / 6), y: cy - vertNorm / 2, z, visibility: 1 };
-    lm[indices[2]] = { x: midX + dirToOtherCorner * (horizNorm / 6), y: cy - vertNorm / 2, z, visibility: 1 };
-    lm[indices[4]] = { x: midX + dirToOtherCorner * (horizNorm / 6), y: cy + vertNorm / 2, z, visibility: 1 };
-    lm[indices[5]] = { x: midX - dirToOtherCorner * (horizNorm / 6), y: cy + vertNorm / 2, z, visibility: 1 };
+    lm[indices[1]] = {
+      x: midX - dirToOtherCorner * (horizNorm / 6),
+      y: cy - vertNorm / 2,
+      z,
+      visibility: 1,
+    };
+    lm[indices[2]] = {
+      x: midX + dirToOtherCorner * (horizNorm / 6),
+      y: cy - vertNorm / 2,
+      z,
+      visibility: 1,
+    };
+    lm[indices[4]] = {
+      x: midX + dirToOtherCorner * (horizNorm / 6),
+      y: cy + vertNorm / 2,
+      z,
+      visibility: 1,
+    };
+    lm[indices[5]] = {
+      x: midX - dirToOtherCorner * (horizNorm / 6),
+      y: cy + vertNorm / 2,
+      z,
+      visibility: 1,
+    };
   };
 
   setEyeAnchoredAtIndex(LEFT_EYE_INDICES, 0, 1);
@@ -150,8 +172,8 @@ function makeSyntheticFaceLandmarks(options: {
   // Neutral closed mouth landmarks for MAR
   lm[61] = { x: 0.45, y: 0.62, z: 0, visibility: 1 };
   lm[291] = { x: 0.55, y: 0.62, z: 0, visibility: 1 };
-  lm[13] = { x: 0.50, y: 0.615, z: 0, visibility: 1 };
-  lm[14] = { x: 0.50, y: 0.625, z: 0, visibility: 1 };
+  lm[13] = { x: 0.5, y: 0.615, z: 0, visibility: 1 };
+  lm[14] = { x: 0.5, y: 0.625, z: 0, visibility: 1 };
   lm[81] = { x: 0.48, y: 0.615, z: 0, visibility: 1 };
   lm[178] = { x: 0.48, y: 0.625, z: 0, visibility: 1 };
   lm[311] = { x: 0.52, y: 0.615, z: 0, visibility: 1 };
@@ -258,23 +280,25 @@ async function main() {
     // Build Float32Array(16) column-major matrix for driver yaw = +25°, pitch = -20°, roll = +15°
     const R = buildRotationYXZ(-25, 20, 15);
     const colMajor = new Float32Array([
-      R[0][0], R[1][0], R[2][0], 0,
-      R[0][1], R[1][1], R[2][1], 0,
-      R[0][2], R[1][2], R[2][2], 0,
-      10, -5, 450, 1,
+      R[0][0],
+      R[1][0],
+      R[2][0],
+      0,
+      R[0][1],
+      R[1][1],
+      R[2][1],
+      0,
+      R[0][2],
+      R[1][2],
+      R[2][2],
+      0,
+      10,
+      -5,
+      450,
+      1,
     ]);
 
-    const poseFromF32 = estimateHeadPose(
-      lmNeutral,
-      640,
-      480,
-      0,
-      0,
-      null,
-      false,
-      null,
-      colMajor
-    );
+    const poseFromF32 = estimateHeadPose(lmNeutral, 640, 480, 0, 0, null, false, null, colMajor);
     assert.equal(poseFromF32.isValid, true);
     assert.ok(
       Math.abs(poseFromF32.yawDeg - 25.0) <= 0.5,
@@ -328,7 +352,10 @@ async function main() {
       assert.equal(telemetry.operationalState, OperationalState.CALIBRATION_REQUIRED);
 
       const frame = convertBrowserTelemetryToFrameTelemetry(telemetry);
-      assert.equal(resolveEffectiveDisplayState(frame, { isConnected: true }), "CALIBRATION_REQUIRED");
+      assert.equal(
+        resolveEffectiveDisplayState(frame, { isConnected: true }),
+        "CALIBRATION_REQUIRED"
+      );
       assert.equal(frame.state, "MONITORING_UNAVAILABLE");
       assert.equal(frame.alert_state, null);
     }
@@ -483,7 +510,11 @@ async function main() {
 
       assert.equal(firstQueued, true);
       assert.equal(secondQueued, false);
-      assert.equal(postedEndPayloads.length, 1, `Expected 1 /api/sessions/end POST, got ${postedEndPayloads.length}`);
+      assert.equal(
+        postedEndPayloads.length,
+        1,
+        `Expected 1 /api/sessions/end POST, got ${postedEndPayloads.length}`
+      );
       assert.equal(postedEndPayloads[0].sessionCode, "DRV-TEST-PHASE1");
       assert.ok(typeof postedEndPayloads[0].finalizeToken === "string");
       assert.equal(postedEndPayloads[0].totalBlinks, 1);

@@ -140,9 +140,7 @@ def create_face_landmarks(
     # EAR = (d1 + d2) / (2 * d3) with d3 = eye_w_norm * aspect_ratio => d_vert_y = ear_target * eye_w_norm * aspect_ratio
     half_v = 0.5 * ear_target * eye_w_norm * aspect_ratio
     # Optional asymmetric closure: the eye built on index 33 (EAR module "left_ear") gets its own EAR.
-    half_v33 = (
-        0.5 * ear_target_idx33 * eye_w_norm * aspect_ratio if ear_target_idx33 is not None else half_v
-    )
+    half_v33 = 0.5 * ear_target_idx33 * eye_w_norm * aspect_ratio if ear_target_idx33 is not None else half_v
 
     # Right eye (indices 33, 160, 158, 133, 153, 144) — keep index 33 at projected skull position!
     r_outer = lms[33]
@@ -185,10 +183,22 @@ def create_face_landmarks(
 
     # Row-major 4x4 transformation matrix for Float32Array parity verification
     mat4 = [
-        float(rot[0, 0]), float(rot[0, 1]), float(rot[0, 2]), 0.0,
-        float(rot[1, 0]), float(rot[1, 1]), float(rot[1, 2]), 0.0,
-        float(rot[2, 0]), float(rot[2, 1]), float(rot[2, 2]), z0_mm,
-        0.0, 0.0, 0.0, 1.0,
+        float(rot[0, 0]),
+        float(rot[0, 1]),
+        float(rot[0, 2]),
+        0.0,
+        float(rot[1, 0]),
+        float(rot[1, 1]),
+        float(rot[1, 2]),
+        0.0,
+        float(rot[2, 0]),
+        float(rot[2, 1]),
+        float(rot[2, 2]),
+        z0_mm,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
     ]
     return lms, mat4
 
@@ -359,7 +369,9 @@ def _run_python_sequence(
             status=FaceLandmarkStatus.TRACKING if has_face else FaceLandmarkStatus.INSUFFICIENT_DATA,
             inference_latency_ms=2.0,
             reasons=("Tracking",) if has_face else ("No face",),
-            facial_transform_matrix=tuple(f["facial_matrix_flat"]) if has_face and f.get("facial_matrix_flat") else None,
+            facial_transform_matrix=tuple(f["facial_matrix_flat"])
+            if has_face and f.get("facial_matrix_flat")
+            else None,
         )
         features = extractor.extract(lm_res, frame_width=FRAME_W, frame_height=FRAME_H, is_mirrored=False)
         assessment = engine.evaluate(features, quality=None, is_profile_calibrated=True, is_calibrating=False)
@@ -377,6 +389,9 @@ def _run_python_sequence(
                 "total_yawns": int(features.mar.total_yawn_count),
                 "is_yawn_in_progress": bool(features.mar.is_yawn_in_progress),
                 "is_nodding_microsleep": bool(assessment.temporal_metrics.is_nodding_microsleep),
+                "off_road_dwell_ms": round(float(assessment.temporal_metrics.active_off_road_dwell_ms), 3),
+                "downward_dwell_ms": round(float(assessment.temporal_metrics.downward_dwell_ms), 3),
+                "is_low_frame_rate": bool(assessment.temporal_metrics.is_low_frame_rate),
                 "active_closure_ms": round(float(assessment.temporal_metrics.active_closure_duration_ms), 3),
                 "operational_state": assessment.operational_state.value,
                 "state": assessment.state.value,
@@ -489,8 +504,7 @@ def build_sequences(profile: DriverBehaviourProfile) -> Dict[str, Any]:
         closure_frames.append(_make_seq_frame(ts, ear_target=0.110))
         ts += 100
     runs_closure = [
-        _run_python_sequence(closure_frames, profile, level, True)
-        for level in ("HIGH", "STANDARD", "RELAXED")
+        _run_python_sequence(closure_frames, profile, level, True) for level in ("HIGH", "STANDARD", "RELAXED")
     ]
 
     # Verify Python-side sensitivity feature invariance (diff == 0.0 across all 3 levels)
@@ -498,9 +512,7 @@ def build_sequences(profile: DriverBehaviourProfile) -> Dict[str, Any]:
     for other_run in runs_closure[1:]:
         for f0, f1 in zip(base_frames, other_run["frames"]):
             for key in ("ear", "mar", "perclos_pct", "pitch_deg", "yaw_deg", "roll_deg"):
-                assert f0[key] == f1[key], (
-                    f"Python feature invariance violated for {key}: {f0[key]} != {f1[key]}"
-                )
+                assert f0[key] == f1[key], f"Python feature invariance violated for {key}: {f0[key]} != {f1[key]}"
 
     sequences["sustained_closure_presets"] = {
         "frames": closure_frames,
@@ -632,7 +644,47 @@ def build_sequences(profile: DriverBehaviourProfile) -> Dict[str, Any]:
         "runs": [_run_python_sequence(low_fps_frames, profile, "STANDARD", True)],
     }
 
+    # Sequences 13-17: whole drives at 3, 2 and 1 FPS. Dwell, nod, PERCLOS and yawn timers must run
+    # across slow frames, and both engines must report the low frame rate.
+    for fps, interval_ms in ((3, 333), (2, 500), (1, 1000)):
+        sequences[f"slow_camera_{fps}fps_look_away"] = _slow_sequence(
+            profile, interval_ms, (2000, {}), (5000, {"yaw_deg": 45.0}), (3000, {})
+        )
+    sequences["slow_camera_2fps_head_down_and_yawn"] = _slow_sequence(
+        profile,
+        500,
+        (2000, {}),
+        (3000, {"pitch_deg": -18.0}),
+        (2000, {}),
+        (3000, {"mar_target": 0.72}),
+        (2000, {}),
+    )
+    sequences["slow_camera_2fps_nod"] = _slow_sequence(
+        profile, 500, (2000, {}), (1500, {"ear_target": 0.110, "pitch_deg": -18.0}), (2000, {})
+    )
+    # Sequence 18: a 2 s freeze while looking away restarts the dwell timer.
+    freeze_frames = [_make_seq_frame(t, ear_target=0.285, yaw_deg=45.0) for t in range(0, 2100, 100)]
+    freeze_frames += [_make_seq_frame(t, ear_target=0.285, yaw_deg=45.0) for t in range(4000, 6100, 100)]
+    sequences["camera_freeze_look_away"] = {
+        "frames": freeze_frames,
+        "runs": [_run_python_sequence(freeze_frames, profile, "STANDARD", True)],
+    }
+
     return sequences
+
+
+def _slow_sequence(
+    profile: DriverBehaviourProfile, interval_ms: int, *segments: Tuple[int, Dict[str, Any]]
+) -> Dict[str, Any]:
+    """Build a sequence of (duration_ms, landmark overrides) segments at a fixed frame interval."""
+    frames: List[Dict[str, Any]] = []
+    ts = 0
+    for duration_ms, overrides in segments:
+        end_ms = ts + duration_ms
+        while ts < end_ms:
+            frames.append(_make_seq_frame(ts, **{"ear_target": 0.285, **overrides}))
+            ts += interval_ms
+    return {"frames": frames, "runs": [_run_python_sequence(frames, profile, "STANDARD", True)]}
 
 
 def main() -> None:

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { CameraResolution, CameraState } from "@/types/camera";
+import { type CameraResolution, type CameraState } from "@/types/camera";
 import { Badge } from "@/components/ui/badge";
 import { Clock, ShieldCheck, Video } from "lucide-react";
 
@@ -90,7 +90,10 @@ export const CameraStatus = React.memo(function CameraStatus({
         {getStatusBadge()}
 
         {resolution ? (
-          <Badge variant="secondary" className="font-mono tabular-nums text-[11px] gap-1 px-2 py-0.5">
+          <Badge
+            variant="secondary"
+            className="font-mono tabular-nums text-[11px] gap-1 px-2 py-0.5"
+          >
             <Video className="size-3 text-primary" aria-hidden="true" />
             <span>
               {resolution.width}×{resolution.height}
@@ -98,7 +101,10 @@ export const CameraStatus = React.memo(function CameraStatus({
             </span>
           </Badge>
         ) : (
-          <Badge variant="secondary" className="font-mono tabular-nums text-[11px] text-muted-foreground px-2 py-0.5">
+          <Badge
+            variant="secondary"
+            className="font-mono tabular-nums text-[11px] text-muted-foreground px-2 py-0.5"
+          >
             640×480 target
           </Badge>
         )}

@@ -30,9 +30,9 @@ import {
   DrowsinessState,
   PoseZone,
   ReasonCode,
-  NormalizedLandmark,
-  TemporalMetrics,
-  DetectionTelemetry,
+  type NormalizedLandmark,
+  type TemporalMetrics,
+  type DetectionTelemetry,
 } from "../lib/ai";
 
 let totalTests = 0;
@@ -51,7 +51,11 @@ function assert(condition: boolean, testName: string, detail?: string) {
 
 function assertCloseTo(actual: number, expected: number, tolerance = 0.005, testName: string) {
   const diff = Math.abs(actual - expected);
-  assert(diff <= tolerance, testName, `Actual ${actual} vs Expected ${expected} (diff ${diff} > ${tolerance})`);
+  assert(
+    diff <= tolerance,
+    testName,
+    `Actual ${actual} vs Expected ${expected} (diff ${diff} > ${tolerance})`
+  );
 }
 
 async function runTestSuite() {
@@ -86,19 +90,34 @@ async function runTestSuite() {
 
     // Hermite Smoothstep Yaw Weighting:
     // Yaw = 0° -> 50% left, 50% right
-    const earCenter = calculateYawWeightedEar(0.20, 0.30, 0.0, true, true, false);
-    assertCloseTo(earCenter, 0.25, 0.001, "Hermite yaw weight at yaw=0 balances 50% left / 50% right");
+    const earCenter = calculateYawWeightedEar(0.2, 0.3, 0.0, true, true, false);
+    assertCloseTo(
+      earCenter,
+      0.25,
+      0.001,
+      "Hermite yaw weight at yaw=0 balances 50% left / 50% right"
+    );
 
     // Yaw = +30° -> 80% left, 20% right
-    const earRight = calculateYawWeightedEar(0.20, 0.30, 30.0, true, true, false);
-    assertCloseTo(earRight, 0.80 * 0.20 + 0.20 * 0.30, 0.001, "Hermite yaw weight at yaw >= +30 weights near eye at 80%");
+    const earRight = calculateYawWeightedEar(0.2, 0.3, 30.0, true, true, false);
+    assertCloseTo(
+      earRight,
+      0.8 * 0.2 + 0.2 * 0.3,
+      0.001,
+      "Hermite yaw weight at yaw >= +30 weights near eye at 80%"
+    );
 
     // Yaw = -30° -> 20% left, 80% right
-    const earLeft = calculateYawWeightedEar(0.20, 0.30, -30.0, true, true, false);
-    assertCloseTo(earLeft, 0.20 * 0.20 + 0.80 * 0.30, 0.001, "Hermite yaw weight at yaw <= -30 weights near eye at 80%");
+    const earLeft = calculateYawWeightedEar(0.2, 0.3, -30.0, true, true, false);
+    assertCloseTo(
+      earLeft,
+      0.2 * 0.2 + 0.8 * 0.3,
+      0.001,
+      "Hermite yaw weight at yaw <= -30 weights near eye at 80%"
+    );
 
     // Pitch Compensation Safety Invariant: only active above closure threshold
-    const closureThreshold = 0.20;
+    const closureThreshold = 0.2;
     const closedEar = 0.12; // closed eye <= 0.20
     const compensatedClosed = calculatePitchCompensatedEar(closedEar, -20.0, 0.0, closureThreshold);
     assert(
@@ -122,7 +141,11 @@ async function runTestSuite() {
   console.log("\n[2/8] Testing MAR Yawn Detection & Hysteresis State Machine...");
   {
     const createMouth = (verticalSpan: number) => {
-      const lm: NormalizedLandmark[] = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5, z: 0.0 }));
+      const lm: NormalizedLandmark[] = Array.from({ length: 478 }, () => ({
+        x: 0.5,
+        y: 0.5,
+        z: 0.0,
+      }));
       // Corners 61, 291: width = 0.40
       lm[61] = { x: 0.3, y: 0.5, z: 0.0 };
       lm[291] = { x: 0.7, y: 0.5, z: 0.0 };
@@ -139,7 +162,7 @@ async function runTestSuite() {
     };
 
     // When verticalSpan = 0.30, width = 0.40 -> MAR = 0.30 / 0.40 = 0.75
-    const wideMouth = createMouth(0.30);
+    const wideMouth = createMouth(0.3);
     const mar = calculateMar(wideMouth, 1.0, false);
     assertCloseTo(mar, 0.75, 0.01, "3-pair normalized MAR correctly calculates wide mouth opening");
 
@@ -150,20 +173,29 @@ async function runTestSuite() {
     assert(!res.isYawnInProgress, "Resting mouth does not trigger yawn");
 
     // Frame 2: Opening mouth to span = 0.20 -> MAR = 0.50 (between release and onset)
-    res = detector.update(createMouth(0.20), 1200, 1.0, true, false);
-    assert(!res.isYawnInProgress, "MAR between 0.45 and 0.55 does not trigger onset (hysteresis low band)");
+    res = detector.update(createMouth(0.2), 1200, 1.0, true, false);
+    assert(
+      !res.isYawnInProgress,
+      "MAR between 0.45 and 0.55 does not trigger onset (hysteresis low band)"
+    );
 
     // Frame 3: Opening mouth to span = 0.26 -> MAR = 0.65 (above onset 0.55)
     res = detector.update(createMouth(0.26), 1350, 1.0, true, false);
     assert(res.isMouthOpen, "MAR >= 0.55 latches mouth-open state");
-    assert(!res.isYawnInProgress, "750 ms onset gate prevents speech burst at 0 ms from flagging isYawnInProgress");
+    assert(
+      !res.isYawnInProgress,
+      "750 ms onset gate prevents speech burst at 0 ms from flagging isYawnInProgress"
+    );
 
     // Hold MAR >= 0.45 across 800 ms (5 steps of 160ms = 800ms >= 750ms onset gate)
     for (let t = 1510; t <= 2150; t += 160) {
-      res = detector.update(createMouth(0.20), t, 1.0, true, false);
+      res = detector.update(createMouth(0.2), t, 1.0, true, false);
     }
     assert(res.isMouthOpen, "MAR remaining above release 0.45 stays open (hysteresis hold)");
-    assert(res.isYawnInProgress, "Sustained opening >= 750 ms engages isYawnInProgress (matching Python mar.py)");
+    assert(
+      res.isYawnInProgress,
+      "Sustained opening >= 750 ms engages isYawnInProgress (matching Python mar.py)"
+    );
 
     // Frame 5: Drops below release 0.45 (span = 0.12 -> MAR = 0.30)
     res = detector.update(createMouth(0.12), 2300, 1.0, true, false);
@@ -192,18 +224,26 @@ async function runTestSuite() {
 
     // EAR stays closed at t=200ms, EAR = 0.12
     b = blinkDetector.update(0.12, 0.12, 0.12, 200, true);
-    assert(b.currentClosureDurationMs >= 90, "Closure duration accumulator tracks active closure time");
+    assert(
+      b.currentClosureDurationMs >= 90,
+      "Closure duration accumulator tracks active closure time"
+    );
 
     // EAR rises above threshold at t=260ms, EAR = 0.26 -> OPEN
     b = blinkDetector.update(0.26, 0.26, 0.26, 260, true);
     assert(b.state === BlinkState.OPEN, "Eyelid crosses above threshold back to OPEN state");
     assert(b.totalBlinkCount === 1, "Completed blink increments totalBlinkCount to 1");
     assert(
-      b.recentBlinkDurationMs !== null && b.recentBlinkDurationMs > 100 && b.recentBlinkDurationMs < 260,
+      b.recentBlinkDurationMs !== null &&
+        b.recentBlinkDurationMs > 100 &&
+        b.recentBlinkDurationMs < 260,
       "Sub-frame crossing interpolation measures accurate sub-frame duration",
       `Duration: ${b.recentBlinkDurationMs}`
     );
-    assert(b.recentBlinkRcr !== null && b.recentBlinkRcr > 0, "Computes positive Reopening-to-Closing Ratio (RCR)");
+    assert(
+      b.recentBlinkRcr !== null && b.recentBlinkRcr > 0,
+      "Computes positive Reopening-to-Closing Ratio (RCR)"
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -231,7 +271,12 @@ async function runTestSuite() {
     // 35s observed out of 60s = 58.3% coverage >= 50% required!
     assert(Boolean(snap?.isReliable), "Coverage >= 50% satisfies gating requirement");
     // 10s closed out of 35s observed = 10 / 35 = 28.57%
-    assertCloseTo(snap!.perclosPct, 28.57, 3.0, "PERCLOS accurately calculates 80% eye closure percentage over observed window");
+    assertCloseTo(
+      snap!.perclosPct,
+      28.57,
+      3.0,
+      "PERCLOS accurately calculates 80% eye closure percentage over observed window"
+    );
     assert(snap!.coveragePct >= 50.0, "Coverage percentage accurately reported");
   }
 
@@ -241,7 +286,11 @@ async function runTestSuite() {
   console.log("\n[5/8] Testing Head Pose Estimation & 1.5° Deadband Zone Hysteresis...");
   {
     // Mock landmarks with neutral center pose
-    const mockLandmarks: NormalizedLandmark[] = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5, z: 0.0 }));
+    const mockLandmarks: NormalizedLandmark[] = Array.from({ length: 478 }, () => ({
+      x: 0.5,
+      y: 0.5,
+      z: 0.0,
+    }));
     // Sellion (168)
     mockLandmarks[168] = { x: 0.5, y: 0.45, z: 0.0 };
     // Nose tip (1)
@@ -254,8 +303,16 @@ async function runTestSuite() {
 
     const pose = estimateHeadPoseFromLandmarks(mockLandmarks, 640, 480, 0.0, 0.0, null, false);
     assert(pose.isValid, "6-DoF Rigid cranial alignment produces valid head pose");
-    assert(Math.abs(pose.yawDeg) < 5.0, "Neutral head pose produces ~0° yaw", `Yaw: ${pose.yawDeg}`);
-    assert(Math.abs(pose.pitchDeg) < 10.0, "Neutral head pose produces reasonable pitch", `Pitch: ${pose.pitchDeg}`);
+    assert(
+      Math.abs(pose.yawDeg) < 5.0,
+      "Neutral head pose produces ~0° yaw",
+      `Yaw: ${pose.yawDeg}`
+    );
+    assert(
+      Math.abs(pose.pitchDeg) < 10.0,
+      "Neutral head pose produces reasonable pitch",
+      `Pitch: ${pose.pitchDeg}`
+    );
 
     // Zone Classification with Hysteresis
     // CENTER zone has neutral pitch and yaw
@@ -268,7 +325,10 @@ async function runTestSuite() {
 
     // Hysteresis deadband: yaw drops to 13.0° (threshold is 14.0° - 1.5° deadband = 12.5°)
     const z3 = classifyCockpitZone(0.0, 13.0, 0.0, 0.0, 0.0, PoseZone.LEFT_MIRROR);
-    assert(z3 === PoseZone.LEFT_MIRROR, "1.5° deadband prevents jittery flapping out of LEFT_MIRROR");
+    assert(
+      z3 === PoseZone.LEFT_MIRROR,
+      "1.5° deadband prevents jittery flapping out of LEFT_MIRROR"
+    );
 
     // Looking down (pitch = -12.0) -> DASHBOARD
     const z4 = classifyCockpitZone(-12.0, 0.0);
@@ -280,7 +340,7 @@ async function runTestSuite() {
   // -------------------------------------------------------------------------
   console.log("\n[6/8] Testing PDBP Scaled MAD & Mathematical Feasibility...");
   {
-    const earSamples = [0.28, 0.29, 0.27, 0.28, 0.30, 0.28, 0.27, 0.29, 0.28, 0.28];
+    const earSamples = [0.28, 0.29, 0.27, 0.28, 0.3, 0.28, 0.27, 0.29, 0.28, 0.28];
     const [med, mad] = computeMedianAndScaledMad(earSamples, 0.015);
 
     assertCloseTo(med, 0.28, 0.005, "Robust median correctly identifies 0.28 center baseline");
@@ -288,7 +348,10 @@ async function runTestSuite() {
 
     const { isFeasible, closureThreshold } = computeZoneThresholds(med, mad);
     assert(isFeasible, "PDBP thresholds pass mathematical feasibility constraints");
-    assert(closureThreshold < med, "Closure threshold is strictly less than resting open-eye baseline");
+    assert(
+      closureThreshold < med,
+      "Closure threshold is strictly less than resting open-eye baseline"
+    );
     assert(closureThreshold > 0.08, "Closure threshold is safely above zero-floor clamp");
   }
 
@@ -339,7 +402,10 @@ async function runTestSuite() {
     };
 
     decision = engine.evaluate(criticalMetrics);
-    assert(decision.state === DrowsinessState.CRITICAL_WARNING, "Prolonged closure triggers CRITICAL_WARNING");
+    assert(
+      decision.state === DrowsinessState.CRITICAL_WARNING,
+      "Prolonged closure triggers CRITICAL_WARNING"
+    );
     assert(
       decision.reasons.some((r) => r.code === ReasonCode.SUSTAINED_EYE_CLOSURE),
       "Explainable reason code includes SUSTAINED_EYE_CLOSURE"
@@ -374,7 +440,10 @@ async function runTestSuite() {
       activeClosureDurationMs: 0,
       isEyeClosed: false,
     });
-    assert(decision.state === DrowsinessState.NORMAL, "Cleanly recovers to NORMAL after cooldown expires");
+    assert(
+      decision.state === DrowsinessState.NORMAL,
+      "Cleanly recovers to NORMAL after cooldown expires"
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -428,21 +497,25 @@ async function runTestSuite() {
     // Verify BrowserDetectionEngine.stop() clears cached telemetry & performance metrics
     const { BrowserDetectionEngine } = await import("../lib/ai/browser-detection-engine");
     const browserEngine = new BrowserDetectionEngine({ driverId: "driver_test" });
-    (browserEngine as unknown as {
-      _latestTelemetry: typeof mockTelemetry | null;
-      _currentInferenceFps: number;
-      _latencySamples: number[];
-      _lastLatencyMs: number;
-      _totalFrames: number;
-      _droppedFrames: number;
-    })._latestTelemetry = mockTelemetry;
-    (browserEngine as unknown as {
-      _currentInferenceFps: number;
-      _latencySamples: number[];
-      _lastLatencyMs: number;
-      _totalFrames: number;
-      _droppedFrames: number;
-    })._currentInferenceFps = 14.5;
+    (
+      browserEngine as unknown as {
+        _latestTelemetry: typeof mockTelemetry | null;
+        _currentInferenceFps: number;
+        _latencySamples: number[];
+        _lastLatencyMs: number;
+        _totalFrames: number;
+        _droppedFrames: number;
+      }
+    )._latestTelemetry = mockTelemetry;
+    (
+      browserEngine as unknown as {
+        _currentInferenceFps: number;
+        _latencySamples: number[];
+        _lastLatencyMs: number;
+        _totalFrames: number;
+        _droppedFrames: number;
+      }
+    )._currentInferenceFps = 14.5;
     (browserEngine as unknown as { _latencySamples: number[] })._latencySamples = [12, 18];
     (browserEngine as unknown as { _lastLatencyMs: number })._lastLatencyMs = 18;
     (browserEngine as unknown as { _totalFrames: number })._totalFrames = 42;

@@ -63,11 +63,11 @@ Every frame entering `LocalMonitoringService.process_adapted_frame()` executes t
 3. **Physiological Feature Extraction (`backend/app/features/feature_extractor.py`)**  
    Orchestrates:
    - `estimate_head_pose` (`head_pose.py`): head rotation is taken first from MediaPipe's facial transformation matrix (`rotation_from_facial_transform`, OpenGL→OpenCV basis conjugation); `cv2.solvePnP` is only a fallback. Then 3D $SO(3)$ neutral-frame decoupling ($R_{\text{relative}} = R_{\text{neutral}}^T R$), mirror conjugation (`M @ R @ M`), and zone classification with hysteresis.
-   - `YawnDetector` (`mar.py`): inner-lip MAR with Schmitt hysteresis, 250 ms sampling-gap alignment, and bounded authentic yawn durations.
+   - `YawnDetector` (`mar.py`): inner-lip MAR with Schmitt hysteresis, a 1500 ms freeze limit, and bounded authentic yawn durations.
    - Safe-latch PDBP threshold switching (`validate_profile_feasibility` rejects `UNCALIBRATED_DEFAULT` / `sample_count == 0`).
    - `extract_eye_aspect_ratio` (`ear.py`): aspect-ratio-corrected 6-point EAR, C1-continuous yaw weighting, and bounded downward-pitch compensation.
    - `BlinkKinematicsDetector` (`blink_detector.py`): 6-state Schmitt-trigger hysteretic FSM preserving closure onset across single-frame EAR jitter, `REOPENING_TIMEOUT_MS = 1000 ms`, and sub-frame velocity/RCR kinematics.
-   - `PerclosCalculator` (`perclos.py`): rolling 60 s time-weighted P80 with exact boundary clipping, 250 ms gap exclusion, and 50% coverage gating.
+   - `PerclosCalculator` (`perclos.py`): rolling 60 s time-weighted P80 with exact boundary clipping, exclusion of freezes over 1500 ms, and 50% coverage gating.
 4. **Optional Calibration & Passive Shadow Side-Branches**  
    - `GuidedCalibrationSession` (`backend/app/ai/pdbp_calibration.py`) consumes raw uncompensated `weighted_ear`, genuine `compute_calibration_geometric_reliability()`, and 3D `rot_mat` for $SO(3)$ geodesic medoid aggregation.
    - `EyeCNNShadowWorker` (`backend/app/ai/eye_shadow_observer.py`) runs asynchronously on a daemon thread strictly as a passive diagnostic observer when enabled locally; it **never** feeds into or overrides drowsiness decisions.
@@ -116,7 +116,7 @@ Every frame entering `LocalMonitoringService.process_adapted_frame()` executes t
 
 ## 6. Legacy Research Code
 
-The older direct AI stack (`ai.risk_engine`, `ai.blink_kinematics`, `ai.gaze_attention`, `ai.landmarker`, `ai.geometry`, `ai.cascade_classifier`) lives in `backend/app/ai/legacy/` and is research-only; research scripts and tests import it as `backend.app.ai.legacy.*` (the old `backend/app/ai/*.py` re-export shims were removed). The detection pipeline never imports it, which AST and fresh-process tests in `backend/tests/test_technical_debt_remediation.py` enforce. The one exception is the optional, non-authoritative eye-shadow observer (`eye_shadow_observer.py`, off by default), which reuses the legacy eye-crop helper (see [TECHNICAL_DEBT.md](./TECHNICAL_DEBT.md)).
+The older direct AI stack (`ai.risk_engine`, `ai.blink_kinematics`, `ai.gaze_attention`, `ai.landmarker`, `ai.geometry`, `ai.cascade_classifier`) lives in `backend/app/ai/legacy/` and is research-only; research scripts and tests import it as `backend.app.ai.legacy.*` (the old `backend/app/ai/*.py` re-export shims were removed). The detection pipeline never imports it, which AST and fresh-process tests in `backend/tests/test_technical_debt_remediation.py` enforce. The one exception is the optional, non-authoritative eye-shadow observer (`eye_shadow_observer.py`, off by default), which reuses the legacy eye-crop helper (see [TECHNICAL_DEBT.md](archive/TECHNICAL_DEBT.md)).
 
 ---
 

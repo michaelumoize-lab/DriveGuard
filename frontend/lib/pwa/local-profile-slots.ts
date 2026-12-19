@@ -62,7 +62,11 @@ export class LocalOnlyProfileStore extends BrowserProfileStore {
 export const localOnlyProfileStore = new LocalOnlyProfileStore();
 
 export function isValidLocalSlotId(id: string): boolean {
-  return typeof id === "string" && id.startsWith(LOCAL_SLOT_PREFIX) && id.length > LOCAL_SLOT_PREFIX.length;
+  return (
+    typeof id === "string" &&
+    id.startsWith(LOCAL_SLOT_PREFIX) &&
+    id.length > LOCAL_SLOT_PREFIX.length
+  );
 }
 
 export function listLocalDriverSlots(): LocalDriverSlot[] {

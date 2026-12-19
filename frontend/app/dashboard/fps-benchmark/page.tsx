@@ -5,15 +5,22 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Camera, Download, Gauge, Info, Play, Square } from "lucide-react";
 import { useCamera } from "@/hooks/use-camera";
 import {
   BENCHMARK_LIMITS,
-  BenchmarkVerdict,
+  type BenchmarkVerdict,
   DEFAULT_BENCHMARK_RATES,
-  FpsBenchmarkProgress,
-  FpsBenchmarkReport,
+  type FpsBenchmarkProgress,
+  type FpsBenchmarkReport,
   reportToMarkdown,
   runFpsBenchmark,
 } from "@/lib/ai/fps-benchmark";
@@ -21,7 +28,10 @@ import {
 const SECONDS_PER_RATE = 20;
 const WARMUP_SECONDS = 3;
 
-const VERDICT_VARIANT: Record<BenchmarkVerdict, "default" | "secondary" | "destructive" | "outline"> = {
+const VERDICT_VARIANT: Record<
+  BenchmarkVerdict,
+  "default" | "secondary" | "destructive" | "outline"
+> = {
   OK: "default",
   HEAVY: "secondary",
   OVERLOADED: "destructive",
@@ -77,7 +87,9 @@ export default function FpsBenchmarkPage() {
       setReport(result);
     } catch (err) {
       const e = err as Error;
-      setRunError(e.name === "AbortError" ? "Benchmark cancelled." : `Benchmark failed: ${e.message}`);
+      setRunError(
+        e.name === "AbortError" ? "Benchmark cancelled." : `Benchmark failed: ${e.message}`
+      );
     } finally {
       setRunning(false);
       setProgress(null);
@@ -104,9 +116,9 @@ export default function FpsBenchmarkPage() {
         </div>
         <h1 className="text-2xl font-semibold tracking-tight">Frame-Rate Benchmark</h1>
         <p className="text-sm text-muted-foreground max-w-3xl">
-          Runs the real Browser AI engine on your camera at {DEFAULT_BENCHMARK_RATES.join(", ")} frames per second and
-          measures how many frames it actually processes, how long each frame takes, how busy the page gets and
-          whether the screen stays smooth. It changes no settings.
+          Runs the real Browser AI engine on your camera at {DEFAULT_BENCHMARK_RATES.join(", ")}{" "}
+          frames per second and measures how many frames it actually processes, how long each frame
+          takes, how busy the page gets and whether the screen stays smooth. It changes no settings.
         </p>
       </div>
 
@@ -121,7 +133,11 @@ export default function FpsBenchmarkPage() {
           <ul className="list-disc pl-5 space-y-1">
             <li>Plug the laptop in and close other heavy apps and browser tabs.</li>
             <li>Stop the Python launcher and the Live Monitor first, so the camera is free.</li>
-            <li>Sit in front of the camera with your face in view and keep this tab visible for the whole run (about {Math.round(totalS / 60)} minutes). Switching tabs pauses the measurement.</li>
+            <li>
+              Sit in front of the camera with your face in view and keep this tab visible for the
+              whole run (about {Math.round(totalS / 60)} minutes). Switching tabs pauses the
+              measurement.
+            </li>
             <li>The engine runs uncalibrated here: no alerts sound and nothing is saved.</li>
           </ul>
         </CardContent>
@@ -191,7 +207,10 @@ export default function FpsBenchmarkPage() {
             </div>
             {running && progress && (
               <div className="flex flex-col gap-2" aria-live="polite">
-                <Progress value={Math.min(100, (100 * doneS) / totalS)} aria-label="Benchmark progress" />
+                <Progress
+                  value={Math.min(100, (100 * doneS) / totalS)}
+                  aria-label="Benchmark progress"
+                />
                 <p className="text-sm text-muted-foreground">
                   {progress.phase === "refresh"
                     ? "Measuring screen refresh…"
@@ -205,7 +224,9 @@ export default function FpsBenchmarkPage() {
               </p>
             )}
             {!running && !report && !runError && (
-              <p className="text-sm text-muted-foreground">Start the camera, then start the benchmark.</p>
+              <p className="text-sm text-muted-foreground">
+                Start the camera, then start the benchmark.
+              </p>
             )}
             {report && (
               <div className="flex flex-col gap-3">
@@ -214,7 +235,11 @@ export default function FpsBenchmarkPage() {
                   <Button
                     variant="outline"
                     onClick={() =>
-                      download(`driveguard_fps_benchmark_${report.environment.startedAt.replace(/[:.]/g, "-")}.md`, reportToMarkdown(report), "text/markdown")
+                      download(
+                        `driveguard_fps_benchmark_${report.environment.startedAt.replace(/[:.]/g, "-")}.md`,
+                        reportToMarkdown(report),
+                        "text/markdown"
+                      )
                     }
                   >
                     <Download data-icon="inline-start" aria-hidden="true" />
@@ -223,7 +248,11 @@ export default function FpsBenchmarkPage() {
                   <Button
                     variant="outline"
                     onClick={() =>
-                      download(`driveguard_fps_benchmark_${report.environment.startedAt.replace(/[:.]/g, "-")}.json`, JSON.stringify(report, null, 2), "application/json")
+                      download(
+                        `driveguard_fps_benchmark_${report.environment.startedAt.replace(/[:.]/g, "-")}.json`,
+                        JSON.stringify(report, null, 2),
+                        "application/json"
+                      )
                     }
                   >
                     <Download data-icon="inline-start" aria-hidden="true" />
@@ -241,8 +270,9 @@ export default function FpsBenchmarkPage() {
           <CardHeader>
             <CardTitle className="text-base">Results</CardTitle>
             <CardDescription>
-              {report.environment.logicalCores ?? "?"} logical cores · camera {report.environment.videoWidth}×
-              {report.environment.videoHeight} · screen ~{report.environment.estimatedRefreshHz?.toFixed(0) ?? "?"} Hz
+              {report.environment.logicalCores ?? "?"} logical cores · camera{" "}
+              {report.environment.videoWidth}×{report.environment.videoHeight} · screen ~
+              {report.environment.estimatedRefreshHz?.toFixed(0) ?? "?"} Hz
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
@@ -284,18 +314,22 @@ export default function FpsBenchmarkPage() {
             </div>
             {report.results.some((r) => r.schedulerLimited) && (
               <p className="text-xs text-muted-foreground">
-                * Limited by the engine&apos;s frame scheduler (it starts frames on screen refreshes), not by the processor.
+                * Limited by the engine&apos;s frame scheduler (it starts frames on screen
+                refreshes), not by the processor.
               </p>
             )}
-            {report.results.flatMap((r) => r.notes.map((n) => ({ fps: r.requestedFps, n }))).map(({ fps, n }, i) => (
-              <p key={i} className="text-xs text-muted-foreground">
-                {fps} FPS: {n}
-              </p>
-            ))}
+            {report.results
+              .flatMap((r) => r.notes.map((n) => ({ fps: r.requestedFps, n })))
+              .map(({ fps, n }, i) => (
+                <p key={i} className="text-xs text-muted-foreground">
+                  {fps} FPS: {n}
+                </p>
+              ))}
             <p className="text-xs text-muted-foreground">
-              OK means: page busy ≤ {BENCHMARK_LIMITS.okMainThreadBusyPct} %, 95 % of screen frames within{" "}
-              {BENCHMARK_LIMITS.okUiFrameP95Ms} ms, and the engine keeps up with the requested rate. The default
-              (12 FPS) is changed in code only after reviewing these results.
+              OK means: page busy ≤ {BENCHMARK_LIMITS.okMainThreadBusyPct} %, 95 % of screen frames
+              within {BENCHMARK_LIMITS.okUiFrameP95Ms} ms, and the engine keeps up with the
+              requested rate. The default (12 FPS) is changed in code only after reviewing these
+              results.
             </p>
           </CardContent>
         </Card>

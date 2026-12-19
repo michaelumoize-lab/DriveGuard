@@ -57,7 +57,9 @@ def test_prompts_describe_each_action():
 
 def test_render_places_tones_at_lead_in_offset():
     cues = [mct.Cue("start_tone", 0.0, label="SYNC_RIGHT_MIRROR"), mct.Cue("end_tone", 3.0, label="SYNC_RIGHT_MIRROR")]
-    track = mct.render(cues, {}, lead_in_s=2.0, intro=np.zeros(1, np.float32), outro=np.zeros(1, np.float32), session_end_s=3.0)
+    track = mct.render(
+        cues, {}, lead_in_s=2.0, intro=np.zeros(1, np.float32), outro=np.zeros(1, np.float32), session_end_s=3.0
+    )
     sr = mct.SAMPLE_RATE
     loud = np.flatnonzero(np.abs(track) > 0.05)
     assert abs(loud[0] / sr - 2.0) < 0.01

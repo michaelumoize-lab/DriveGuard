@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { ALERT_TONES, AlertToneName, renderAlertTone } from "../lib/audio/alert-tones";
+import { ALERT_TONES, type AlertToneName, renderAlertTone } from "../lib/audio/alert-tones";
 import { DriveGuardAudioEngine } from "../lib/audio/audio-engine";
 import { resolveAlertSoundInput } from "../lib/audio/telemetry-alert";
 import { normalizeLocalTelemetryPayload } from "../lib/monitor/engine-adapter";

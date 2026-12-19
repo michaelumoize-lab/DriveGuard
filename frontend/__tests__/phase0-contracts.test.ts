@@ -14,10 +14,7 @@ import {
 } from "../lib/calibration/profile-hash";
 import { buildDriverProfileDtoPayload } from "../lib/api/profile-mapper";
 import { OperationalState } from "../lib/ai/types";
-import {
-  resolveEffectiveDisplayState,
-  type FrameTelemetry,
-} from "../types/telemetry";
+import { resolveEffectiveDisplayState, type FrameTelemetry } from "../types/telemetry";
 
 let passed = 0;
 let failed = 0;
@@ -197,11 +194,22 @@ async function main() {
 
   await test("biometric validation rejects invalid EAR, rotation matrices, and zone EAR", () => {
     assert.equal(validateCalibrationBiometrics(makeBaseProfile()).valid, true);
-    assert.equal(validateCalibrationBiometrics(makeBaseProfile({ centerEarMedian: 0 })).valid, false);
-    assert.equal(validateCalibrationBiometrics(makeBaseProfile({ centerEarMedian: 1.5 })).valid, false);
+    assert.equal(
+      validateCalibrationBiometrics(makeBaseProfile({ centerEarMedian: 0 })).valid,
+      false
+    );
+    assert.equal(
+      validateCalibrationBiometrics(makeBaseProfile({ centerEarMedian: 1.5 })).valid,
+      false
+    );
     assert.equal(
       validateCalibrationBiometrics(
-        makeBaseProfile({ neutralRotMat: [[1, 0], [0, 1]] as unknown as number[][] })
+        makeBaseProfile({
+          neutralRotMat: [
+            [1, 0],
+            [0, 1],
+          ] as unknown as number[][],
+        })
       ).valid,
       false
     );

@@ -11,27 +11,20 @@
  *   NaN is rejected, never coerced with Number(), so it can no longer reach the database.
  * - `centerEarMedian` is required: it is the measurement every eye threshold derives from.
  * - The temporal summary fields (blink duration / rate / RCR, baseline PERCLOS, blink amplitude,
- *   window) may be omitted. The database columns are NOT NULL, so omitted values are stored with
- *   the population defaults below, and the route records their names in
- *   `zoneBaselines._temporalBaseline.defaultedFields` so a default is never mistaken for a
- *   measurement. None of these fields drive a live decision except blink amplitude, which the
- *   runtime only uses when `temporalBlinksSampled` is at least the measured-amplitude minimum.
+ *   window) may be omitted. Omitted values get the population defaults below for the content hash
+ *   only; `keepMeasuredBlinkBaseline` then stores every unmeasured blink value as NULL. None of
+ *   these fields drive a live decision except blink amplitude, which the runtime only uses when
+ *   `temporalBlinksSampled` is at least the measured-amplitude minimum.
  *   Hence the guard below: sampled blinks without a sent amplitude are rejected.
  */
 
 import { z } from "zod";
+import { POPULATION_BLINK_BASELINE } from "./blink-baseline";
 
 /** Population defaults for omitted, unmeasured temporal fields (unchanged from the previous route). */
 export const UNMEASURED_TEMPORAL_DEFAULTS = {
   centerEarMadScaled: 0.018,
-  blinkDurationMedianMs: 235.0,
-  blinkDurationMadMs: 40.0,
-  blinkRcrMedian: 0.95,
-  blinkRcrMad: 0.18,
-  blinkFreqMedianPerMin: 16.0,
-  blinkFreqMadPerMin: 4.5,
-  baselinePerclosPct: 3.5,
-  blinkAmplitudeMedian: 0.14,
+  ...POPULATION_BLINK_BASELINE,
   temporalBlinksSampled: 0,
   temporalWindowSec: 120.0,
 } as const;
@@ -44,7 +37,9 @@ const bounded = (min: number, max: number) => z.number().finite().min(min).max(m
 const engineTypeSchema = z
   .string({ error: "engineType is required: 'BROWSER' or 'PYTHON'" })
   .transform((s) => s.trim().toUpperCase())
-  .pipe(z.enum(["BROWSER", "PYTHON"], { error: "Invalid engineType: must be 'BROWSER' or 'PYTHON'" }));
+  .pipe(
+    z.enum(["BROWSER", "PYTHON"], { error: "Invalid engineType: must be 'BROWSER' or 'PYTHON'" })
+  );
 
 export const calibrationSavePayloadSchema = z
   .looseObject({
@@ -98,15 +93,17 @@ export interface ParsedCalibrationSave {
 }
 
 export type CalibrationSaveParseResult =
-  | { ok: true; value: ParsedCalibrationSave }
-  | { ok: false; error: string };
+  { ok: true; value: ParsedCalibrationSave } | { ok: false; error: string };
 
 export function parseCalibrationSavePayload(body: unknown): CalibrationSaveParseResult {
   const parsed = calibrationSavePayloadSchema.safeParse(body);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const field = issue?.path?.length ? issue.path.join(".") : "payload";
-    return { ok: false, error: `Invalid calibration payload: ${field}: ${issue?.message ?? "invalid"}` };
+    return {
+      ok: false,
+      error: `Invalid calibration payload: ${field}: ${issue?.message ?? "invalid"}`,
+    };
   }
   const payload = parsed.data;
   const temporal = {} as Record<DefaultableField, number>;

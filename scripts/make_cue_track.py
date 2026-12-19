@@ -88,8 +88,7 @@ def load_segments(path: Path) -> List[Segment]:
     with path.open(newline="", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     segments = [
-        Segment(float(r["start_s"]), float(r["end_s"]), r["label"].strip(), (r.get("note") or "").strip())
-        for r in rows
+        Segment(float(r["start_s"]), float(r["end_s"]), r["label"].strip(), (r.get("note") or "").strip()) for r in rows
     ]
     segments.sort(key=lambda s: s.start_s)
     if not segments or segments[0].label != "SYNC_RIGHT_MIRROR":

@@ -2,15 +2,15 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import {
-  CameraDevice,
-  CameraError,
-  CameraHardwareDiagnostics,
-  CameraResolution,
-  CameraState,
-  CapturedFrame,
-  FrameCaptureOptions,
-  OpticalFrameQuality,
-  UseCameraOptions,
+  type CameraDevice,
+  type CameraError,
+  type CameraHardwareDiagnostics,
+  type CameraResolution,
+  type CameraState,
+  type CapturedFrame,
+  type FrameCaptureOptions,
+  type OpticalFrameQuality,
+  type UseCameraOptions,
 } from "@/types/camera";
 import {
   checkMediaDevicesSupport,
@@ -91,10 +91,12 @@ export function useCamera(options: UseCameraOptions = {}) {
     let opticalIntervalId: ReturnType<typeof setInterval> | null = null;
     let diagIntervalId: ReturnType<typeof setInterval> | null = null;
     let vfcHandle: number | null = null;
-    let vfcVideo: (HTMLVideoElement & {
-      requestVideoFrameCallback?: (cb: (now: number) => void) => number;
-      cancelVideoFrameCallback?: (handle: number) => void;
-    }) | null = null;
+    let vfcVideo:
+      | (HTMLVideoElement & {
+          requestVideoFrameCallback?: (cb: (now: number) => void) => number;
+          cancelVideoFrameCallback?: (handle: number) => void;
+        })
+      | null = null;
 
     // Optical analysis interval (every 1000ms to keep CPU & React updates minimal)
     opticalIntervalId = setInterval(() => {
@@ -110,10 +112,12 @@ export function useCamera(options: UseCameraOptions = {}) {
 
     // Measure genuine video frame arrival via requestVideoFrameCallback when available
     // (does NOT trigger React state updates per frame; state is emitted at 1 Hz below)
-    const videoEl = videoRef.current as (HTMLVideoElement & {
-      requestVideoFrameCallback?: (cb: (now: number) => void) => number;
-      cancelVideoFrameCallback?: (handle: number) => void;
-    }) | null;
+    const videoEl = videoRef.current as
+      | (HTMLVideoElement & {
+          requestVideoFrameCallback?: (cb: (now: number) => void) => number;
+          cancelVideoFrameCallback?: (handle: number) => void;
+        })
+      | null;
     const hasRvfc = Boolean(videoEl && typeof videoEl.requestVideoFrameCallback === "function");
 
     const onVideoFrame = (now: number) => {
@@ -352,7 +356,10 @@ export function useCamera(options: UseCameraOptions = {}) {
           // If canceled by a newer start/stop invocation, exit
           if (currentRunId !== runIdRef.current) return;
 
-          console.warn("Recommended camera constraints rejected, falling back to basic facing mode:", stage1Err);
+          console.warn(
+            "Recommended camera constraints rejected, falling back to basic facing mode:",
+            stage1Err
+          );
 
           // Try Stage 2: Facing mode fallback without strict resolution
           try {
@@ -361,7 +368,10 @@ export function useCamera(options: UseCameraOptions = {}) {
           } catch (stage2Err: unknown) {
             if (currentRunId !== runIdRef.current) return;
 
-            console.warn("Facing mode fallback rejected, falling back to minimal video constraints:", stage2Err);
+            console.warn(
+              "Facing mode fallback rejected, falling back to minimal video constraints:",
+              stage2Err
+            );
 
             // Try Stage 3: Minimal fallback
             const basicConstraints = getBasicConstraints();
@@ -446,7 +456,10 @@ export function useCamera(options: UseCameraOptions = {}) {
           try {
             await video.play();
           } catch (playErr) {
-            console.warn("video.play() autoplay exception (will play on first interaction):", playErr);
+            console.warn(
+              "video.play() autoplay exception (will play on first interaction):",
+              playErr
+            );
           }
 
           // Measure resolution once metadata loads

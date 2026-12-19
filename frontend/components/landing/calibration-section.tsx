@@ -2,15 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  Compass,
-  Pause,
-  Play,
-} from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, CheckCircle2, Compass, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface CalibrationZoneStep {
@@ -88,10 +80,7 @@ export function CalibrationSection() {
   const progressPct = ((activeIndex + 1) / CALIBRATION_STEPS.length) * 100;
 
   return (
-    <section
-      id="calibration"
-      className="py-20 md:py-28 border-t border-border scroll-mt-24"
-    >
+    <section id="calibration" className="py-20 md:py-28 border-t border-border scroll-mt-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Column: Narrative Differentiation */}
@@ -112,7 +101,9 @@ export function CalibrationSection() {
             </h2>
 
             <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-              Every driver has distinct eyelid geometry, natural blink cadence, and seating posture. Static detectors (like fixed EAR &lt; 0.22) fire false alarms the moment you check a side mirror. DriveGuard calibrates a 4-zone personal baseline in about 35 seconds.
+              Every driver has distinct eyelid geometry, natural blink cadence, and seating posture.
+              Static detectors (like fixed EAR &lt; 0.22) fire false alarms the moment you check a
+              side mirror. DriveGuard calibrates a 4-zone personal baseline in about 35 seconds.
             </p>
 
             {/* Baseline Comparison Highlight */}
@@ -122,7 +113,9 @@ export function CalibrationSection() {
                 <span className="text-safe font-semibold">72% OF ZONE MEDIAN</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Instead of one rigid number, DriveGuard pairs your live 6DoF gaze zone with that zone&apos;s personal EAR median and MAD dispersion—suppressing routine mirror checks (&le; 3.0s) while keeping fatigue sensitivity sharp.
+                Instead of one rigid number, DriveGuard pairs your live 6DoF gaze zone with that
+                zone&apos;s personal EAR median and MAD dispersion—suppressing routine mirror checks
+                (&le; 3.0s) while keeping fatigue sensitivity sharp.
               </p>
             </div>
           </motion.div>

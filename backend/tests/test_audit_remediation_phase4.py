@@ -85,6 +85,7 @@ def _reliable_conf() -> ConfidenceAssessment:
 # MEDIUM-1: Wall-Clock UTC ISO Timestamps in AlertEventLogger
 # ---------------------------------------------------------------------------
 
+
 def test_medium1_alert_event_logger_emits_wall_clock_utc_iso_time(tmp_path: Path) -> None:
     log_path = tmp_path / "events.jsonl"
     event_logger = AlertEventLogger(log_file=log_path, enable_file_logging=True)
@@ -108,6 +109,7 @@ def test_medium1_alert_event_logger_emits_wall_clock_utc_iso_time(tmp_path: Path
 # ---------------------------------------------------------------------------
 # MEDIUM-5 & MEDIUM-7: Hysteresis Hold Reason Preservation & Head-Pose Proxy Wording
 # ---------------------------------------------------------------------------
+
 
 def test_medium5_and_medium7_hysteresis_hold_preserves_reason_and_proxy_wording() -> None:
     engine = DecisionEngine(
@@ -145,6 +147,7 @@ def test_medium5_and_medium7_hysteresis_hold_preserves_reason_and_proxy_wording(
 # MEDIUM-6: AlertStateManager.force_recovery() Uses ReasonCode.ALERT_NORMAL
 # ---------------------------------------------------------------------------
 
+
 def test_medium6_force_recovery_uses_reason_code_enum() -> None:
     mgr = AlertStateManager()
     # Push into CRITICAL state first
@@ -178,6 +181,7 @@ def test_medium6_force_recovery_uses_reason_code_enum() -> None:
 # ---------------------------------------------------------------------------
 # LOW-4: AlertDispatcher First-Alert Unseen Timestamp & Periodic CRITICAL Logging
 # ---------------------------------------------------------------------------
+
 
 def test_low4_dispatcher_early_session_alert_and_periodic_critical_log(tmp_path: Path) -> None:
     mock_audio = MagicMock()
@@ -238,6 +242,7 @@ def test_low4_dispatcher_early_session_alert_and_periodic_critical_log(tmp_path:
 # LOW-6: DrowsinessEngine severe_perclos_threshold_pct & NODDING_MICROSLEEP Threshold
 # ---------------------------------------------------------------------------
 
+
 def test_low6_drowsiness_engine_severe_perclos_and_nodding_threshold() -> None:
     eng = DrowsinessEngine(severe_perclos_threshold_pct=28.0)
     assert eng.decision_engine.severe_perclos_threshold_pct == 28.0
@@ -255,6 +260,7 @@ def test_low6_drowsiness_engine_severe_perclos_and_nodding_threshold() -> None:
 # ---------------------------------------------------------------------------
 # LOW-7: draw_landmarks Does Not Mutate Caller Frame In-Place
 # ---------------------------------------------------------------------------
+
 
 def test_low7_draw_landmarks_does_not_mutate_input_frame() -> None:
     landmarker = DriveGuardFaceLandmarker()

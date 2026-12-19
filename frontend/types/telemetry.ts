@@ -18,18 +18,10 @@ export type EngineType = "BROWSER" | "PYTHON";
  * An uncalibrated driver or degraded camera must never be presented as NORMAL.
  */
 export type OperationalState =
-  | "CALIBRATION_REQUIRED"
-  | "CALIBRATING"
-  | "MONITORING_ACTIVE"
-  | "DEGRADED"
-  | "ERROR";
+  "CALIBRATION_REQUIRED" | "CALIBRATING" | "MONITORING_ACTIVE" | "DEGRADED" | "ERROR";
 
 export type AuthoritativeDrowsinessState =
-  | "NORMAL"
-  | "ATTENTION"
-  | "DROWSINESS_WARNING"
-  | "CRITICAL_WARNING"
-  | "INSUFFICIENT_DATA";
+  "NORMAL" | "ATTENTION" | "DROWSINESS_WARNING" | "CRITICAL_WARNING" | "INSUFFICIENT_DATA";
 
 export type AuthoritativeAlertState = "NORMAL" | "ATTENTION" | "WARNING" | "CRITICAL";
 
@@ -40,12 +32,7 @@ export type MonitoringStatus =
   | "MONITORING_RECOVERING";
 
 export type BackendProcessingStatus =
-  | "idle"
-  | "connecting"
-  | "awaiting_telemetry"
-  | "processing"
-  | "stale"
-  | "error";
+  "idle" | "connecting" | "awaiting_telemetry" | "processing" | "stale" | "error";
 
 export type PoseZone =
   | "CENTER"
@@ -469,21 +456,24 @@ export const REASON_CODE_CATALOG: Record<string, ReasonExplanation> = {
   SEVERE_PERCLOS_CRISIS: {
     code: "SEVERE_PERCLOS_CRISIS",
     title: "Severe PERCLOS Fatigue Crisis",
-    description: "Sustained 60-second time-weighted eye closure percentage exceeded the critical safety ceiling.",
+    description:
+      "Sustained 60-second time-weighted eye closure percentage exceeded the critical safety ceiling.",
     subsystem: "PERCLOS",
     severity: "CRITICAL",
   },
   PERCLOS_ELEVATED: {
     code: "PERCLOS_ELEVATED",
     title: "Elevated Rolling PERCLOS",
-    description: "Percentage of eye closure over the rolling 60-second window exceeded the fatigue warning threshold.",
+    description:
+      "Percentage of eye closure over the rolling 60-second window exceeded the fatigue warning threshold.",
     subsystem: "PERCLOS",
     severity: "WARNING",
   },
   PROLONGED_BLINK: {
     code: "PROLONGED_BLINK",
     title: "Prolonged Blink Duration",
-    description: "Blink duration exceeded the driver's alert baseline, indicating sluggish eyelid dynamics.",
+    description:
+      "Blink duration exceeded the driver's alert baseline, indicating sluggish eyelid dynamics.",
     subsystem: "KINEMATICS",
     severity: "WARNING",
   },
@@ -497,7 +487,8 @@ export const REASON_CODE_CATALOG: Record<string, ReasonExplanation> = {
   PERSISTENT_DISTRACTION: {
     code: "PERSISTENT_DISTRACTION",
     title: "Persistent Off-Road Distraction",
-    description: "Head orientation remained away from the forward roadway beyond the safe glance window.",
+    description:
+      "Head orientation remained away from the forward roadway beyond the safe glance window.",
     subsystem: "HEAD_POSE",
     severity: "WARNING",
   },
@@ -511,14 +502,16 @@ export const REASON_CODE_CATALOG: Record<string, ReasonExplanation> = {
   EXTENDED_CLOSURE: {
     code: "EXTENDED_CLOSURE",
     title: "Extended Eye Closure",
-    description: "Eyes remained closed longer than a normal alert blink; monitoring for escalation.",
+    description:
+      "Eyes remained closed longer than a normal alert blink; monitoring for escalation.",
     subsystem: "KINEMATICS",
     severity: "WARNING",
   },
   SUSPECTED_HEAD_SLUMP: {
     code: "SUSPECTED_HEAD_SLUMP",
     title: "Suspected Head Slump",
-    description: "Downward head pitch deviated below neutral posture outside dashboard glance context.",
+    description:
+      "Downward head pitch deviated below neutral posture outside dashboard glance context.",
     subsystem: "HEAD_POSE",
     severity: "WARNING",
   },
@@ -539,7 +532,8 @@ export const REASON_CODE_CATALOG: Record<string, ReasonExplanation> = {
   DASHBOARD_CHECK_CONTEXT: {
     code: "DASHBOARD_CHECK_CONTEXT",
     title: "Dashboard Check Context",
-    description: "Driver briefly checked the instrument cluster; transient downward gaze is contextualized.",
+    description:
+      "Driver briefly checked the instrument cluster; transient downward gaze is contextualized.",
     subsystem: "CONTEXT",
     severity: "INFO",
   },
@@ -553,21 +547,32 @@ export const REASON_CODE_CATALOG: Record<string, ReasonExplanation> = {
   FACE_LOST: {
     code: "FACE_LOST",
     title: "Face Lost / Not Tracked",
-    description: "Driver face could not be tracked reliably in the camera view; monitoring is paused.",
+    description:
+      "Driver face could not be tracked reliably in the camera view; monitoring is paused.",
     subsystem: "QUALITY",
     severity: "WARNING",
   },
   SENSOR_DEGRADED: {
     code: "SENSOR_DEGRADED",
     title: "Sensor / Lighting Quality Degraded",
-    description: "Frame lighting, blur, or landmark confidence is too low for reliable drowsiness evaluation.",
+    description:
+      "Frame lighting, blur, or landmark confidence is too low for reliable drowsiness evaluation.",
     subsystem: "QUALITY",
     severity: "WARNING",
   },
   OCULAR_UNAVAILABLE: {
     code: "OCULAR_UNAVAILABLE",
     title: "Eyes Not Measurable",
-    description: "The face is tracked but the eyes cannot be measured (glare, occlusion or eyewear). Eye-closure and PERCLOS checks are paused; head-pose and yawn monitoring continue.",
+    description:
+      "The face is tracked but the eyes cannot be measured (glare, occlusion or eyewear). Eye-closure and PERCLOS checks are paused; head-pose and yawn monitoring continue.",
+    subsystem: "QUALITY",
+    severity: "WARNING",
+  },
+  LOW_FRAME_RATE: {
+    code: "LOW_FRAME_RATE",
+    title: "Frame Rate Too Low",
+    description:
+      "The camera delivers fewer than about 4 frames per second. Long eye closures, head pose, PERCLOS and yawns are still checked, but short blinks cannot be measured.",
     subsystem: "QUALITY",
     severity: "WARNING",
   },
@@ -597,7 +602,8 @@ export const REASON_CODE_CATALOG: Record<string, ReasonExplanation> = {
   FACE_VISIBILITY_DEGRADED: {
     code: "FACE_VISIBILITY_DEGRADED",
     title: "Face Visibility Degraded",
-    description: "Face tracking briefly dropped; holding grace period before marking monitoring unavailable.",
+    description:
+      "Face tracking briefly dropped; holding grace period before marking monitoring unavailable.",
     subsystem: "QUALITY",
     severity: "WARNING",
   },
@@ -627,14 +633,16 @@ export const REASON_CODE_CATALOG: Record<string, ReasonExplanation> = {
   REPEATED_ABNORMAL_BLINK_CLUSTER: {
     code: "REPEATED_ABNORMAL_BLINK_CLUSTER",
     title: "Abnormal Blink Cluster",
-    description: "Multiple prolonged blinks or sluggish reopening events detected within the rolling temporal window.",
+    description:
+      "Multiple prolonged blinks or sluggish reopening events detected within the rolling temporal window.",
     subsystem: "KINEMATICS",
     severity: "WARNING",
   },
   PROLONGED_BLINK_DETECTED: {
     code: "PROLONGED_BLINK_DETECTED",
     title: "Prolonged Single Blink",
-    description: "Completed blink duration significantly exceeded the driver's calibrated median blink duration.",
+    description:
+      "Completed blink duration significantly exceeded the driver's calibrated median blink duration.",
     subsystem: "KINEMATICS",
     severity: "WARNING",
   },
@@ -676,7 +684,8 @@ export const REASON_CODE_CATALOG: Record<string, ReasonExplanation> = {
   VISUAL_DISTRACTION_OFF_ROAD_DWELL: {
     code: "VISUAL_DISTRACTION_OFF_ROAD_DWELL",
     title: "Off-Road Gaze Distraction",
-    description: "Continuous gaze averted from the forward roadway exceeded the safe glance window.",
+    description:
+      "Continuous gaze averted from the forward roadway exceeded the safe glance window.",
     subsystem: "CONTEXT",
     severity: "WARNING",
   },
@@ -697,14 +706,16 @@ export const REASON_CODE_CATALOG: Record<string, ReasonExplanation> = {
   INCREASED_PERCLOS: {
     code: "INCREASED_PERCLOS",
     title: "Elevated 60s Rolling PERCLOS",
-    description: "Time-weighted Percentage of Eye Closure over the rolling 60-second window exceeded healthy baseline.",
+    description:
+      "Time-weighted Percentage of Eye Closure over the rolling 60-second window exceeded healthy baseline.",
     subsystem: "PERCLOS",
     severity: "CRITICAL",
   },
   SUSTAINED_EYE_OPENNESS_REDUCTION: {
     code: "SUSTAINED_EYE_OPENNESS_REDUCTION",
     title: "Sustained Narrowed Aperture",
-    description: "Rolling Eye Aspect Ratio dropped significantly below the active zone's personal baseline.",
+    description:
+      "Rolling Eye Aspect Ratio dropped significantly below the active zone's personal baseline.",
     subsystem: "GEOMETRY",
     severity: "WARNING",
   },
@@ -732,14 +743,16 @@ export const REASON_CODE_CATALOG: Record<string, ReasonExplanation> = {
   INSUFFICIENT_PERCLOS_OBSERVATION_COVERAGE: {
     code: "INSUFFICIENT_PERCLOS_OBSERVATION_COVERAGE",
     title: "Low PERCLOS Observation Coverage",
-    description: "Valid face tracking coverage across the 60-second window is below the reliability threshold.",
+    description:
+      "Valid face tracking coverage across the 60-second window is below the reliability threshold.",
     subsystem: "QUALITY",
     severity: "INFO",
   },
   OBSERVATION_SAMPLING_GAP_DETECTED: {
     code: "OBSERVATION_SAMPLING_GAP_DETECTED",
     title: "Frame Sampling Gap Detected",
-    description: "An inter-frame gap occurred; microsleep timers are protected across dropped frames.",
+    description:
+      "An inter-frame gap occurred; microsleep timers are protected across dropped frames.",
     subsystem: "QUALITY",
     severity: "INFO",
   },
@@ -769,7 +782,8 @@ export function explainReasonCode(code: string): ReasonExplanation {
     .split("_")
     .map((w) => (w.length > 0 ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ""))
     .join(" ");
-  const fallbackDesc = "Diagnostic signal emitted by the DriveGuard authoritative drowsiness engine.";
+  const fallbackDesc =
+    "Diagnostic signal emitted by the DriveGuard authoritative drowsiness engine.";
   return {
     code,
     title: formattedTitle,
@@ -854,14 +868,14 @@ export function resolveEffectiveDisplayState(
     return "CALIBRATING";
   }
 
-  // An alert the engine is still raising without a visible face outranks the "no face" status.
-  if (
-    telemetry.state === "MONITORING_UNAVAILABLE" &&
-    resolveActiveAlertState(telemetry) !== "MONITORING_UNAVAILABLE"
-  ) {
+  // An alert the engine is still raising outranks a sensor problem (no face, slow camera).
+  const activeAlert = resolveActiveAlertState(telemetry);
+  const isSensorProblem =
+    telemetry.state === "MONITORING_UNAVAILABLE" || telemetry.operational_state === "DEGRADED";
+  if (isSensorProblem && (activeAlert === "WARNING" || activeAlert === "CRITICAL")) {
     if (telemetry.drowsiness_state === "CRITICAL_WARNING") return "CRITICAL";
-    if (telemetry.drowsiness_state === "DROWSINESS_WARNING") return "WARNING";
-    return "ATTENTION";
+    if (telemetry.drowsiness_state === "ATTENTION") return "ATTENTION";
+    return activeAlert;
   }
 
   if (telemetry.operational_state === "DEGRADED") {
@@ -892,10 +906,7 @@ export function resolveEffectiveDisplayState(
     return "WARNING";
   }
 
-  if (
-    telemetry.alert_state === "ATTENTION" ||
-    telemetry.drowsiness_state === "ATTENTION"
-  ) {
+  if (telemetry.alert_state === "ATTENTION" || telemetry.drowsiness_state === "ATTENTION") {
     return "ATTENTION";
   }
 

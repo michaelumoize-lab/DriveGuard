@@ -21,11 +21,11 @@ from pydantic import BaseModel, Field
 
 from backend.app.core.local_guard import require_loopback_http, require_loopback_ws
 from backend.app.schemas.profile import DriverProfileDTO
-from backend.app.services.local_db import is_unowned_driver_id
 from backend.app.services.local_camera_controller import (
     LocalCameraController,
     local_camera_controller,
 )
+from backend.app.services.local_db import is_unowned_driver_id
 
 logger = logging.getLogger("driveguard.api.local_monitor")
 
@@ -37,6 +37,7 @@ def get_local_camera_controller() -> LocalCameraController:
 # ---------------------------------------------------------------------------
 # Request Schemas
 # ---------------------------------------------------------------------------
+
 
 class LocalStartRequest(BaseModel):
     driver_id: str = Field(default="driver_default", min_length=1, max_length=128)
@@ -254,9 +255,7 @@ async def list_local_outbox(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="driverId must be a signed-in user identifier, not an unowned default.",
         )
-    items = await asyncio.to_thread(
-        controller.list_outbox_for_driver, cleaned_driver, limit
-    )
+    items = await asyncio.to_thread(controller.list_outbox_for_driver, cleaned_driver, limit)
     return {
         "driverId": cleaned_driver,
         "items": items,
@@ -341,17 +340,14 @@ async def stream_local_mjpeg_preview(
         last_seq = -1
         try:
             while True:
-                seq, jpeg_bytes, is_running = await asyncio.to_thread(
-                    controller.wait_for_next_jpeg, last_seq, 0.5
-                )
+                seq, jpeg_bytes, is_running = await asyncio.to_thread(controller.wait_for_next_jpeg, last_seq, 0.5)
                 if not is_running:
                     break
                 if jpeg_bytes is not None and seq != last_seq:
                     last_seq = seq
                     header = (
                         b"--frame\r\n"
-                        b"Content-Type: image/jpeg\r\n"
-                        + f"Content-Length: {len(jpeg_bytes)}\r\n\r\n".encode("ascii")
+                        b"Content-Type: image/jpeg\r\n" + f"Content-Length: {len(jpeg_bytes)}\r\n\r\n".encode("ascii")
                     )
                     yield header + jpeg_bytes + b"\r\n"
         except asyncio.CancelledError:

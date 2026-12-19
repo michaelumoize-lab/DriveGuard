@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DriveGuardAudioEngine,
-  AudioEngineConfig,
-  AlertToneName,
+  type AudioEngineConfig,
+  type AlertToneName,
 } from "@/lib/audio/audio-engine";
 
 export type AudioDisplayStatus = "ready" | "muted" | "blocked" | "unavailable";
@@ -33,9 +33,7 @@ export interface UseDriveGuardAudioReturn {
 let sharedAudioEngine: DriveGuardAudioEngine | null = null;
 let activeHookSubscribers = 0;
 
-export function useDriveGuardAudio(
-  options?: UseDriveGuardAudioOptions
-): UseDriveGuardAudioReturn {
+export function useDriveGuardAudio(options?: UseDriveGuardAudioOptions): UseDriveGuardAudioReturn {
   const engineRef = useRef<DriveGuardAudioEngine | null>(null);
 
   // Synchronized React state for UI rendering

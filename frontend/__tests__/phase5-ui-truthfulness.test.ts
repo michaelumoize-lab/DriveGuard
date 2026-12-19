@@ -37,11 +37,26 @@ function test(name: string, fn: TestFn) {
 
 test("1. SystemHealthPanel reports truthful Browser WASM / Geometric Authoritative status without fake ONNX claims", () => {
   const src = readFrontend("components/dashboard/system-health-panel.tsx");
-  assert.equal(src.includes("MobileNetV3 ONNX Ready"), false, "Must not claim MobileNetV3 ONNX Ready");
-  assert.equal(src.includes("ONNX model runtime verified"), false, "Must not claim ONNX model runtime verified");
-  assert.equal(src.includes("Edge Cascade ONNX pipeline"), false, "Must not hardcode Edge Cascade ONNX pipeline");
+  assert.equal(
+    src.includes("MobileNetV3 ONNX Ready"),
+    false,
+    "Must not claim MobileNetV3 ONNX Ready"
+  );
+  assert.equal(
+    src.includes("ONNX model runtime verified"),
+    false,
+    "Must not claim ONNX model runtime verified"
+  );
+  assert.equal(
+    src.includes("Edge Cascade ONNX pipeline"),
+    false,
+    "Must not hardcode Edge Cascade ONNX pipeline"
+  );
   assert.ok(src.includes("WebAssembly"), "Must perform a real WebAssembly capability check");
-  assert.ok(src.includes("Geometric Authoritative"), "Must label production pipeline as Geometric Authoritative");
+  assert.ok(
+    src.includes("Geometric Authoritative"),
+    "Must label production pipeline as Geometric Authoritative"
+  );
 });
 
 test("2. Live Monitor & InspectorWorkspace do not mount no-op FaultInjectionToolbar or ExperimentSelector", () => {
@@ -49,11 +64,31 @@ test("2. Live Monitor & InspectorWorkspace do not mount no-op FaultInjectionTool
   const monitor = readFrontend("components/monitor/unified-live-monitor.tsx");
   const detailed = readFrontend("components/monitor/detailed-view.tsx");
 
-  assert.equal(inspector.includes("FaultInjectionToolbar"), false, "InspectorWorkspace must not reference FaultInjectionToolbar");
-  assert.equal(inspector.includes("ExperimentSelector"), false, "InspectorWorkspace must not reference ExperimentSelector");
-  assert.equal(monitor.includes("activeFault"), false, "UnifiedLiveMonitor must not maintain unused activeFault state");
-  assert.equal(monitor.includes("FaultInjectionToolbar"), false, "UnifiedLiveMonitor must not reference FaultInjectionToolbar");
-  assert.equal(monitor.includes("ExperimentSelector"), false, "UnifiedLiveMonitor must not reference ExperimentSelector");
+  assert.equal(
+    inspector.includes("FaultInjectionToolbar"),
+    false,
+    "InspectorWorkspace must not reference FaultInjectionToolbar"
+  );
+  assert.equal(
+    inspector.includes("ExperimentSelector"),
+    false,
+    "InspectorWorkspace must not reference ExperimentSelector"
+  );
+  assert.equal(
+    monitor.includes("activeFault"),
+    false,
+    "UnifiedLiveMonitor must not maintain unused activeFault state"
+  );
+  assert.equal(
+    monitor.includes("FaultInjectionToolbar"),
+    false,
+    "UnifiedLiveMonitor must not reference FaultInjectionToolbar"
+  );
+  assert.equal(
+    monitor.includes("ExperimentSelector"),
+    false,
+    "UnifiedLiveMonitor must not reference ExperimentSelector"
+  );
 
   assert.ok(
     detailed.includes("Operational State") && detailed.includes("Drowsiness State"),
@@ -86,7 +121,11 @@ test("3. Retired research pages stay deleted and unlinked", () => {
   for (const file of linkers) {
     const src = readFrontend(file);
     for (const page of retired) {
-      assert.equal(src.includes(`/dashboard/${page}`), false, `${file} must not link /dashboard/${page}`);
+      assert.equal(
+        src.includes(`/dashboard/${page}`),
+        false,
+        `${file} must not link /dashboard/${page}`
+      );
     }
   }
 });
@@ -112,11 +151,22 @@ test("4. Hardware console explicitly declares SIMULATED HARDWARE CONSOLE without
 test("5. Dashboard displays independent Browser AI & Python AI calibration badges and aligned sensitivity thresholds", () => {
   const dashboard = readFrontend("app/dashboard/page.tsx");
 
-  assert.equal(dashboard.includes('"MEDIUM"'), false, "Dashboard must not use obsolete MEDIUM sensitivity value");
-  assert.equal(dashboard.includes("Using Fallback Defaults"), false, "Dashboard must not display Using Fallback Defaults");
+  assert.equal(
+    dashboard.includes('"MEDIUM"'),
+    false,
+    "Dashboard must not use obsolete MEDIUM sensitivity value"
+  );
+  assert.equal(
+    dashboard.includes("Using Fallback Defaults"),
+    false,
+    "Dashboard must not display Using Fallback Defaults"
+  );
   assert.ok(dashboard.includes("Browser AI"), "Dashboard must show Browser AI calibration badge");
   assert.ok(dashboard.includes("Python AI"), "Dashboard must show Python AI calibration badge");
-  assert.ok(dashboard.includes("CALIBRATION REQUIRED"), "Dashboard must show CALIBRATION REQUIRED when uncalibrated");
+  assert.ok(
+    dashboard.includes("CALIBRATION REQUIRED"),
+    "Dashboard must show CALIBRATION REQUIRED when uncalibrated"
+  );
   assert.ok(
     dashboard.includes("1.20") && dashboard.includes("1.50") && dashboard.includes("1.80"),
     "Dashboard must reflect exact HIGH (1.20s), STANDARD (1.50s), and RELAXED (1.80s) thresholds"
@@ -150,7 +200,11 @@ test("7. Driver Preferences Form and Onboarding Wizard standardize on RELAXED | 
     assert.ok(src.includes('"RELAXED"'), `${label} must include RELAXED preset`);
     assert.ok(src.includes('"STANDARD"'), `${label} must include STANDARD preset`);
     assert.ok(src.includes('"HIGH"'), `${label} must include HIGH preset`);
-    assert.equal(src.includes('"MEDIUM"'), false, `${label} must not reference obsolete MEDIUM preset`);
+    assert.equal(
+      src.includes('"MEDIUM"'),
+      false,
+      `${label} must not reference obsolete MEDIUM preset`
+    );
     assert.equal(
       src.includes("Stage-2 CNN arbitration"),
       false,
@@ -168,14 +222,33 @@ test("8. Defense Guide and Help have zero raw unrendered LaTeX and accurate runt
   const defense = readFrontend("app/dashboard/defense-guide/page.tsx");
   const help = readFrontend("app/dashboard/help/page.tsx");
 
-  assert.equal(/\$[^$\n]+\$/.test(defense), false, "defense-guide/page.tsx must not contain raw unrendered $...$ LaTeX");
-  assert.ok(defense.includes("GEOMETRIC_AUTHORITATIVE"), "defense-guide/page.tsx must clarify production GEOMETRIC_AUTHORITATIVE mode");
+  assert.equal(
+    /\$[^$\n]+\$/.test(defense),
+    false,
+    "defense-guide/page.tsx must not contain raw unrendered $...$ LaTeX"
+  );
+  assert.ok(
+    defense.includes("GEOMETRIC_AUTHORITATIVE"),
+    "defense-guide/page.tsx must clarify production GEOMETRIC_AUTHORITATIVE mode"
+  );
 
   // Ignore PowerShell $env: when checking for raw LaTeX $...$
   const helpWithoutEnv = help.replace(/\$env:[A-Z0-9_]+/g, "");
-  assert.equal(/\$[^$\n]+\$/.test(helpWithoutEnv), false, "help/page.tsx must not contain raw unrendered $...$ LaTeX");
-  assert.equal(help.includes("MobileNetV3 ONNX Cascade:"), false, "help/page.tsx must not falsely claim ONNX cascade preflight verification");
-  assert.equal(help.includes("python run.py"), false, "help/page.tsx must not reference nonexistent python run.py command");
+  assert.equal(
+    /\$[^$\n]+\$/.test(helpWithoutEnv),
+    false,
+    "help/page.tsx must not contain raw unrendered $...$ LaTeX"
+  );
+  assert.equal(
+    help.includes("MobileNetV3 ONNX Cascade:"),
+    false,
+    "help/page.tsx must not falsely claim ONNX cascade preflight verification"
+  );
+  assert.equal(
+    help.includes("python run.py"),
+    false,
+    "help/page.tsx must not reference nonexistent python run.py command"
+  );
   assert.ok(
     help.includes("uvicorn backend.app.main:app"),
     "help/page.tsx must document the working uvicorn backend.app.main:app command"
@@ -196,7 +269,9 @@ for (const t of tests) {
   }
 }
 
-console.log(`\nPhase 5 UI Truthfulness Summary: ${passed}/${tests.length} passed, ${failed} failed.`);
+console.log(
+  `\nPhase 5 UI Truthfulness Summary: ${passed}/${tests.length} passed, ${failed} failed.`
+);
 if (failed > 0) {
   process.exit(1);
 }

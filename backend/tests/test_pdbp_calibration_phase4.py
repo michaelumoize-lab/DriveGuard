@@ -21,24 +21,25 @@ import json
 import os
 import tempfile
 import unittest
+from typing import Optional
+
 import numpy as np
 
 from backend.app.ai.legacy.blink_kinematics import TemporalKinematicsTracker
 from backend.app.ai.legacy.cascade_classifier import ConfidenceGatedEyeCascade, ExperimentMode
 from backend.app.ai.legacy.geometry import FrameGeometryFeatures, PoseZone
+from backend.app.ai.legacy.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
 from backend.app.ai.pdbp_calibration import (
     DriverBehaviourProfile,
     GuidedCalibrationSession,
+    ImmutableProfileSnapshot,
     ZoneBaseline,
     aggregate_neutral_rotation_matrix,
     compute_canonical_profile_fingerprint,
     compute_median_and_scaled_mad,
     create_immutable_profile_snapshot,
-    ImmutableProfileSnapshot,
     project_onto_so3,
 )
-from backend.app.ai.legacy.risk_engine import AlertState, PersonalisedAdaptiveRiskEngine
-from typing import Optional
 
 
 class TestPDBPCalibrationPhase4(unittest.TestCase):
@@ -95,7 +96,7 @@ class TestPDBPCalibrationPhase4(unittest.TestCase):
         zone_configs = [
             (PoseZone.CENTER, 0.0, 0.0, 0.28, 0.28, 0.05),
             (PoseZone.LEFT_MIRROR, 0.0, 20.0, 0.24, 0.27, 0.08),  # Left eye perspective foreshortened
-            (PoseZone.RIGHT_MIRROR, 0.0, -20.0, 0.27, 0.23, 0.08), # Right eye perspective foreshortened
+            (PoseZone.RIGHT_MIRROR, 0.0, -20.0, 0.27, 0.23, 0.08),  # Right eye perspective foreshortened
             (PoseZone.DASHBOARD, -12.0, 0.0, 0.25, 0.25, 0.06),
         ]
 
@@ -378,7 +379,9 @@ class TestPDBPCalibrationPhase4(unittest.TestCase):
             )
             zb = profile.get_zone_baseline(geom.pose_zone)
             c_res = cascade.evaluate(geom, zb.ear_median, zb.dynamic_closure_threshold)
-            k_res = kin.update(ts, geom.yaw_weighted_ear, c_res.fused_closure_score, geom.mar, zb.dynamic_closure_threshold)
+            k_res = kin.update(
+                ts, geom.yaw_weighted_ear, c_res.fused_closure_score, geom.mar, zb.dynamic_closure_threshold
+            )
             r_res = engine.evaluate(geom, c_res, k_res)
             self.assertEqual(r_res.state, AlertState.NORMAL)
 
@@ -404,7 +407,9 @@ class TestPDBPCalibrationPhase4(unittest.TestCase):
             )
             zb = profile.get_zone_baseline(geom.pose_zone)
             c_res = cascade.evaluate(geom, zb.ear_median, zb.dynamic_closure_threshold)
-            k_res = kin.update(ts, geom.yaw_weighted_ear, c_res.fused_closure_score, geom.mar, zb.dynamic_closure_threshold)
+            k_res = kin.update(
+                ts, geom.yaw_weighted_ear, c_res.fused_closure_score, geom.mar, zb.dynamic_closure_threshold
+            )
             r_res = engine.evaluate(geom, c_res, k_res)
 
         # Once closure duration >= 1100ms, state MUST escalate to CRITICAL with MICROSLEEP reason
@@ -417,9 +422,15 @@ def _make_rotation_matrix(yaw_deg: float = 0.0, pitch_deg: float = 0.0, roll_deg
     psi = np.radians(yaw_deg)
     theta = np.radians(pitch_deg)
     phi = np.radians(roll_deg)
-    Ry = np.array([[np.cos(psi), 0.0, np.sin(psi)], [0.0, 1.0, 0.0], [-np.sin(psi), 0.0, np.cos(psi)]], dtype=np.float64)
-    Rx = np.array([[1.0, 0.0, 0.0], [0.0, np.cos(theta), -np.sin(theta)], [0.0, np.sin(theta), np.cos(theta)]], dtype=np.float64)
-    Rz = np.array([[np.cos(phi), -np.sin(phi), 0.0], [np.sin(phi), np.cos(phi), 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+    Ry = np.array(
+        [[np.cos(psi), 0.0, np.sin(psi)], [0.0, 1.0, 0.0], [-np.sin(psi), 0.0, np.cos(psi)]], dtype=np.float64
+    )
+    Rx = np.array(
+        [[1.0, 0.0, 0.0], [0.0, np.cos(theta), -np.sin(theta)], [0.0, np.sin(theta), np.cos(theta)]], dtype=np.float64
+    )
+    Rz = np.array(
+        [[np.cos(phi), -np.sin(phi), 0.0], [np.sin(phi), np.cos(phi), 0.0], [0.0, 0.0, 1.0]], dtype=np.float64
+    )
     return Ry @ Rx @ Rz
 
 
@@ -575,6 +586,7 @@ class TestNeutralRotationAggregation(unittest.TestCase):
     def test_stage2_3_snapshot_immutability_and_fingerprint(self) -> None:
         """Stage 2.3: Verify deep immutability and canonical fingerprinting."""
         import dataclasses
+
         prof = DriverBehaviourProfile.create_default_uncalibrated()
         rot = _make_rotation_matrix(10.0, -5.0)
         prof.neutral_rot_mat = rot

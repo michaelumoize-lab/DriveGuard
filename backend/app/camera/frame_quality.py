@@ -49,23 +49,26 @@ logger = logging.getLogger("driveguard.camera.quality")
 
 class LightingCondition(str, Enum):
     """Categorical classification of in-cabin illumination."""
+
     UNDEREXPOSED = "UNDEREXPOSED"  # Mean luminance < lower threshold (e.g., pitch-black cabin)
-    OPTIMAL = "OPTIMAL"            # Balanced illumination suitable for landmark extraction
-    OVEREXPOSED = "OVEREXPOSED"    # Direct sunlight or high-beam glare
+    OPTIMAL = "OPTIMAL"  # Balanced illumination suitable for landmark extraction
+    OVEREXPOSED = "OVEREXPOSED"  # Direct sunlight or high-beam glare
 
 
 class BlurCondition(str, Enum):
     """Categorical classification of optical focus and motion blur."""
-    BLURRY = "BLURRY"              # Laplacian variance < threshold (out of focus or smeared)
-    SHARP = "SHARP"                # Sufficient high-frequency edges for reliable landmarking
+
+    BLURRY = "BLURRY"  # Laplacian variance < threshold (out of focus or smeared)
+    SHARP = "SHARP"  # Sufficient high-frequency edges for reliable landmarking
 
 
 class QualityStatus(str, Enum):
     """Overall optical viability assessment."""
-    EXCELLENT = "EXCELLENT"        # Optimal lighting and high sharpness
-    ACCEPTABLE = "ACCEPTABLE"      # Minor degradation, still viable for inference
-    POOR_LIGHTING = "POOR_LIGHTING"# Lighting compromised; landmark tracking may be degraded
-    BLURRY = "BLURRY"              # Focus degraded; eye aspect ratio calculations unreliable
+
+    EXCELLENT = "EXCELLENT"  # Optimal lighting and high sharpness
+    ACCEPTABLE = "ACCEPTABLE"  # Minor degradation, still viable for inference
+    POOR_LIGHTING = "POOR_LIGHTING"  # Lighting compromised; landmark tracking may be degraded
+    BLURRY = "BLURRY"  # Focus degraded; eye aspect ratio calculations unreliable
     SEVERELY_DEGRADED = "SEVERELY_DEGRADED"  # Non-viable for safety assessment (insufficient data)
 
 
@@ -74,6 +77,7 @@ class FrameQualityResult:
     """
     Immutable structured evaluation of optical frame health.
     """
+
     mean_luminance: float
     blur_variance: float
     lighting: LightingCondition
@@ -108,7 +112,7 @@ class FrameQualityAnalyzer:
     ) -> None:
         """
         Initialize analyzer with customizable thresholds.
-        
+
         Args:
             underexposed_threshold: Mean grayscale luminance below which image is too dark (default: 35.0).
             overexposed_threshold: Mean grayscale luminance above which image is washed out (default: 225.0).
@@ -178,11 +182,11 @@ class FrameQualityAnalyzer:
     def analyze(self, frame: np.ndarray, *, color_format: str = "BGR") -> FrameQualityResult:
         """
         Evaluate optical luminance and edge sharpness on a BGR or RGB image frame.
-        
+
         Args:
             frame: OpenCV BGR or RGB NumPy image array (uint8).
             color_format: Input channel order ('BGR' or 'RGB').
-            
+
         Returns:
             FrameQualityResult detailing exposure, blur, and viability.
         """
@@ -210,9 +214,7 @@ class FrameQualityAnalyzer:
 
         if mean_lum < self.underexposed_threshold:
             lighting = LightingCondition.UNDEREXPOSED
-            reasons.append(
-                f"Cabin illumination too low ({mean_lum:.1f} < {self.underexposed_threshold:.1f})."
-            )
+            reasons.append(f"Cabin illumination too low ({mean_lum:.1f} < {self.underexposed_threshold:.1f}).")
         elif mean_lum > self.overexposed_threshold:
             lighting = LightingCondition.OVEREXPOSED
             reasons.append(
@@ -231,9 +233,7 @@ class FrameQualityAnalyzer:
         blur_threshold = self.effective_blur_threshold
         if blur_var < blur_threshold:
             blur = BlurCondition.BLURRY
-            reasons.append(
-                f"Camera lens is unfocused or smudged (sharpness {blur_var:.1f} < {blur_threshold:.1f})."
-            )
+            reasons.append(f"Camera lens is unfocused or smudged (sharpness {blur_var:.1f} < {blur_threshold:.1f}).")
         else:
             blur = BlurCondition.SHARP
 

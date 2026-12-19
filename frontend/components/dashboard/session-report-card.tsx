@@ -115,8 +115,7 @@ export function SessionReportCard({
   initialVerifications,
 }: SessionReportCardProps) {
   const [report, setReport] = useState<SessionReportSummaryView | null>(initialReport);
-  const [verifications, setVerifications] =
-    useState<VerificationLogRow[]>(initialVerifications);
+  const [verifications, setVerifications] = useState<VerificationLogRow[]>(initialVerifications);
   const [isCreating, setIsCreating] = useState(false);
   const [isRevoking, setIsRevoking] = useState(false);
   const [isRefreshingLog, setIsRefreshingLog] = useState(false);
@@ -261,7 +260,8 @@ export function SessionReportCard({
             Verifiable Session Report
           </CardTitle>
           <CardDescription>
-            Tamper-evident numeric PDF report sealed with a SHA-256 alert hash chain and Ed25519 server signature. No video or images are stored.
+            Tamper-evident numeric PDF report sealed with a SHA-256 alert hash chain and Ed25519
+            server signature. No video or images are stored.
           </CardDescription>
         </div>
 
@@ -302,7 +302,10 @@ export function SessionReportCard({
           <div className="flex flex-col gap-4">
             {unsyncedCounts.total > 0 && (
               <Alert role="alert">
-                <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                <AlertTriangle
+                  className="size-4 text-amber-600 dark:text-amber-400"
+                  aria-hidden="true"
+                />
                 <AlertTitle>Unsynced offline items detected for this session</AlertTitle>
                 <AlertDescription className="flex flex-col gap-2">
                   <span>
@@ -310,13 +313,14 @@ export function SessionReportCard({
                     <span className="font-mono font-semibold text-foreground">
                       {unsyncedCounts.total}
                     </span>{" "}
-                    unsynced offline queue{" "}
-                    {unsyncedCounts.total === 1 ? "item" : "items"} for session{" "}
-                    <span className="font-mono">{sessionCode}</span>
+                    unsynced offline queue {unsyncedCounts.total === 1 ? "item" : "items"} for
+                    session <span className="font-mono">{sessionCode}</span>
                     {unsyncedCounts.alerts > 0
                       ? ` (${unsyncedCounts.alerts} pending ${unsyncedCounts.alerts === 1 ? "alert" : "alerts"})`
                       : ""}
-                    . Sealing the report now locks the session permanently—any late-synced alerts will be rejected (409 SESSION_SEALED) and excluded from the report. Wait for sync to finish first if you want them included.
+                    . Sealing the report now locks the session permanently—any late-synced alerts
+                    will be rejected (409 SESSION_SEALED) and excluded from the report. Wait for
+                    sync to finish first if you want them included.
                   </span>
                   <div>
                     <Button
@@ -372,7 +376,8 @@ export function SessionReportCard({
                           {unsyncedCounts.total}
                         </span>{" "}
                         unsynced {unsyncedCounts.total === 1 ? "item" : "items"} for this session.
-                        Sealing locks the session so late alerts will be dropped permanently (409 SESSION_SEALED) and omitted from this report.
+                        Sealing locks the session so late alerts will be dropped permanently (409
+                        SESSION_SEALED) and omitted from this report.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -485,10 +490,7 @@ export function SessionReportCard({
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel autoFocus>Keep active</AlertDialogCancel>
-                      <AlertDialogAction
-                        variant="destructive"
-                        onClick={handleRevokeReport}
-                      >
+                      <AlertDialogAction variant="destructive" onClick={handleRevokeReport}>
                         Revoke QR code
                       </AlertDialogAction>
                     </AlertDialogFooter>
@@ -499,9 +501,8 @@ export function SessionReportCard({
 
             {isRevoked && report.revokedAt && (
               <p className="text-xs text-destructive">
-                QR code revoked on{" "}
-                <FormattedTimestamp date={report.revokedAt} mode="datetime" />. Public
-                verification requests now return Revoked.
+                QR code revoked on <FormattedTimestamp date={report.revokedAt} mode="datetime" />.
+                Public verification requests now return Revoked.
               </p>
             )}
 
@@ -512,9 +513,7 @@ export function SessionReportCard({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <History className="size-4 text-muted-foreground" aria-hidden="true" />
-                  <h2 className="text-sm font-semibold text-foreground">
-                    Verification Log
-                  </h2>
+                  <h2 className="text-sm font-semibold text-foreground">Verification Log</h2>
                   <Badge variant="secondary" className="font-mono text-xs">
                     {verifications.length}
                   </Badge>
@@ -538,7 +537,8 @@ export function SessionReportCard({
 
               {verifications.length === 0 ? (
                 <p className="text-xs text-muted-foreground rounded-lg border border-dashed border-border p-4 text-center">
-                  No verification scans recorded yet. Scans of the PDF QR code appear here with timestamp and outcome only.
+                  No verification scans recorded yet. Scans of the PDF QR code appear here with
+                  timestamp and outcome only.
                 </p>
               ) : (
                 <div className="rounded-lg border border-border overflow-x-auto">
@@ -578,7 +578,8 @@ export function SessionReportCard({
               )}
 
               <p className="text-[11px] text-muted-foreground">
-                Verifier IP addresses are rate-limited on the server using salted hashes and are never stored in plain text or exposed to the browser.
+                Verifier IP addresses are rate-limited on the server using salted hashes and are
+                never stored in plain text or exposed to the browser.
               </p>
             </div>
           </>
@@ -586,9 +587,7 @@ export function SessionReportCard({
       </CardContent>
 
       <Separator />
-      <CardFooter className="pt-3 text-xs text-muted-foreground">
-        {DISCLAIMER_TEXT}
-      </CardFooter>
+      <CardFooter className="pt-3 text-xs text-muted-foreground">{DISCLAIMER_TEXT}</CardFooter>
     </Card>
   );
 }

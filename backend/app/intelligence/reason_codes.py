@@ -19,6 +19,7 @@ class OperationalState(str, Enum):
     Five-state operational readiness hierarchy strictly separate from drowsiness severity.
     An uncalibrated driver or degraded camera must never be presented as NORMAL.
     """
+
     CALIBRATION_REQUIRED = "CALIBRATION_REQUIRED"
     CALIBRATING = "CALIBRATING"
     MONITORING_ACTIVE = "MONITORING_ACTIVE"
@@ -29,7 +30,7 @@ class OperationalState(str, Enum):
 class DrowsinessState(str, Enum):
     """
     Five-level discrete alert state hierarchy for DriveGuard.
-    
+
     Graduated severity:
     - NORMAL (0): Driver alert and attentive; nominal physiological baselines.
     - ATTENTION (1): Early warning; single fatigue indicator or early glance deviation.
@@ -37,6 +38,7 @@ class DrowsinessState(str, Enum):
     - CRITICAL_WARNING (3): Imminent safety hazard; sustained closure (>=1.5s) or nodding microsleep.
     - INSUFFICIENT_DATA (-1): Vision or sensor stream unviable, face lost, or occluded.
     """
+
     NORMAL = "NORMAL"
     ATTENTION = "ATTENTION"
     DROWSINESS_WARNING = "DROWSINESS_WARNING"
@@ -47,10 +49,11 @@ class DrowsinessState(str, Enum):
 class ReasonCode(str, Enum):
     """
     Standardized, explainable diagnostic reason codes.
-    
+
     Aligned with Euro NCAP 2026 driver monitoring protocols, SAE J941 automotive
     ergonomics, and Dinges & Grace PERCLOS validation literature.
     """
+
     # Safety-Critical Urgency (Immediate Action Required)
     SUSTAINED_EYE_CLOSURE = "SUSTAINED_EYE_CLOSURE"
     NODDING_MICROSLEEP = "NODDING_MICROSLEEP"
@@ -79,6 +82,9 @@ class ReasonCode(str, Enum):
     # Face and head pose are tracked but the eyes cannot be measured (glasses glare, occlusion,
     # degenerate eye landmarks). Eye-based rules cannot fire, so eye metrics are never "normal".
     OCULAR_UNAVAILABLE = "OCULAR_UNAVAILABLE"
+    # Frames arrive too slowly (below ~4 FPS) to measure short blinks. Closure, head-pose, PERCLOS
+    # and yawn rules still run.
+    LOW_FRAME_RATE = "LOW_FRAME_RATE"
 
     # Calibration Operational Readiness
     CALIBRATION_REQUIRED = "CALIBRATION_REQUIRED"
@@ -91,6 +97,7 @@ class ExplainableReason:
     Fully structured, human-readable and machine-verifiable explanation
     for an alert decision.
     """
+
     code: ReasonCode
     message: str
     metric_value: Optional[float] = None

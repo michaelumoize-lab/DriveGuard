@@ -23,8 +23,8 @@ import cv2
 import numpy as np
 
 from backend.app.ai.profile_adapter import dto_to_profile, profile_to_dto
-from backend.app.alerts.alert_state import AlertState
 from backend.app.ai.severity import severity_score_for_state
+from backend.app.alerts.alert_state import AlertState, resolve_monitoring_state
 from backend.app.camera.base import BaseCamera
 from backend.app.camera.camera_manager import create_camera, discover_local_devices
 from backend.app.intelligence.reason_codes import OperationalState
@@ -349,16 +349,12 @@ class LocalCameraController:
                 sid = self._active_session["session_id"]
                 elapsed_sec = max(
                     1 if self._stats["total_frames"] > 0 else 0,
-                    int(round(time.monotonic() - self._session_start_mono))
-                    if self._session_start_mono > 0
-                    else 0,
+                    int(round(time.monotonic() - self._session_start_mono)) if self._session_start_mono > 0 else 0,
                 )
                 frames = max(1, self._stats["total_frames"])
                 duration_min = max(elapsed_sec / 60.0, 1.0 / 60.0)
                 avg_blink_rate = (
-                    float(self._stats["total_blinks"]) / duration_min
-                    if self._stats["total_frames"] > 0
-                    else 0.0
+                    float(self._stats["total_blinks"]) / duration_min if self._stats["total_frames"] > 0 else 0.0
                 )
                 agg = service_aggregates or {}
                 finalized_session = self._db.end_session(
@@ -521,7 +517,8 @@ class LocalCameraController:
 
         snap = result.telemetry
         self._stats["total_frames"] += 1
-        if snap.alert_state == AlertState.NORMAL.value and snap.operational_state == OperationalState.MONITORING_ACTIVE.value:
+        monitoring_state = resolve_monitoring_state(snap.operational_state, snap.drowsiness_state, result.alert_state)
+        if monitoring_state == AlertState.NORMAL.value:
             self._stats["normal_frames_count"] += 1
         self._stats["fps_sum"] += min(60.0, inst_fps)
         self._stats["latency_sum"] += float(snap.inference_latency_ms)
@@ -611,11 +608,7 @@ class LocalCameraController:
             "quality_score": round(float(snap.quality_score), 3),
             "face_detected": bool(snap.face_detected),
             "operational_state": snap.operational_state,
-            "state": (
-                snap.alert_state
-                if snap.operational_state == OperationalState.MONITORING_ACTIVE.value
-                else "MONITORING_UNAVAILABLE"
-            ),
+            "state": monitoring_state,
             "drowsiness_state": snap.drowsiness_state,
             "monitoring_status": snap.operational_state,
             "is_calibrated": snap.calibrated_profile_id is not None,
@@ -876,9 +869,7 @@ class LocalCameraController:
 
     def get_status(self) -> Dict[str, Any]:
         with self._lock:
-            is_calibrated = bool(
-                self._service is not None and self._service.calibrated_profile_id is not None
-            )
+            is_calibrated = bool(self._service is not None and self._service.calibrated_profile_id is not None)
             is_calibrating = bool(self._service is not None and self._service.is_calibrating)
             camera_opened = bool(self._camera is not None and self._camera.is_opened())
             return {

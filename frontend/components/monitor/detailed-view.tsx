@@ -243,7 +243,7 @@ export function DetailedSignalPanels({ telemetry }: { telemetry: FrameTelemetry 
                       "text-2xl leading-none font-bold tabular-nums",
                       gauge.tone === "neutral" && "text-muted-foreground",
                       (gauge.tone === "attention" || gauge.tone === "critical") &&
-                        TONE[gauge.tone].text,
+                        TONE[gauge.tone].text
                     )}
                   >
                     {gauge.value}
@@ -298,7 +298,7 @@ export function DetailedSignalPanels({ telemetry }: { telemetry: FrameTelemetry 
                 : "--"
             }
             alert={Boolean(
-              display && avgBlinkMs !== null && avgBlinkMs >= display.limits.prolonged_blink_ms,
+              display && avgBlinkMs !== null && avgBlinkMs >= display.limits.prolonged_blink_ms
             )}
           />
           <Row
@@ -391,7 +391,7 @@ export function EarTracePanel({
             className={cn(
               "text-3xl font-bold tabular-nums",
               !eye && "text-muted-foreground",
-              eye?.is_eye_closed && "text-critical",
+              eye?.is_eye_closed && "text-critical"
             )}
           >
             {eye ? eye.ear_raw.toFixed(2) : "--"}
@@ -469,7 +469,7 @@ export function DetailedSessionPanels({
                 title={`${ALERT_LEVELS[run.level].title}, ${formatClock(run.startS)} to ${formatClock(run.endS)}`}
                 className={cn(
                   "absolute bottom-0 min-w-0.5",
-                  TONE[ALERT_LEVELS[run.level].tone].fill,
+                  TONE[ALERT_LEVELS[run.level].tone].fill
                 )}
                 style={{
                   left: `${(run.startS / clockS) * 100}%`,

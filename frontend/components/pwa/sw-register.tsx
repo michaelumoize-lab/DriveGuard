@@ -13,8 +13,7 @@ export function SwRegister() {
     }
 
     const shouldRegister =
-      process.env.NODE_ENV === "production" ||
-      process.env.NEXT_PUBLIC_ENABLE_DEV_SW === "true";
+      process.env.NODE_ENV === "production" || process.env.NEXT_PUBLIC_ENABLE_DEV_SW === "true";
 
     if (!shouldRegister) {
       return;
@@ -36,10 +35,7 @@ export function SwRegister() {
           if (!installing) return;
 
           installing.addEventListener("statechange", () => {
-            if (
-              installing.state === "installed" &&
-              navigator.serviceWorker.controller
-            ) {
+            if (installing.state === "installed" && navigator.serviceWorker.controller) {
               // Notify interested UI without calling skipWaiting() or reload()
               // mid-monitoring; updates take effect cleanly on next cold launch.
               window.dispatchEvent(

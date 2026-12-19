@@ -22,12 +22,12 @@ import {
 } from "./head-pose";
 import { YawnDetector } from "./mar";
 import { computePerclosP80Threshold, estimateClosedFraction, PerclosCalculator } from "./perclos";
-import { normalizeDriverProfile, ZoneThresholdPair } from "./profile-normalizer";
+import { normalizeDriverProfile, type ZoneThresholdPair } from "./profile-normalizer";
 import {
   BlinkState,
-  DriverBehaviourProfileData,
-  DriverFeatures,
-  NormalizedLandmark,
+  type DriverBehaviourProfileData,
+  type DriverFeatures,
+  type NormalizedLandmark,
   PoseZone,
 } from "./types";
 
@@ -40,7 +40,7 @@ export class DriverFeatureExtractor {
   private _zoneThresholds: Map<PoseZone, ZoneThresholdPair> = new Map();
   private _latchedThresholds: { closureThreshold: number; reopenThreshold: number } | null = null;
   private _currentActiveThresholds: { closureThreshold: number; reopenThreshold: number } = {
-    closureThreshold: 0.20,
+    closureThreshold: 0.2,
     reopenThreshold: 0.23,
   };
   private _isProfileCalibrated: boolean = false;
@@ -62,7 +62,7 @@ export class DriverFeatureExtractor {
     reopenThreshold?: number;
   }) {
     this._isMirrored = options?.isMirrored ?? false;
-    const defaultClosure = options?.closureThreshold ?? 0.20;
+    const defaultClosure = options?.closureThreshold ?? 0.2;
     const defaultReopen = options?.reopenThreshold ?? 0.23;
 
     this.blinkDetector = new BlinkKinematicsDetector({
@@ -117,8 +117,8 @@ export class DriverFeatureExtractor {
     this._dashboardPitchBoundaryDeg = this._computeDashboardPitchBoundary();
 
     if (!normalized.isCalibrated || !normalized.isFeasible) {
-      this._currentActiveThresholds = { closureThreshold: 0.20, reopenThreshold: 0.23 };
-      this.blinkDetector.updateThresholds(0.20, 0.23);
+      this._currentActiveThresholds = { closureThreshold: 0.2, reopenThreshold: 0.23 };
+      this.blinkDetector.updateThresholds(0.2, 0.23);
       return;
     }
 

@@ -105,8 +105,8 @@ All routes require a Better Auth session and are scoped to the signed-in user. N
 | `ALL` | `/api/auth/[...all]` | Better Auth handler |
 | `GET`, `POST` | `/api/onboarding` | Read and save onboarding choices |
 | `GET` | `/api/calibration/profile` | Read the user's `BROWSER` / `PYTHON` calibration profiles |
-| `POST` | `/api/calibration/save` | Validate (`lib/calibration/save-payload.ts`) and persist a calibration profile to Neon, per `engineType` |
-| `POST` | `/api/calibration/promote` | Resolve a profile conflict by promoting a stored version |
+| `POST` | `/api/calibration/save` | Validate (`lib/calibration/save-payload.ts`) and persist a calibration profile to Neon, per `engineType`. Blink values that were not measured are stored as `NULL` |
+| `POST` | `/api/calibration/promote` | Resolve a profile conflict by promoting a stored version (`lib/calibration/promote-payload.ts`); an incomplete snapshot is rejected |
 | `POST` | `/api/sessions/start`, `/api/sessions/end` | Create and close a `DrivingSession` record with summary aggregates |
 | `GET`, `POST` | `/api/alerts`, `/api/alerts/log` | Read alerts; log a `DrowsinessAlert` and update session counters |
 | various | `/api/reports/*` | Signed session reports (PDF, verification, revocation, public key) |

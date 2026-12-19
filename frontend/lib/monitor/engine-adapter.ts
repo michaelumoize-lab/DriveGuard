@@ -15,14 +15,10 @@
  *    `FrameTelemetry` for dashboard HUDs without altering authoritative backend decisions.
  */
 
-import { OperationalState } from "@/lib/ai";
+import { type OperationalState } from "@/lib/ai";
 import { LOCAL_FASTAPI_URL } from "@/lib/fastapi-url";
 import { buildDriverProfileDtoPayload } from "@/lib/api/profile-mapper";
-import type {
-  AlertState,
-  CalibrationPhase,
-  FrameTelemetry,
-} from "@/types/telemetry";
+import type { AlertState, CalibrationPhase, FrameTelemetry } from "@/types/telemetry";
 
 export type EngineAdapterId = "BROWSER" | "PYTHON_LOCAL" | "PYTHON_REMOTE";
 export type EngineOwnerType = "BROWSER" | "PYTHON";
@@ -81,9 +77,7 @@ const defaultSleep = (ms: number): Promise<void> =>
 /**
  * Stop every track on a browser MediaStream and confirm all tracks reached `readyState === "ended"`.
  */
-export function stopAndVerifyBrowserMediaStream(
-  stream: MediaStream | null | undefined
-): boolean {
+export function stopAndVerifyBrowserMediaStream(stream: MediaStream | null | undefined): boolean {
   if (!stream) return true;
   const tracks = typeof stream.getTracks === "function" ? stream.getTracks() : [];
   for (const track of tracks) {
@@ -111,11 +105,7 @@ export async function executeTwoPhaseCameraHandoff(
   toAdapter: Pick<MonitoringEngineAdapter, "engineId" | "start">,
   options: CameraHandoffOptions = {}
 ): Promise<CameraHandoffResult> {
-  const {
-    settleDelayMs = 200,
-    autoStartTarget = false,
-    sleepImpl = defaultSleep,
-  } = options;
+  const { settleDelayMs = 200, autoStartTarget = false, sleepImpl = defaultSleep } = options;
 
   if (fromAdapter.engineId === toAdapter.engineId) {
     return {
@@ -209,11 +199,7 @@ export async function reconcilePythonProfileWithServer(params: {
   localBaseUrl?: string;
   fetchImpl?: typeof fetch;
 }): Promise<PythonReconcileOutcome> {
-  const {
-    driverId,
-    localBaseUrl = LOCAL_FASTAPI_URL,
-    fetchImpl = fetch,
-  } = params;
+  const { driverId, localBaseUrl = LOCAL_FASTAPI_URL, fetchImpl = fetch } = params;
 
   const base = localBaseUrl.replace(/\/+$/, "");
 
@@ -326,8 +312,7 @@ export async function reconcilePythonProfileWithServer(params: {
           : undefined,
       calibrationMode: localProfile.calibration_mode || "FOUR_ZONE",
       centerEarMedian: localProfile.center_ear_median,
-      centerEarMadScaled:
-        centerZone?.ear_mad_scaled ?? 0.018,
+      centerEarMadScaled: centerZone?.ear_mad_scaled ?? 0.018,
       blinkDurationMedianMs: localProfile.blink_duration_median_ms ?? 235,
       blinkDurationMadMs: localProfile.blink_duration_mad_ms ?? 40,
       blinkRcrMedian: localProfile.blink_rcr_median ?? 0.95,
@@ -383,23 +368,26 @@ export async function reconcilePythonProfileWithServer(params: {
  * into the canonical `FrameTelemetry` consumed by the driver and detailed views.
  */
 export function normalizeLocalTelemetryPayload(raw: Record<string, unknown>): FrameTelemetry {
-  const eye = (raw.eye_metrics && typeof raw.eye_metrics === "object"
-    ? raw.eye_metrics
-    : {}) as Record<string, unknown>;
-  const pose = (raw.head_pose && typeof raw.head_pose === "object"
-    ? raw.head_pose
-    : {}) as Record<string, unknown>;
-  const mouth = (raw.mouth_metrics && typeof raw.mouth_metrics === "object"
-    ? raw.mouth_metrics
-    : {}) as Record<string, unknown>;
-  const opt = (raw.optical_quality && typeof raw.optical_quality === "object"
-    ? raw.optical_quality
-    : {}) as Record<string, unknown>;
-  const cascade = (raw.cascade && typeof raw.cascade === "object"
-    ? raw.cascade
-    : {}) as Record<string, unknown>;
+  const eye = (
+    raw.eye_metrics && typeof raw.eye_metrics === "object" ? raw.eye_metrics : {}
+  ) as Record<string, unknown>;
+  const pose = (raw.head_pose && typeof raw.head_pose === "object" ? raw.head_pose : {}) as Record<
+    string,
+    unknown
+  >;
+  const mouth = (
+    raw.mouth_metrics && typeof raw.mouth_metrics === "object" ? raw.mouth_metrics : {}
+  ) as Record<string, unknown>;
+  const opt = (
+    raw.optical_quality && typeof raw.optical_quality === "object" ? raw.optical_quality : {}
+  ) as Record<string, unknown>;
+  const cascade = (raw.cascade && typeof raw.cascade === "object" ? raw.cascade : {}) as Record<
+    string,
+    unknown
+  >;
 
-  const opState = (raw.operational_state ?? "MONITORING_ACTIVE") as FrameTelemetry["operational_state"];
+  const opState = (raw.operational_state ??
+    "MONITORING_ACTIVE") as FrameTelemetry["operational_state"];
   const rawState = String(raw.state ?? "MONITORING_UNAVAILABLE") as AlertState;
 
   return {
@@ -410,8 +398,7 @@ export function normalizeLocalTelemetryPayload(raw: Record<string, unknown>): Fr
     timestamp_ms: Number(raw.timestamp_ms ?? Date.now()),
     fps: Number(raw.fps ?? 0),
     inference_latency_ms: Number(raw.inference_latency_ms ?? 0),
-    quality_score:
-      typeof raw.quality_score === "number" ? Number(raw.quality_score) : undefined,
+    quality_score: typeof raw.quality_score === "number" ? Number(raw.quality_score) : undefined,
     face_detected: Boolean(raw.face_detected),
     operational_state: opState,
     engine_type: "PYTHON",
@@ -432,8 +419,7 @@ export function normalizeLocalTelemetryPayload(raw: Record<string, unknown>): Fr
       perclos_reliable: Boolean(eye.perclos_reliable ?? false),
       perclos_coverage_pct: Number(eye.perclos_coverage_pct ?? 0),
       blink_rate_per_min: Number(eye.blink_rate_per_min ?? 0),
-      blink_duration_ms:
-        typeof eye.blink_duration_ms === "number" ? eye.blink_duration_ms : null,
+      blink_duration_ms: typeof eye.blink_duration_ms === "number" ? eye.blink_duration_ms : null,
       blink_rcr: typeof eye.blink_rcr === "number" ? eye.blink_rcr : null,
       total_blink_count: Number(eye.total_blink_count ?? raw.total_blinks ?? 0),
       mar_yawn: Number(eye.mar_yawn ?? mouth.mar ?? 0),

@@ -14,7 +14,6 @@ Comprehensive validation of the corrected recovery cooldown behaviour:
 
 from __future__ import annotations
 
-
 from backend.app.intelligence.confidence import (
     ConfidenceAssessment,
     ConfidenceTier,
@@ -23,10 +22,10 @@ from backend.app.intelligence.decision_engine import DecisionEngine
 from backend.app.intelligence.reason_codes import DrowsinessState
 from backend.app.intelligence.temporal_analyzer import TemporalMetrics
 
-
 # ==============================================================================
 # Deterministic Test Helpers
 # ==============================================================================
+
 
 def make_test_metrics(
     timestamp_ms: float,
@@ -76,6 +75,7 @@ def make_test_confidence(is_reliable: bool = True) -> ConfidenceAssessment:
 # ==============================================================================
 # Unit Tests (1–8)
 # ==============================================================================
+
 
 def test_1_candidate_deterioration_restarts_recovery() -> None:
     """

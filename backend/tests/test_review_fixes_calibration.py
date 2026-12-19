@@ -23,6 +23,7 @@ OPEN = 0.30
 
 def _blinking_ear(period_ms: float = 3000.0, blink_ms: float = 165.0, closed: float = 0.07) -> Callable[[float], float]:
     """Open EAR with a triangular blink every `period_ms`."""
+
     def fn(t: float) -> float:
         phase = t % period_ms
         if phase >= blink_ms:
@@ -30,6 +31,7 @@ def _blinking_ear(period_ms: float = 3000.0, blink_ms: float = 165.0, closed: fl
         half = blink_ms / 2.0
         depth = 1.0 - abs(phase - half) / half  # 0 -> 1 -> 0
         return OPEN - depth * (OPEN - closed)
+
     return fn
 
 
@@ -75,9 +77,12 @@ def _run_session(
 
 # ---------------- #11 ----------------
 
+
 def test_fix11_time_based_steps_collect_twenty_seconds_center() -> None:
     session = GuidedCalibrationSession(
-        driver_id="t", four_zone_mode=True, step_duration_sec=6.0,
+        driver_id="t",
+        four_zone_mode=True,
+        step_duration_sec=6.0,
         min_collection_sec_by_zone=RECOMMENDED_MIN_COLLECTION_SEC,
     )
     profile, log = _run_session(session, lambda t: OPEN)
@@ -85,23 +90,25 @@ def test_fix11_time_based_steps_collect_twenty_seconds_center() -> None:
     zones = [z for _, z in log]
     assert zones == ["CENTER", "LEFT_MIRROR", "RIGHT_MIRROR", "DASHBOARD"]
     center_end_ms = log[1][0]
-    assert 19_500.0 <= center_end_ms <= 23_000.0          # ~20 s of steady data, not ~1.5 s
+    assert 19_500.0 <= center_end_ms <= 23_000.0  # ~20 s of steady data, not ~1.5 s
     center = profile.zone_baselines["CENTER"]
     assert center.sample_count >= 450
     mirror_ms = log[2][0] - log[1][0]
-    assert 6_500.0 <= mirror_ms <= 8_500.0                 # 2 s grace + ~5 s collection
+    assert 6_500.0 <= mirror_ms <= 8_500.0  # 2 s grace + ~5 s collection
 
 
 def test_fix11_legacy_sample_count_mode_unchanged() -> None:
     session = GuidedCalibrationSession(driver_id="t", four_zone_mode=True, step_duration_sec=6.0)
     profile, log = _run_session(session, lambda t: OPEN)
     assert profile is not None
-    assert log[1][0] < 2_500.0                              # legacy: ~45 samples
+    assert log[1][0] < 2_500.0  # legacy: ~45 samples
 
 
 def test_fix11_blink_frames_do_not_skew_open_baseline() -> None:
     session = GuidedCalibrationSession(
-        driver_id="t", four_zone_mode=True, step_duration_sec=6.0,
+        driver_id="t",
+        four_zone_mode=True,
+        step_duration_sec=6.0,
         min_collection_sec_by_zone=RECOMMENDED_MIN_COLLECTION_SEC,
     )
     profile, _ = _run_session(session, _blinking_ear(period_ms=2000.0, blink_ms=200.0))
@@ -119,9 +126,12 @@ def test_fix11_filter_open_eye_samples_drops_blinks_and_outliers() -> None:
 
 # ---------------- #12 ----------------
 
+
 def test_fix12_blinks_measured_during_initial_calibration() -> None:
     session = GuidedCalibrationSession(
-        driver_id="t", four_zone_mode=True, step_duration_sec=6.0,
+        driver_id="t",
+        four_zone_mode=True,
+        step_duration_sec=6.0,
         min_collection_sec_by_zone=RECOMMENDED_MIN_COLLECTION_SEC,
     )
     profile, _ = _run_session(session, _blinking_ear(period_ms=3000.0, blink_ms=165.0))
@@ -131,13 +141,15 @@ def test_fix12_blinks_measured_during_initial_calibration() -> None:
     assert 80.0 <= profile.blink_duration_median_ms <= 200.0
     assert profile.blink_amplitude_median > 0.15
     assert profile.blink_rcr_median == pytest.approx(0.95)  # not measurable here -> default
-    assert 0.0 <= profile.baseline_perclos_pct < 4.0          # measured P80 time, not 16 x 235 ms
+    assert 0.0 <= profile.baseline_perclos_pct < 4.0  # measured P80 time, not 16 x 235 ms
     assert not any(w.startswith("BLINK_BASELINE_DEFAULTS") for w in session.quality_warnings)
 
 
 def test_fix12_no_blinks_flags_defaults() -> None:
     session = GuidedCalibrationSession(
-        driver_id="t", four_zone_mode=True, step_duration_sec=6.0,
+        driver_id="t",
+        four_zone_mode=True,
+        step_duration_sec=6.0,
         min_collection_sec_by_zone=RECOMMENDED_MIN_COLLECTION_SEC,
     )
     profile, _ = _run_session(session, lambda t: OPEN)

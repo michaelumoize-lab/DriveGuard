@@ -32,6 +32,7 @@ class DrowsinessAssessment:
     """
     Immutable comprehensive result emitted for each frame by the DrowsinessEngine.
     """
+
     timestamp_ms: float
     state: DrowsinessState
     severity: int
@@ -63,13 +64,13 @@ class DrowsinessAssessment:
     def status_color_bgr(self) -> Tuple[int, int, int]:
         """OpenCV BGR color mapping for HUD display."""
         if self.state == DrowsinessState.NORMAL:
-            return (34, 197, 94)    # Emerald-500 (Green)
+            return (34, 197, 94)  # Emerald-500 (Green)
         elif self.state == DrowsinessState.ATTENTION:
-            return (8, 179, 234)    # Amber-500 (Yellow in BGR)
+            return (8, 179, 234)  # Amber-500 (Yellow in BGR)
         elif self.state == DrowsinessState.DROWSINESS_WARNING:
-            return (22, 115, 249)   # Orange-500 (in BGR)
+            return (22, 115, 249)  # Orange-500 (in BGR)
         elif self.state == DrowsinessState.CRITICAL_WARNING:
-            return (68, 68, 239)    # Red-500 (Alert in BGR)
+            return (68, 68, 239)  # Red-500 (Alert in BGR)
         else:  # INSUFFICIENT_DATA
             return (148, 163, 184)  # Slate-400
 
@@ -154,7 +155,8 @@ class DrowsinessEngine:
         # degenerate EAR frame (and still gating off severely degraded optical frames).
         is_optical_and_face_viable = (
             features.has_face
-            and features.face_status in (
+            and features.face_status
+            in (
                 FaceLandmarkStatus.TRACKING,
                 FaceLandmarkStatus.OCCLUDED_OR_MARGINAL,
             )
@@ -165,15 +167,11 @@ class DrowsinessEngine:
         # Without this, sustained low FPS (every frame > 250 ms apart) disabled eye-closure
         # tracking entirely.
         blink_kinematics_ok = (
-            not features.blink.sampling_gap_detected
-            and features.blink.state != BlinkState.UNCERTAIN_GAP
+            not features.blink.sampling_gap_detected and features.blink.state != BlinkState.UNCERTAIN_GAP
         )
         ocular_tracking_viable = is_profile_calibrated and (
             confidence_res.ocular_viable
-            or (
-                is_optical_and_face_viable
-                and (features.ear.is_valid or blink_kinematics_ok)
-            )
+            or (is_optical_and_face_viable and (features.ear.is_valid or blink_kinematics_ok))
         )
         temporal_res = self.temporal_analyzer.update(
             features=features,
