@@ -9,7 +9,8 @@
     "lint": "eslint",
     "analyze:frontend": "tsx scripts/analyze-browser-recording.ts",
     "evaluate": "tsx scripts/evaluate-study.ts",
-    "test": "tsx __tests__/audio-engine.test.ts && tsx __tests__/monitoring-safety-state.test.ts && tsx __tests__/camera-webcam.test.ts && tsx __tests__/security-and-telemetry.test.ts && tsx __tests__/browser-ai-parity.test.ts && tsx __tests__/phase0-contracts.test.ts && tsx __tests__/phase1-browser-safety.test.ts && tsx __tests__/phase1-session-aggregates.test.ts && tsx __tests__/phase3-browser-independence.test.ts && tsx __tests__/phase4c-dual-engine-handoff.test.ts && tsx __tests__/phase5-ui-truthfulness.test.ts && tsx __tests__/phase6-performance-and-security.test.ts && tsx __tests__/live-testing-fixes.test.ts && tsx __tests__/g1-python-parity-port.test.ts && tsx __tests__/quick-fixes-g6-g8-g9-l9.test.ts && tsx __tests__/evaluation-study.test.ts && tsx __tests__/fps-benchmark.test.ts && tsx __tests__/reports-hash-chain.test.ts && tsx __tests__/reports-api.test.ts && tsx __tests__/python-outbox-sync.test.ts && tsx __tests__/audit-fixes.test.ts && tsx __tests__/monitor-views.test.ts && tsx __tests__/low-fps-recovery.test.ts && tsx __tests__/calibration-storage.test.ts && tsx scripts/verify-parity-harness.ts",
+    "test": "tsx scripts/run-tests.ts && vitest run",
+    "test:components": "vitest run",
     "test:e2e": "tsx scripts/run-all-tests.ts",
     "test:audio": "tsx __tests__/audio-engine.test.ts",
     "test:browser-ai": "tsx __tests__/browser-ai-parity.test.ts",
@@ -73,16 +74,21 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.4.3",
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^22.20.8",
     "@types/qrcode": "1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9",
     "eslint-config-next": "16.5.1",
+    "jsdom": "^31.3.0",
     "pglite-prisma-adapter": "^0.7.2",
     "prisma": "^7.9.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.11",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }
