@@ -50,7 +50,6 @@ export interface ProfileSyncOutcome {
 const DB_NAME = "driveguard_browser_ai_v2";
 const DB_VERSION = 2;
 const STORE_PROFILES = "driver_profiles";
-const STORE_SESSION_STARTS = "session_starts";
 
 function makeProfileKey(userId: string): string {
   return `${userId}:BROWSER`;
@@ -87,9 +86,6 @@ export class BrowserProfileStore {
           const db = req.result;
           if (!db.objectStoreNames.contains(STORE_PROFILES)) {
             db.createObjectStore(STORE_PROFILES, { keyPath: "key" });
-          }
-          if (!db.objectStoreNames.contains(STORE_SESSION_STARTS)) {
-            db.createObjectStore(STORE_SESSION_STARTS, { keyPath: "clientSessionId" });
           }
         };
         req.onsuccess = () => {

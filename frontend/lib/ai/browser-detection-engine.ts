@@ -203,8 +203,10 @@ export class BrowserDetectionEngine {
   private _droppedFrames: number = 0;
   private _totalFrames: number = 0;
 
-  // Bounded in-memory telemetry recorder (matches Python telemetry.jsonl schema)
+  // Bounded in-memory telemetry recorder (O(1) circular buffer matching Python telemetry.jsonl schema)
   private _recordedFrames: BrowserTelemetryRecordingRow[] = [];
+  private _recordedWriteIndex: number = 0;
+  private _recordedCount: number = 0;
 
   // Last telemetry snapshot
   private _latestTelemetry: DetectionTelemetry | null = null;
@@ -305,22 +307,28 @@ export class BrowserDetectionEngine {
   }
 
   public getRecordedFrameCount(): number {
-    return this._recordedFrames.length;
+    return this._recordedCount;
   }
 
   public getRecordedFrames(): readonly BrowserTelemetryRecordingRow[] {
-    return this._recordedFrames;
+    if (this._recordedCount < MAX_RECORDED_FRAMES || this._recordedWriteIndex === 0) {
+      return this._recordedFrames.slice(0, this._recordedCount);
+    }
+    return [
+      ...this._recordedFrames.slice(this._recordedWriteIndex),
+      ...this._recordedFrames.slice(0, this._recordedWriteIndex),
+    ];
   }
 
   public exportRecordedTelemetryJsonl(): string {
-    return (
-      this._recordedFrames.map((row) => JSON.stringify(row)).join("\n") +
-      (this._recordedFrames.length ? "\n" : "")
-    );
+    const ordered = this.getRecordedFrames();
+    return ordered.map((row) => JSON.stringify(row)).join("\n") + (ordered.length ? "\n" : "");
   }
 
   public clearRecordedFrames(): void {
     this._recordedFrames = [];
+    this._recordedWriteIndex = 0;
+    this._recordedCount = 0;
   }
 
   public setSessionCode(code: string | null, clientSessionId?: string | null): void {
@@ -410,7 +418,7 @@ export class BrowserDetectionEngine {
       this._sessionStartWallMs = Date.now();
     }
     this._fpsCounter = 0;
-    this._recordedFrames = [];
+    this.clearRecordedFrames();
     this._resetSessionStats();
     this._resetProcessingHealth();
     this._scheduleNextLoop();
@@ -788,7 +796,7 @@ export class BrowserDetectionEngine {
             ? "OVEREXPOSED"
             : "EXCELLENT";
 
-    this._recordedFrames.push({
+    const recordedRow: BrowserTelemetryRecordingRow = {
       frame_id: this._frameId,
       timestamp_ms: timestampMs,
       face_detected: hasFace,
@@ -835,9 +843,13 @@ export class BrowserDetectionEngine {
       calibrated_profile_id: isCalibrated ? (this._config.driverId ?? "driver_default") : null,
       operational_state: String(operationalState),
       engine_type: "BROWSER",
-    });
-    if (this._recordedFrames.length > MAX_RECORDED_FRAMES) {
-      this._recordedFrames.shift();
+    };
+    if (this._recordedCount < MAX_RECORDED_FRAMES) {
+      this._recordedFrames.push(recordedRow);
+      this._recordedCount++;
+    } else {
+      this._recordedFrames[this._recordedWriteIndex] = recordedRow;
+      this._recordedWriteIndex = (this._recordedWriteIndex + 1) % MAX_RECORDED_FRAMES;
     }
 
     // Update session statistics accurately
