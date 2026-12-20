@@ -335,8 +335,13 @@ async def stream_local_mjpeg_preview(
             detail="Local Python camera is not currently running.",
         )
 
+    if not controller.register_mjpeg_viewer():
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Maximum concurrent MJPEG preview viewers reached.",
+        )
+
     async def mjpeg_generator() -> AsyncGenerator[bytes, None]:
-        controller.register_mjpeg_viewer()
         last_seq = -1
         try:
             while True:

@@ -445,6 +445,15 @@ class LocalCameraController:
             frame_bgr = packet.frame
             ts_ms = float(packet.timestamp_ms)
 
+            post_lock_work: Optional[
+                Tuple[
+                    bool,
+                    Optional[Dict[str, Any]],
+                    Dict[str, Any],
+                    Optional[Dict[str, Any]],
+                    Optional[Dict[str, Any]],
+                ]
+            ] = None
             try:
                 with self._service_lock:
                     service = self._service
@@ -460,7 +469,21 @@ class LocalCameraController:
                     with self._lock:
                         if self._service is not service or stop_event.is_set():
                             break
-                        self._handle_frame_result_locked(result, frame_bgr, session)
+                        post_lock_work = self._handle_frame_result_locked(result, frame_bgr, session)
+
+                # Execute JPEG encoding, SQLite alert persistence, and WS broadcast
+                # outside `_service_lock` and `_lock` so status checks never stall on I/O.
+                if post_lock_work is not None:
+                    need_mjpeg, alert_kwargs, telemetry_payload, cal_payload, safety_event_payload = post_lock_work
+                    if need_mjpeg:
+                        self._encode_preview_jpeg(frame_bgr)
+                    if alert_kwargs is not None:
+                        self._db.record_alert(**alert_kwargs)
+                    self._broadcast_ws(telemetry_payload, critical=False)
+                    if cal_payload is not None and cal_payload.get("is_completed"):
+                        self._broadcast_ws({"type": "CALIBRATION", "calibration": cal_payload}, critical=True)
+                    if safety_event_payload is not None:
+                        self._broadcast_ws(safety_event_payload, critical=True)
             except Exception as exc:
                 logger.error("Local monitoring frame processing error: %s", exc, exc_info=True)
                 with self._lock:
@@ -516,9 +539,15 @@ class LocalCameraController:
     def _handle_frame_result_locked(
         self,
         result: LocalMonitoringFrameResult,
-        frame_bgr: np.ndarray,
+        frame_bgr: Optional[np.ndarray],
         session: Dict[str, Any],
-    ) -> None:
+    ) -> Tuple[
+        bool,
+        Optional[Dict[str, Any]],
+        Dict[str, Any],
+        Optional[Dict[str, Any]],
+        Optional[Dict[str, Any]],
+    ]:
         now_mono = time.monotonic()
         dt = now_mono - self._stats["last_frame_mono"] if self._stats["last_frame_mono"] > 0 else 0.0
         inst_fps = (1.0 / dt) if dt > 0.001 else float(self._target_fps)
@@ -667,11 +696,10 @@ class LocalCameraController:
         }
         self._latest_telemetry_payload = telemetry_payload
 
-        # Encode downsampled MJPEG preview ONLY when at least one viewer is attached
-        if self._mjpeg_viewer_count > 0:
-            self._encode_preview_jpeg_locked(frame_bgr)
+        need_mjpeg = self._mjpeg_viewer_count > 0
 
-        # Persist WARNING / CRITICAL transitions idempotently to SQLite & emit SAFETY_EVENT
+        # Prepare WARNING / CRITICAL transition persistence & SAFETY_EVENT (executed outside lock)
+        alert_kwargs: Optional[Dict[str, Any]] = None
         safety_event_payload: Optional[Dict[str, Any]] = None
         tr = result.alert_transition
         if tr is not None and tr.new_state in (AlertState.WARNING, AlertState.CRITICAL):
@@ -679,22 +707,22 @@ class LocalCameraController:
             event_id = f"evt_py_{session['session_id'][:8]}_{int(round(snap.timestamp_ms))}_{self._alert_seq}"
             # G8: normalised severity score (severity level as a number), not a risk probability.
             risk_score = severity_score_for_state(tr.new_state)
-            self._db.record_alert(
-                event_id=event_id,
-                session_id=session["session_id"],
-                session_code=session["session_code"],
-                driver_id=self._driver_id,
-                severity=tr.new_state.value,
-                previous_state=tr.previous_state.value,
-                new_state=tr.new_state.value,
-                risk_score=risk_score,
-                ear_value=float(snap.ear_compensated),
-                perclos_pct=float(snap.perclos_pct),
-                pose_zone=snap.pose_zone,
-                reasons=reasons or [f"{tr.new_state.value}_TRANSITION"],
-                timestamp_ms=int(round(snap.timestamp_ms)),
-                engine_type="PYTHON",
-            )
+            alert_kwargs = {
+                "event_id": event_id,
+                "session_id": session["session_id"],
+                "session_code": session["session_code"],
+                "driver_id": self._driver_id,
+                "severity": tr.new_state.value,
+                "previous_state": tr.previous_state.value,
+                "new_state": tr.new_state.value,
+                "risk_score": risk_score,
+                "ear_value": float(snap.ear_compensated),
+                "perclos_pct": float(snap.perclos_pct),
+                "pose_zone": snap.pose_zone,
+                "reasons": reasons or [f"{tr.new_state.value}_TRANSITION"],
+                "timestamp_ms": int(round(snap.timestamp_ms)),
+                "engine_type": "PYTHON",
+            }
             safety_event_payload = {
                 "type": "SAFETY_EVENT",
                 "event_id": event_id,
@@ -712,12 +740,7 @@ class LocalCameraController:
                 },
             }
 
-        # Broadcast outside critical computation
-        self._broadcast_ws(telemetry_payload, critical=False)
-        if cal_payload is not None and cal_payload.get("is_completed"):
-            self._broadcast_ws({"type": "CALIBRATION", "calibration": cal_payload}, critical=True)
-        if safety_event_payload is not None:
-            self._broadcast_ws(safety_event_payload, critical=True)
+        return need_mjpeg, alert_kwargs, telemetry_payload, cal_payload, safety_event_payload
 
     def _build_display_metrics(self, result: LocalMonitoringFrameResult) -> Dict[str, Any]:
         """
@@ -767,7 +790,8 @@ class LocalCameraController:
             },
         }
 
-    def _encode_preview_jpeg_locked(self, frame_bgr: np.ndarray) -> None:
+    def _encode_preview_jpeg(self, frame_bgr: np.ndarray) -> None:
+        """Resize and encode preview JPEG outside locks, then publish under `_lock`."""
         try:
             h, w = frame_bgr.shape[:2]
             preview = frame_bgr
@@ -776,9 +800,13 @@ class LocalCameraController:
                 preview = cv2.resize(frame_bgr, (640, max(1, int(round(h * scale)))))
             ok, encoded = cv2.imencode(".jpg", preview, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
             if ok:
-                self._latest_jpeg = encoded.tobytes()
-                self._latest_jpeg_seq += 1
-                self._mjpeg_cond.notify_all()
+                jpeg_bytes = encoded.tobytes()
+                with self._lock:
+                    if not self._is_running:
+                        return
+                    self._latest_jpeg = jpeg_bytes
+                    self._latest_jpeg_seq += 1
+                    self._mjpeg_cond.notify_all()
         except Exception as exc:
             logger.debug("MJPEG preview encode error: %s", exc)
 
@@ -963,9 +991,14 @@ class LocalCameraController:
     # MJPEG Preview & WebSocket Subscriber Plumbing
     # ------------------------------------------------------------------
 
-    def register_mjpeg_viewer(self) -> None:
+    MAX_MJPEG_VIEWERS: int = 4
+
+    def register_mjpeg_viewer(self) -> bool:
         with self._lock:
+            if self._mjpeg_viewer_count >= self.MAX_MJPEG_VIEWERS:
+                return False
             self._mjpeg_viewer_count += 1
+            return True
 
     def unregister_mjpeg_viewer(self) -> None:
         with self._lock:
