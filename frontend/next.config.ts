@@ -27,11 +27,16 @@ if (process.env.IMAGEKIT_URL_ENDPOINT) {
   }
 }
 
+const allowedDevOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 const nextConfig: NextConfig = {
   images: {
     remotePatterns,
   },
-  allowedDevOrigins: ["192.168.0.104"],
+  ...(allowedDevOrigins.length > 0 ? { allowedDevOrigins } : {}),
   async headers() {
     return [
       {

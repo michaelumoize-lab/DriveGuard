@@ -36,7 +36,7 @@ export function CameraSelector({
       <div className="relative flex-1">
         <select
           aria-label="Select camera input device"
-          value={selectedDeviceId}
+          value={selectedDeviceId ?? ""}
           onChange={(e) => onSelectDevice(e.target.value)}
           disabled={disabled || devices.length === 0}
           className="w-full h-11 px-3.5 pr-8 rounded-xl bg-card border border-border text-xs sm:text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-50 appearance-none cursor-pointer"

@@ -68,7 +68,14 @@ def evaluate_session(
         for fr in frames:
             ts = float(fr.get("timestamp_ms", 0.0))
             if start <= ts <= end:
-                is_alert = str(fr.get("state", "")) in ("WARNING", "CRITICAL")
+                state = str(fr.get("state", ""))
+                d_state = str(fr.get("drowsiness_state", ""))
+                a_state = str(fr.get("alert_state", ""))
+                is_alert = (
+                    state in ("WARNING", "CRITICAL")
+                    or d_state in ("DROWSINESS_WARNING", "CRITICAL_WARNING")
+                    or a_state in ("WARNING", "CRITICAL")
+                )
                 if is_alert and not in_fp_episode:
                     false_positive_events += 1
                     in_fp_episode = True

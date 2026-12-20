@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,21 +22,32 @@ export default function HardwareConsolePage() {
   const [reactionTimerMs, setReactionTimerMs] = useState<number | null>(482);
   const [simulatedFrameId, setSimulatedFrameId] = useState(1402);
   const [busCurrentMa, setBusCurrentMa] = useState(42.5);
+  const hapticTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
       setSimulatedFrameId((prev) => (prev + 1) % 65535);
     }, 500);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (hapticTimerRef.current !== null) {
+        clearTimeout(hapticTimerRef.current);
+        hapticTimerRef.current = null;
+      }
+    };
   }, []);
 
   const triggerHapticTest = () => {
+    if (hapticTimerRef.current !== null) {
+      clearTimeout(hapticTimerRef.current);
+    }
     setIsHapticActive(true);
     setBusCurrentMa(165.0); // Current surge during motor activation
     toast.info(`DRV2605L Triggered: Waveform ${hapticMode} (Address 0x5A)`);
-    setTimeout(() => {
+    hapticTimerRef.current = setTimeout(() => {
       setIsHapticActive(false);
       setBusCurrentMa(42.5);
+      hapticTimerRef.current = null;
     }, 1200);
   };
 
@@ -338,8 +349,17 @@ export default function HardwareConsolePage() {
                   </span>
                   <span className="text-xl font-bold text-sky-400">{reactionTimerMs} ms</span>
                 </div>
-                <Badge variant="outline" className="text-xs text-emerald-500 border-emerald-500/30">
-                  OPTIMAL (&lt; 600 ms)
+                <Badge
+                  variant="outline"
+                  className={
+                    reactionTimerMs !== null && reactionTimerMs < 600
+                      ? "text-xs text-emerald-500 border-emerald-500/30"
+                      : "text-xs text-amber-500 border-amber-500/30"
+                  }
+                >
+                  {reactionTimerMs !== null && reactionTimerMs < 600
+                    ? "OPTIMAL (< 600 ms)"
+                    : "ELEVATED (>= 600 ms)"}
                 </Badge>
               </div>
 
