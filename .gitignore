@@ -83,3 +83,6 @@ docs/DriveGuard_Graduation_Project_I_Report*
 docs/poster/.chrome-tmp/
 docs/poster/*_300dpi.png
 
+# Saved local phone-camera stream URL written by launchers/01_run_phone_camera.*
+launchers/phone_url.txt
+

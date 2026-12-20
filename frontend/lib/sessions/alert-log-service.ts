@@ -233,7 +233,7 @@ export async function logDrowsinessAlertForUser(
     perclosPct = 15.0,
     poseZone = "CENTER",
     reasons = [],
-    cascadeDecision = "GEOMETRIC",
+    cascadeDecision = "GEOMETRIC_AUTHORITATIVE",
     timestampMs = Date.now(),
   } = body;
 
@@ -281,12 +281,17 @@ export async function logDrowsinessAlertForUser(
   const normalizedSeverity: "WARNING" | "CRITICAL" =
     String(severity).toUpperCase() === "CRITICAL" ? "CRITICAL" : "WARNING";
   const normalizedPoseZone = String(poseZone || "CENTER");
-  const normalizedReasons = Array.isArray(reasons)
-    ? reasons.map(String)
-    : reasons != null
-      ? [String(reasons)]
-      : [];
-  const normalizedCascade = String(cascadeDecision || "GEOMETRIC");
+  const MAX_ALERT_REASONS = 20;
+  const MAX_REASON_LENGTH = 128;
+  const rawReasons = Array.isArray(reasons) ? reasons : reasons != null ? [reasons] : [];
+  const normalizedReasons = rawReasons
+    .slice(0, MAX_ALERT_REASONS)
+    .map((item) => String(item).trim().slice(0, MAX_REASON_LENGTH))
+    .filter((item) => item.length > 0);
+  const normalizedCascade =
+    String(cascadeDecision || "GEOMETRIC_AUTHORITATIVE")
+      .trim()
+      .slice(0, 64) || "GEOMETRIC_AUTHORITATIVE";
 
   return db.insertAlertIfUnsealed(userId, {
     sessionId: drivingSession.id,

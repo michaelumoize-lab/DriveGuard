@@ -13,7 +13,8 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const severity = searchParams.get("severity")?.toUpperCase();
-    const limit = Math.min(100, parseInt(searchParams.get("limit") || "50", 10));
+    const parsedLimit = Number.parseInt(searchParams.get("limit") || "50", 10);
+    const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 50;
 
     const alerts = await prisma.drowsinessAlert.findMany({
       where: {

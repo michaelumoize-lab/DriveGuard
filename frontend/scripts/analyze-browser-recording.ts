@@ -357,7 +357,7 @@ export function auditTelemetryRows(rows: TelemetryRecord[]): AnomalyEvent[] {
           severity: "HIGH",
           description: `Triggered ${r.drowsiness_state} (PERSISTENT_DISTRACTION) after only ${(dwell / 1000).toFixed(2)}s in ${r.pose_zone} (< 3.0s grace).`,
           recommendation:
-            "Verify mirrorCheckMaxMs=3000ms and mirrorSuppressionEnabled in DecisionEngine.",
+            "Verify mirror-zone extended off-road dwell limits (HIGH 4000ms / STANDARD 5000ms / RELAXED 6000ms) in DecisionEngine.",
         });
       }
     } else {

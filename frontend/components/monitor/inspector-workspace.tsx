@@ -30,9 +30,20 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import dynamic from "next/dynamic";
 import type { AlertToneName } from "@/lib/audio/audio-engine";
 import { ExplainableRiskPanel } from "./explainable-risk-panel";
-import { LiveTelemetryChart, type TelemetryHistoryPoint } from "./live-telemetry-chart";
+import type { TelemetryHistoryPoint } from "./live-telemetry-chart";
+
+const LiveTelemetryChart = dynamic(
+  () => import("./live-telemetry-chart").then((mod) => mod.LiveTelemetryChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[220px] w-full rounded-xl border border-border/60 bg-muted/20 animate-pulse" />
+    ),
+  }
+);
 import { CameraSelector } from "@/components/camera/camera-selector";
 import { KinematicsOscilloscope } from "@/components/engineering/kinematics-oscilloscope";
 import { EulerHeadGyro } from "@/components/engineering/euler-head-gyro";

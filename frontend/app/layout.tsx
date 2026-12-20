@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     template: "%s | DriveGuard",
   },
   description:
-    "Personalised Adaptive AI Driver Drowsiness Detection & Early Warning System using Computer Vision, 4-Zone Pose-Conditioned Calibration, and Confidence-Gated Cascades.",
+    "Personalised Adaptive AI Driver Drowsiness Detection & Early Warning System using Geometric-Authoritative MediaPipe Computer Vision and 4-Zone Pose-Conditioned Calibration.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     "Driver Monitoring System",
     "Computer Vision",
     "MediaPipe",
-    "MobileNetV3",
+    "WebAssembly",
     "Edge AI",
     "Next.js",
     "FastAPI",

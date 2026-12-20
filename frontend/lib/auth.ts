@@ -41,6 +41,29 @@ const allowedHosts = Array.from(
   )
 );
 
+const toOrigin = (urlStr?: string): string[] => {
+  if (!urlStr) return [];
+  try {
+    const parsed = new URL(urlStr.includes("://") ? urlStr : `https://${urlStr}`);
+    return [parsed.origin];
+  } catch {
+    return [];
+  }
+};
+
+const trustedOrigins = Array.from(
+  new Set(
+    [
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+      ...toOrigin(APP_URL),
+      ...toOrigin(process.env.NEXT_PUBLIC_APP_URL),
+      ...toOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL),
+      ...toOrigin(process.env.VERCEL_URL),
+    ].filter(Boolean)
+  )
+);
+
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "postgresql",
@@ -66,7 +89,7 @@ export const auth = betterAuth({
     nextCookies(),
   ],
 
-  trustedOrigins: [APP_URL, "*.vercel.app", "https://*.vercel.app"],
+  trustedOrigins,
 
   emailAndPassword: {
     enabled: true,

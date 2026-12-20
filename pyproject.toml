@@ -15,24 +15,12 @@ ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "scripts/**/*.py" = ["E402"]
-"backend/app/ai/blink_kinematics.py" = ["F401", "F403"]
-"backend/app/ai/cascade_classifier.py" = ["F401", "F403"]
-"backend/app/ai/gaze_attention.py" = ["F401", "F403"]
-"backend/app/ai/geometry.py" = ["F401", "F403"]
-"backend/app/ai/landmarker.py" = ["F401", "F403"]
-"backend/app/ai/risk_engine.py" = ["F401", "F403"]
 
 [tool.coverage.run]
 source = ["backend/app"]
 branch = true
 omit = [
     "backend/app/ai/legacy/*",
-    "backend/app/ai/blink_kinematics.py",
-    "backend/app/ai/cascade_classifier.py",
-    "backend/app/ai/gaze_attention.py",
-    "backend/app/ai/geometry.py",
-    "backend/app/ai/landmarker.py",
-    "backend/app/ai/risk_engine.py",
 ]
 
 [tool.coverage.report]

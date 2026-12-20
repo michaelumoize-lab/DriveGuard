@@ -408,8 +408,9 @@ class PhoneCamera(BaseCamera):
             self._stop_event.set()
             worker_to_join = self._capture_thread
 
+        join_timeout = max(2.0, float(self._config.timeout_sec) + 1.0)
         if worker_to_join is not None and worker_to_join.is_alive():
-            worker_to_join.join(timeout=2.0)
+            worker_to_join.join(timeout=join_timeout)
 
         with self._lock:
             if worker_to_join is not None and worker_to_join.is_alive():
