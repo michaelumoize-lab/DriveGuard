@@ -44,10 +44,11 @@ other automotive safety standard, and it must not be relied on to keep a driver 
 
 | # | Limitation | Note |
 |---|---|---|
-| G2 | **Detection accuracy has not yet been measured on real recordings.** The protocol and analysis tools are complete and tested ([`evaluation/EVALUATION_PROTOCOL.md`](evaluation/EVALUATION_PROTOCOL.md)); the participant recordings are still to be made. | Until then, no accuracy, false-alarm or delay figure may be claimed. |
+| G2 | **Detection accuracy has not yet been measured in a participant study.** The protocol and analysis tools are complete and tested ([`evaluation/EVALUATION_PROTOCOL.md`](evaluation/EVALUATION_PROTOCOL.md)). Only a one-person pilot (two sessions) has been recorded; the 10-participant study is still to be done. | Until then, no accuracy, false-alarm or delay figure may be claimed as a finding. |
+| — | **False alarms are a known problem in the preliminary runs.** The pilot gave 4 false alarms at WARNING or higher (9.2 per hour) and 27 at ATTENTION or higher (62.3 per hour) in 26.0 minutes of normal driving. Most came from the 0.5 s `EXTENDED_CLOSURE` rule. | One person, so these figures are for finding problems, not for estimating performance. |
 | — | **The planned study uses acted events** (deliberate eye closures, forced yawns) in a stationary setting. | It shows how the system responds to the signs it targets, not its accuracy on genuinely drowsy drivers in a moving car. |
 | — | **Small, local sample** (target 10 participants). | Results cannot be generalised to all drivers, ages, ethnicities or eyewear. |
-| — | **No public-dataset results yet.** The video runner for YawDD and UTA-RLDD is built and tested (`scripts/run_video_eval.py`), but the datasets have not been evaluated. | These would add outside evidence. |
+| — | **Public-dataset evidence is preliminary.** A first YawDD run used `scripts/run_video_eval.py`, but only 20 of its 205 clips (10 participants) were calibrated, giving 6.6 minutes of scored normal driving and talking. Personalised thresholds gave 5 false alarms at WARNING or higher, against 10 with a fixed threshold. UTA-RLDD has not been evaluated with the current engine. | Too little data to claim an improvement. Calibration covered `CENTER` only, so four-zone calibration was not tested, and yawn detection was not scored. |
 
 ### 1.4 Hardware and alerts
 
@@ -107,7 +108,7 @@ Ordered by value to the project. "Short term" items fit within Graduation Projec
    A simple "sunglasses mode" that switches off the eye rules is **not** recommended: it would remove microsleep detection entirely. If ever added, it must be an explicit "head-pose only (reduced safety)" mode with a permanent warning.
 6. **Second yawn cue (L2).** Turn on MediaPipe blendshapes and require `jawOpen` agreement; validate against YawDD's yawning-vs-talking clips.
 7. **Eye-gaze cue (L1).** Use MediaPipe's iris landmarks to estimate eye direction within the head, so eye-only glances are seen.
-8. **Public-dataset evaluation.** Run the existing video runner on YawDD and UTA-RLDD (real, self-reported drowsiness) and report the results.
+8. **Public-dataset evaluation.** Extend the preliminary YawDD run: calibrate more clips and annotate yawn times so that yawn detection can be scored. Then run UTA-RLDD (real, self-reported drowsiness) and report the results.
 9. **Long-drive re-baselining (G13).** Slowly update the personal baseline during periods verified as alert, with limits on how far it can move.
 10. **Align the engines further (G10, G12).** One head-pose method and one image-quality method for both engines, or a camera-calibration step for the Python engine.
 
@@ -148,7 +149,9 @@ low to measure blink speed reliably, so blink-speed values are reported as diagn
 only. The baseline is not updated during long drives.
 
 The evaluation protocol and analysis tools are complete, but detection accuracy has not yet been
-measured on participant recordings. The planned study uses acted events in a stationary setting
+measured in a participant study. A one-person pilot and a small run on the public YawDD dataset
+tested the evaluation process and showed that false alarms need further work; they are too small to
+estimate performance. The planned study uses acted events in a stationary setting
 with a small sample, so it will show how the system responds to the signs it targets rather than
 its accuracy on genuinely drowsy drivers. The ESP32 alert unit is designed but not built; alerts
 are currently delivered by the laptop only, without driver acknowledgement.
@@ -159,8 +162,8 @@ The immediate priorities are to run the evaluation study and use its threshold s
 the defaults, and to build the ESP32 alert unit with a heartbeat, an acknowledgement button and
 safe behaviour when the connection is lost. Next, hidden-eye detection would combine eye-region
 contrast with MediaPipe blendshapes and the experimental CNN classifier. A second yawn cue would
-use the jaw-opening blendshape, and an eye-gaze estimate would use iris landmarks. Evaluation on
-the public YawDD and UTA-RLDD datasets would add outside evidence. In the longer term, a
+use the jaw-opening blendshape, and an eye-gaze estimate would use iris landmarks. Extending the
+preliminary YawDD run and evaluating on UTA-RLDD would add outside evidence. In the longer term, a
 near-infrared camera would enable night operation, and a learned temporal model could be compared
 with the rule-based engine as research. A supervised in-vehicle trial would follow the stationary
 study.
