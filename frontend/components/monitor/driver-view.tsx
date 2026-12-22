@@ -198,16 +198,22 @@ export function FullscreenDriverOverlay({
   telemetry,
   status,
   showGauges,
+  notice,
   children,
 }: {
   telemetry: FrameTelemetry | null;
   status: MonitorStatus;
   showGauges: boolean;
+  /** Advice shown under the status, e.g. that the calibration may not fit. */
+  notice?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-30 flex flex-col justify-between gap-3 pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]">
-      <DriverStatusPill status={status} overCamera className="mx-auto w-full max-w-3xl" />
+      <div className="flex flex-col gap-2">
+        <DriverStatusPill status={status} overCamera className="mx-auto w-full max-w-3xl" />
+        {notice}
+      </div>
       <div className="flex flex-col gap-3">
         {showGauges && (
           <DriverGauges telemetry={telemetry} status={status} className="md:grid-cols-4" />

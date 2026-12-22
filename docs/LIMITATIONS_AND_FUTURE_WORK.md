@@ -36,17 +36,19 @@ other automotive safety standard, and it must not be relied on to keep a driver 
 | G7 | **Low frame rate for blink measurement in the browser** (12 FPS, one sample every 83 ms). | Blink duration is coarse; eyelid speed and reopening ratio are unreliable. | 12 FPS keeps MediaPipe WASM from overloading laptop CPUs. These blink-speed values are diagnostic telemetry only and never decide an alert. The Python engine targets 30 FPS. |
 | L7 | **Head roll and several blink statistics are computed but not used** in decisions (roll, eyelid velocity, reopening ratio, blink rate). | — | Kept as diagnostic telemetry, not presented as detection inputs. |
 | E1 | **Personalisation covers eye thresholds and head angles, not alert timing.** Live decisions use the driver's per-zone EAR closure/reopen thresholds, neutral head pose and rotation, the personal dashboard pitch boundary and (when at least the minimum number of blinks were sampled) the measured blink amplitude for the P80 PERCLOS line. The stored blink duration, blink rate, reopening ratio (RCR) and baseline PERCLOS summaries are **informational only**. | Alert time limits (closure, PERCLOS, distraction) are the same for every driver within a sensitivity preset. | Deliberately not turned into ad-hoc personal formulas without evidence; validating personal timing rules needs the recorded study (G2). A summary that was not measured is stored as empty (`NULL`) and shown as "Not measured". |
-| G13 | **No handling of baseline drift on long drives.** Lighting and posture change over an hour, but the personal baseline stays fixed until the driver recalibrates. | Thresholds can become less suitable during a long trip. | — |
+| G13 | **No handling of baseline drift on long drives.** Lighting and posture change over an hour, but the personal baseline stays fixed until the driver recalibrates. | Thresholds can become less suitable during a long trip. | The calibration fit check (next row) looks only at the start of monitoring and after a resume. |
+| — | **The calibration fit check is advice, not a correction.** After 20 s of usable driving, both engines compare the driver's open-eye level with the saved calibration and suggest recalibrating if it does not fit. | Alerts and limits stay as they are, so false alarms continue until the driver recalibrates. An alarm in the first 20 s comes before the check. A tired driver with half-closed eyes can look like a badly fitting calibration, so the message says to recalibrate when alert. | The "too close" limit (15 % above the closure limit) was chosen on 35 YawDD clips from 11 people, where it marked 3 clips, and has not been tested on other recordings. The "too far" limit (30 % above the calibrated level) is reasoned; no recording has reached it. |
 | G14 | **Some fatigue cues from research are not used:** a change in blink rate relative to the driver's own baseline, and learned temporal models. | — | Kept out to keep the system explainable and rule-based. |
 
 ### 1.3 Evaluation
 
 | # | Limitation | Note |
 |---|---|---|
-| G2 | **Detection accuracy has not yet been measured on real recordings.** The protocol and analysis tools are complete and tested ([`evaluation/EVALUATION_PROTOCOL.md`](evaluation/EVALUATION_PROTOCOL.md)); the participant recordings are still to be made. | Until then, no accuracy, false-alarm or delay figure may be claimed. |
+| G2 | **Detection accuracy has not yet been measured in a participant study.** The protocol and analysis tools are complete and tested ([`evaluation/EVALUATION_PROTOCOL.md`](evaluation/EVALUATION_PROTOCOL.md)). Only a one-person pilot (two sessions) has been recorded; the 10-participant study is still to be done. | Until then, no accuracy, false-alarm or delay figure may be claimed as a finding. |
+| — | **False alarms are a known problem in the preliminary runs.** The pilot gave 4 false alarms at WARNING or higher (9.2 per hour) and 27 at ATTENTION or higher (62.3 per hour) in 26.0 minutes of normal driving. Most came from the 0.5 s `EXTENDED_CLOSURE` rule. | One person, so these figures are for finding problems, not for estimating performance. |
 | — | **The planned study uses acted events** (deliberate eye closures, forced yawns) in a stationary setting. | It shows how the system responds to the signs it targets, not its accuracy on genuinely drowsy drivers in a moving car. |
 | — | **Small, local sample** (target 10 participants). | Results cannot be generalised to all drivers, ages, ethnicities or eyewear. |
-| — | **No public-dataset results yet.** The video runner for YawDD and UTA-RLDD is built and tested (`scripts/run_video_eval.py`), but the datasets have not been evaluated. | These would add outside evidence. |
+| — | **Public-dataset evidence is preliminary.** A first YawDD run used `scripts/run_video_eval.py`, but only 20 of its 205 clips (10 participants) were calibrated, giving 6.6 minutes of scored normal driving and talking. Personalised thresholds gave 5 false alarms at WARNING or higher, against 10 with a fixed threshold. UTA-RLDD has not been evaluated with the current engine. | Too little data to claim an improvement. Calibration covered `CENTER` only, so four-zone calibration was not tested, and yawn detection was not scored. |
 
 ### 1.4 Hardware and alerts
 
@@ -106,7 +108,7 @@ Ordered by value to the project. "Short term" items fit within Graduation Projec
    A simple "sunglasses mode" that switches off the eye rules is **not** recommended: it would remove microsleep detection entirely. If ever added, it must be an explicit "head-pose only (reduced safety)" mode with a permanent warning.
 6. **Second yawn cue (L2).** Turn on MediaPipe blendshapes and require `jawOpen` agreement; validate against YawDD's yawning-vs-talking clips.
 7. **Eye-gaze cue (L1).** Use MediaPipe's iris landmarks to estimate eye direction within the head, so eye-only glances are seen.
-8. **Public-dataset evaluation.** Run the existing video runner on YawDD and UTA-RLDD (real, self-reported drowsiness) and report the results.
+8. **Public-dataset evaluation.** Extend the preliminary YawDD run: calibrate more clips and annotate yawn times so that yawn detection can be scored. Then run UTA-RLDD (real, self-reported drowsiness) and report the results.
 9. **Long-drive re-baselining (G13).** Slowly update the personal baseline during periods verified as alert, with limits on how far it can move.
 10. **Align the engines further (G10, G12).** One head-pose method and one image-quality method for both engines, or a camera-calibration step for the Python engine.
 
@@ -147,7 +149,9 @@ low to measure blink speed reliably, so blink-speed values are reported as diagn
 only. The baseline is not updated during long drives.
 
 The evaluation protocol and analysis tools are complete, but detection accuracy has not yet been
-measured on participant recordings. The planned study uses acted events in a stationary setting
+measured in a participant study. A one-person pilot and a small run on the public YawDD dataset
+tested the evaluation process and showed that false alarms need further work; they are too small to
+estimate performance. The planned study uses acted events in a stationary setting
 with a small sample, so it will show how the system responds to the signs it targets rather than
 its accuracy on genuinely drowsy drivers. The ESP32 alert unit is designed but not built; alerts
 are currently delivered by the laptop only, without driver acknowledgement.
@@ -158,8 +162,8 @@ The immediate priorities are to run the evaluation study and use its threshold s
 the defaults, and to build the ESP32 alert unit with a heartbeat, an acknowledgement button and
 safe behaviour when the connection is lost. Next, hidden-eye detection would combine eye-region
 contrast with MediaPipe blendshapes and the experimental CNN classifier. A second yawn cue would
-use the jaw-opening blendshape, and an eye-gaze estimate would use iris landmarks. Evaluation on
-the public YawDD and UTA-RLDD datasets would add outside evidence. In the longer term, a
+use the jaw-opening blendshape, and an eye-gaze estimate would use iris landmarks. Extending the
+preliminary YawDD run and evaluating on UTA-RLDD would add outside evidence. In the longer term, a
 near-infrared camera would enable night operation, and a learned temporal model could be compared
 with the rule-based engine as research. A supervised in-vehicle trial would follow the stationary
 study.

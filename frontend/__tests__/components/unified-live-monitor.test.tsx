@@ -1,6 +1,6 @@
 /** Behaviour of the main Live Monitor screen: sessions, sound gating, alerts and engine switching. */
 
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UnifiedLiveMonitor } from "@/components/monitor/unified-live-monitor";
 import { SidebarProvider } from "@/components/ui/sidebar";
@@ -185,6 +185,48 @@ describe("UnifiedLiveMonitor", () => {
     await waitFor(() =>
       expect(localStorage.getItem("driveguard_runtime_mode")).toBe("python-local")
     );
+  });
+
+  it("advises recalibrating when the calibration does not fit, but never over an alert", async () => {
+    const view = await startBrowserSession();
+    const showTelemetry = (overrides: Partial<DetectionTelemetry>) => {
+      fakes.browser = { ...fakes.browser, telemetry: makeDetection(overrides) };
+      view.rerender(monitor());
+    };
+    const mismatch = { status: "MISMATCH", reason: "TOO_CLOSE", open_ear: 0.22 } as const;
+    const advice = () =>
+      screen.queryByText(/calibration may not fit today/i)?.closest<HTMLElement>("[role=status]") ??
+      null;
+    expect(advice()).toBeNull();
+
+    showTelemetry({
+      calibrationFit: mismatch,
+      alertState: DrowsinessState.CRITICAL_WARNING,
+      reasons: ["SUSTAINED_EYE_CLOSURE"],
+    });
+    expect(advice()).toBeNull();
+
+    fakes.audio.engine.setRiskState.mockClear();
+    showTelemetry({ calibrationFit: mismatch });
+    expect(advice()).toBeTruthy();
+    expect(fakes.audio.engine.setRiskState).not.toHaveBeenCalledWith(
+      expect.stringMatching(/WARNING|CRITICAL/),
+      undefined,
+      expect.any(Number),
+      expect.anything()
+    );
+    fireEvent.click(within(advice()!).getByRole("button", { name: "Recalibrate" }));
+    expect(fakes.browser.startCalibration).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(within(advice()!).getByRole("button", { name: "Dismiss" }));
+    expect(advice()).toBeNull();
+    showTelemetry({ calibrationFit: mismatch, frameId: 2 });
+    expect(advice()).toBeNull();
+
+    // A new check (after a resume) may advise again.
+    showTelemetry({ calibrationFit: { status: "CHECKING", reason: null, open_ear: null } });
+    showTelemetry({ calibrationFit: mismatch, frameId: 3 });
+    expect(advice()).toBeTruthy();
   });
 
   it("starts, switches view and opens help from the keyboard", async () => {

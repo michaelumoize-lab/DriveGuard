@@ -8,6 +8,7 @@ import { CameraErrorDisplay } from "@/components/camera/camera-error";
 import { CameraSnapshotPreview } from "@/components/camera/camera-snapshot-preview";
 import { CameraStatus } from "@/components/camera/camera-status";
 import { CameraView } from "@/components/camera/camera-view";
+import { CalibrationFitNotice } from "@/components/monitor/calibration-fit-notice";
 import {
   DriverGauges,
   DriverStatusBar,
@@ -17,6 +18,7 @@ import { ShortcutsDialog, type Shortcut } from "@/components/monitor/shortcuts-d
 import { CameraLostScreen, PausedScreen, ReadyScreen } from "@/components/monitor/standby-screens";
 import { Button } from "@/components/ui/button";
 import { useBrowserDetection } from "@/hooks/use-browser-detection";
+import { useCalibrationFitNotice } from "@/hooks/use-calibration-fit-notice";
 import { useCamera } from "@/hooks/use-camera";
 import { useDriveGuardAudio } from "@/hooks/use-driveguard-audio";
 import { useFullscreen } from "@/hooks/use-fullscreen";
@@ -364,6 +366,12 @@ export function LocalMonitorShell() {
   const calibrationStep = phase === "live" ? resolveCalibrationStep(browserCalibrationPhase) : null;
   const status = resolveMonitorStatus(phase, convertedTelemetry, calibrationStep);
   const showGauges = phase === "live" && status.tone !== "info";
+  const fitNotice = useCalibrationFitNotice({
+    fit: convertedTelemetry?.calibration_fit,
+    phase,
+    status,
+    profileKey: activeSlotId,
+  });
   const isPortrait = viewOrientation === "portrait";
   const isRunning = cameraState === "active" || cameraState === "paused";
 
@@ -459,6 +467,14 @@ export function LocalMonitorShell() {
           />
         )}
 
+        {!isFullscreen && (
+          <CalibrationFitNotice
+            kind={fitNotice.kind}
+            onRecalibrate={handleStartCalibration}
+            onDismiss={fitNotice.dismiss}
+          />
+        )}
+
         {/* Inline 4-Zone Calibration Banner */}
         {!isFullscreen &&
           (showCalibrationBar ||
@@ -490,6 +506,14 @@ export function LocalMonitorShell() {
                 telemetry={convertedTelemetry}
                 status={status}
                 showGauges={showGauges}
+                notice={
+                  <CalibrationFitNotice
+                    overCamera
+                    kind={fitNotice.kind}
+                    onRecalibrate={handleStartCalibration}
+                    onDismiss={fitNotice.dismiss}
+                  />
+                }
               >
                 {isRunning ? (
                   <Button

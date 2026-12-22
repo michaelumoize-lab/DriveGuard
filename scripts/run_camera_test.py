@@ -41,6 +41,7 @@ if str(project_root) not in sys.path:
 import cv2
 import numpy as np
 
+from backend.app.alerts import AlertState
 from backend.app.camera.camera_config import make_filename_safe, sanitize_source_identifier
 from backend.app.camera.camera_manager import create_camera, discover_local_devices
 from backend.app.camera.dashboard.state import DashboardState
@@ -70,9 +71,11 @@ from backend.app.features import (
     DriverFeatureExtractor,  # noqa: F401 - checked by backend/tests
     DriverFeatures,
 )
+from backend.app.features.calibration_fit import CalibrationFitStatus
 from backend.app.services.frame_adapters import CameraFrameAdapter
 from backend.app.services.local_monitoring_service import (
     LocalMonitoringConfig,
+    LocalMonitoringFrameResult,
     LocalMonitoringService,
     commit_and_activate_profile,  # noqa: F401 - re-exported for backend/tests
     compute_calibration_geometric_reliability,  # noqa: F401 - re-exported for backend/tests
@@ -92,6 +95,11 @@ CAMERA_LOST_AFTER_SEC = 1.5  # no frame for this long = camera lost
 CAMERA_LOST_TONE_EVERY_SEC = 4.0
 
 
+# Same advice as the web monitor (calibration-fit-notice.tsx).
+CALIBRATION_FIT_NOTICE = "Your calibration may not fit today. When parked and alert, press C to recalibrate."
+CALIBRATION_FIT_NOTICE_SEC = 10.0
+
+
 @dataclass
 class _LiveViewState:
     """Operator-controlled view state of the live monitor window (toggled by the keyboard)."""
@@ -107,6 +115,7 @@ class _LiveViewState:
     audio_banner_until: float = 0.0
     calibration_banner: Optional[str] = None
     calibration_banner_until: float = 0.0
+    fit_notice_shown: bool = False
     standby: bool = False
     session_recorder: Optional[SessionRecorder] = None
 
@@ -119,6 +128,19 @@ class _BenchmarkStats:
     total_face_hits: int = 0
     latencies_ms: Deque[float] = field(default_factory=lambda: deque(maxlen=10_000))
     inference_latencies_ms: Deque[float] = field(default_factory=lambda: deque(maxlen=10_000))
+
+
+def _update_fit_notice(view: _LiveViewState, frame_res: LocalMonitoringFrameResult, loop_now: float) -> None:
+    """Say once per check that the calibration may not fit; wait for, and give way to, a real alert."""
+    if frame_res.telemetry.calibration_fit_status != CalibrationFitStatus.MISMATCH.value:
+        view.fit_notice_shown = False
+    elif frame_res.alert_state != AlertState.NORMAL:
+        if view.audio_banner == CALIBRATION_FIT_NOTICE:
+            view.audio_banner = None
+    elif not view.fit_notice_shown:
+        view.audio_banner = CALIBRATION_FIT_NOTICE
+        view.audio_banner_until = loop_now + CALIBRATION_FIT_NOTICE_SEC
+        view.fit_notice_shown = True
 
 
 def _handle_live_key(
@@ -632,6 +654,7 @@ def run_benchmark(
                 view.calibration_banner = None
             if loop_now >= view.audio_banner_until:
                 view.audio_banner = None
+            _update_fit_notice(view, frame_res, loop_now)
 
             if not headless:
                 # Landmarks, positioning guide and diagnostic HUD via the shared monitor view

@@ -30,6 +30,7 @@ from backend.app.camera.dashboard.theme import (
 )
 from backend.app.camera.hud.drawing import truncate_middle
 from backend.app.camera.hud_text import cap_height, draw_text, text_width
+from backend.app.features.calibration_fit import CalibrationFitStatus
 from backend.app.intelligence.reason_codes import OperationalState
 
 
@@ -298,6 +299,11 @@ def build_status_chips(frame_res, service, options, limits) -> List[Tuple[str, T
     chips.append(
         (truncate_middle(str(profile_id), 18), TEXT, False) if profile_id else ("NOT CALIBRATED", AMBER, False)
     )
+    fit_status = getattr(frame_res.telemetry, "calibration_fit_status", None)
+    if fit_status == CalibrationFitStatus.MISMATCH.value:
+        chips.append(("RECALIBRATE [C]", AMBER, False))
+    elif fit_status == CalibrationFitStatus.UNVERIFIED.value:
+        chips.append(("FIT NOT CHECKED", MUTED, False))
     dispatcher = getattr(service, "alert_dispatcher", None)
     audio_ok = bool(getattr(service, "audio_available", False)) if dispatcher is not None else False
     if not audio_ok:

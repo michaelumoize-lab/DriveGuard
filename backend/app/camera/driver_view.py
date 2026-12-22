@@ -301,7 +301,7 @@ def _draw_driver_panels(
     chips = [
         chip
         for chip in build_status_chips(frame_res, service, options, limits)
-        if chip[0] in ("MUTED", "AUDIO N/A", "NOT CALIBRATED", "GUIDE") or chip[0].startswith("REC")
+        if chip[0] in ("MUTED", "AUDIO N/A", "NOT CALIBRATED", "RECALIBRATE [C]", "GUIDE") or chip[0].startswith("REC")
     ]
     if chips:
         clock_w = text_width(format_mmss(state.session_clock_s()), "display", g.font(32))

@@ -8,6 +8,7 @@ export * from "./pdbp-calibration";
 export * from "./profile-normalizer";
 export * from "./confidence";
 export * from "./browser-profile-store";
+export * from "./calibration-fit";
 export * from "./temporal-analyzer";
 export * from "./decision-engine";
 export * from "./alert-state-manager";

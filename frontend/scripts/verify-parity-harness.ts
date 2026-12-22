@@ -14,9 +14,11 @@
  * 3. Sensitivity Feature Invariance:
  *    - Raw ear, mar, perclosPct, pitchDeg, yawDeg, rollDeg are bit-for-bit identical (diff === 0)
  *      across RELAXED, STANDARD, and HIGH.
+ * 4. Advisory calibration fit check: same reference from the profile, same result on every frame.
  */
 
 import {
+  CalibrationFitChecker,
   calculateSingleEyeEar,
   calculateYawWeightedEar,
   calculatePitchCompensatedEar,
@@ -108,6 +110,16 @@ interface FixturePayload {
       runs: SequenceRunRef[];
     }
   >;
+  calibration_fit: {
+    reference: { closure_limit: number; open_ear: number };
+    cases: Record<
+      string,
+      {
+        frames: [timestampMs: number, ear: number, isUsable: boolean][];
+        results: [status: string, reason: string | null, openEar: number | null][];
+      }
+    >;
+  };
 }
 
 const MATRIX_TOLERANCE_DEG = 0.01;
@@ -149,7 +161,7 @@ async function runParityVerification() {
   // ---------------------------------------------------------------------------
   // PART 1: Static & Rotated 6-DoF Fixtures (Kabsch Landmarks + Float32Array(16))
   // ---------------------------------------------------------------------------
-  console.log("\n[1/3] Static & Rotated 6-DoF Head-Pose, EAR & MAR Parity...");
+  console.log("\n[1/4] Static & Rotated 6-DoF Head-Pose, EAR & MAR Parity...");
   for (const [name, fixture] of Object.entries(data.static_fixtures)) {
     const py = data.python_reference[name];
     if (!py) continue;
@@ -298,7 +310,7 @@ async function runParityVerification() {
   // ---------------------------------------------------------------------------
   // PART 2: Multi-Frame Pipeline Sequences with Snake-Case Profile Hydration
   // ---------------------------------------------------------------------------
-  console.log("\n[2/3] Multi-Frame Sequences & Sensitivity Preset Parity...");
+  console.log("\n[2/4] Multi-Frame Sequences & Sensitivity Preset Parity...");
   const tsClosureRuns: Array<{ level: string; frames: Array<Record<string, number>> }> = [];
 
   for (const [seqName, seqData] of Object.entries(data.sequences)) {
@@ -457,7 +469,7 @@ async function runParityVerification() {
   // PART 3: TypeScript Sensitivity Feature Invariance (diff === 0 across presets)
   // ---------------------------------------------------------------------------
   console.log(
-    "\n[3/3] Sensitivity Feature Invariance Verification (HIGH vs STANDARD vs RELAXED)..."
+    "\n[3/4] Sensitivity Feature Invariance Verification (HIGH vs STANDARD vs RELAXED)..."
   );
   check(
     tsClosureRuns.length === 3,
@@ -479,6 +491,39 @@ async function runParityVerification() {
     }
     console.log(
       "  [OK] Raw ear, mar, perclosPct, pitchDeg, yawDeg, rollDeg are bit-for-bit identical (diff === 0) across all 3 presets."
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // PART 4: Advisory Calibration Fit Check
+  // ---------------------------------------------------------------------------
+  console.log("\n[4/4] Calibration Fit Check Verification...");
+  const fitRef = data.calibration_fit.reference;
+  const tsFitRef = new DriverFeatureExtractor({
+    profile: data.calibrated_profile,
+  }).centerOpenEyeReference;
+  check(
+    tsFitRef !== null &&
+      Math.abs(tsFitRef.closureLimit - fitRef.closure_limit) <= 1e-9 &&
+      Math.abs(tsFitRef.openEar - fitRef.open_ear) <= 1e-9,
+    "Calibration fit reference",
+    `TS=${JSON.stringify(tsFitRef)} PY=${JSON.stringify(fitRef)}`
+  );
+  for (const [caseName, fitCase] of Object.entries(data.calibration_fit.cases)) {
+    const checker = new CalibrationFitChecker();
+    const reference = { closureLimit: fitRef.closure_limit, openEar: fitRef.open_ear };
+    fitCase.frames.forEach(([timestampMs, ear, isUsable], i) => {
+      const ts = checker.update(timestampMs, ear, isUsable, reference);
+      const [status, reason, openEar] = fitCase.results[i];
+      check(
+        ts?.status === status && ts.reason === reason && ts.open_ear === openEar,
+        `${caseName} frame ${i} calibration fit`,
+        `TS=${JSON.stringify(ts)} PY=${status}/${reason}/${openEar}`
+      );
+    });
+    const [status, reason] = fitCase.results[fitCase.results.length - 1];
+    console.log(
+      `  [OK] ${caseName.padEnd(26)} | frames=${fitCase.frames.length} | final=${status} (${reason})`
     );
   }
 

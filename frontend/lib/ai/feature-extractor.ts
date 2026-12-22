@@ -14,6 +14,7 @@
  */
 
 import { BlinkKinematicsDetector } from "./blink-detector";
+import type { CalibrationFitReference } from "./calibration-fit";
 import { extractEyeAspectRatio } from "./ear";
 import {
   DEFAULT_DASHBOARD_PITCH_DEG,
@@ -103,6 +104,15 @@ export class DriverFeatureExtractor {
 
   public get normalizedProfile(): DriverBehaviourProfileData | null {
     return this._profile;
+  }
+
+  /** CENTER closure limit and calibrated open-eye EAR of the active profile, else null. */
+  public get centerOpenEyeReference(): CalibrationFitReference | null {
+    const center = this._zoneThresholds.get(PoseZone.CENTER);
+    if (!this._isProfileCalibrated || !this._isProfileFeasible || !center || !this._profile) {
+      return null;
+    }
+    return { closureLimit: center.closureThreshold, openEar: this._profile.centerEarMedian };
   }
 
   public setProfile(rawProfile: DriverBehaviourProfileData | unknown | null): void {

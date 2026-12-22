@@ -67,6 +67,7 @@ export function convertBrowserTelemetryToFrameTelemetry(
     risk_score: riskScore,
     is_recovering: t.display?.is_recovering,
     display: t.display,
+    calibration_fit: t.calibrationFit,
     pose_zone: t.poseZone,
     reason_codes: t.reasons,
     head_pose: {

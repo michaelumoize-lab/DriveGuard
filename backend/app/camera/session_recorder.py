@@ -78,6 +78,9 @@ CSV_COLUMNS = [
     "blur_variance",
     "optical_status",
     "inference_latency_ms",
+    "calibration_fit_status",  # advisory: whether the saved calibration fits today
+    "calibration_fit_reason",
+    "calibration_fit_open_ear",
 ]
 
 

@@ -164,6 +164,14 @@ const TOPICS: HelpTopic[] = [
           Baselines don&apos;t change during a drive. Recalibrate if the lighting, your seat or the
           camera position changes noticeably.
         </p>
+        <p>
+          When monitoring starts, DriveGuard also compares how open your eyes are with your saved
+          calibration, using about 20 seconds of looking straight ahead. If they differ too much, it
+          says &ldquo;Your calibration may not fit today&rdquo;. The message waits while an alert is
+          on, and then also shows after you stop. Alerts keep working as before; recalibrate when
+          you&apos;re parked and alert. Being tired can also cause this message, so take a break if
+          you feel sleepy.
+        </p>
       </div>
     ),
   },

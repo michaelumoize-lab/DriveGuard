@@ -29,6 +29,7 @@ from backend.app.ai.pdbp_calibration import (
     DriverBehaviourProfile,
     ZoneBaseline,
 )
+from backend.app.features.calibration_fit import CalibrationFitChecker
 from backend.app.features.ear import extract_eye_aspect_ratio
 from backend.app.features.feature_extractor import DriverFeatureExtractor
 from backend.app.features.head_pose import (
@@ -687,6 +688,38 @@ def _slow_sequence(
     return {"frames": frames, "runs": [_run_python_sequence(frames, profile, "STANDARD", True)]}
 
 
+def build_calibration_fit_cases(profile: DriverBehaviourProfile) -> Dict[str, Any]:
+    """Runs of (timestamp, EAR, usable) through the advisory calibration fit check, with every result."""
+    extractor = DriverFeatureExtractor(is_mirrored=False, profile=profile)
+    reference = extractor.center_open_eye_reference
+    assert reference is not None
+
+    def run(ear: float, interval_ms: float = 80.0, usable_every: int = 1, blink_every: int = 0) -> Dict[str, Any]:
+        checker = CalibrationFitChecker()
+        frames, results = [], []
+        for i in range(int(62_000 / interval_ms) + 1):
+            # Small deterministic spread, so the quartile is a real choice between samples.
+            value = 0.10 if blink_every and i % blink_every < 2 else ear + ((i * 7) % 11 - 5) * 0.001
+            frame = (1000.0 + i * interval_ms, value, i % usable_every == 0)
+            result = checker.update(*frame, reference)
+            frames.append(frame)
+            results.append([result.status.value, result.reason.value if result.reason else None, result.open_ear])
+        return {"frames": frames, "results": results}
+
+    return {
+        "reference": {"closure_limit": reference[0], "open_ear": reference[1]},
+        "cases": {
+            "good_fit": run(0.285),
+            "good_fit_blinking": run(0.285, blink_every=25),
+            "too_close": run(0.235),
+            "too_far": run(0.390),
+            "slow_camera": run(0.285, interval_ms=400.0),
+            "camera_too_slow": run(0.285, interval_ms=1200.0),
+            "no_two_usable_in_a_row": run(0.285, usable_every=2),
+        },
+    }
+
+
 def main() -> None:
     print("[DriveGuard] Generating Phase 6 Cross-Language Golden Parity Fixtures...")
     profile, profile_dto = build_calibrated_profile()
@@ -703,6 +736,7 @@ def main() -> None:
         "static_fixtures": static_fixtures,
         "python_reference": py_static_ref,
         "sequences": sequences,
+        "calibration_fit": build_calibration_fit_cases(profile),
     }
 
     with open(output_path, "w", encoding="utf-8") as f:

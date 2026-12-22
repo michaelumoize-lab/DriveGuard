@@ -46,6 +46,16 @@ Consumers: `frontend/hooks/use-python-local-engine.ts`, `frontend/lib/monitor/en
 | `GET` | `/preview.mjpg` | MJPEG preview of the local camera, for display on this machine only |
 | `WS` | `/ws/local/telemetry` (mounted at the root) | Server → client stream: an initial `STATUS` snapshot, then telemetry, calibration updates and `SAFETY_EVENT` alerts. The frontend falls back to polling `/status` if the socket drops. |
 
+### Calibration fit in telemetry (`calibration_fit`)
+
+Both engines send the same object in every telemetry frame (Browser AI: `calibrationFit` in `DetectionTelemetry`, mapped to `calibration_fit`). It is `null` while there is nothing to check (not calibrated, or calibrating).
+
+- `status: "CHECKING" | "OK" | "MISMATCH" | "UNVERIFIED"`
+- `reason: "TOO_CLOSE" | "TOO_FAR" | null` (set only for `MISMATCH`)
+- `open_ear: number | null` (today's open-eye EAR, once measured)
+
+The check runs once per monitoring run and again after a resume, a profile change or (Python) a camera-mount change. It collects 20 s of usable frames (face clear, head in `CENTER`, mouth not wide open), takes the 75th percentile of the EAR and compares it with the calibrated `CENTER` values. `UNVERIFIED` means 60 s passed first. It is advice only: no threshold, alert or operational state depends on it. Recordings store it as `calibration_fit_status`, `calibration_fit_reason` and `calibration_fit_open_ear`. Limits and their reasons: `backend/app/features/calibration_fit.py`, mirrored by `frontend/lib/ai/calibration-fit.ts`.
+
 ### Exact `DriverProfileDTO` Schema (`backend/app/schemas/profile.py`)
 
 - `version: int` (default `1`)

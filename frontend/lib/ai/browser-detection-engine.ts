@@ -13,13 +13,14 @@
  */
 
 import type { OpticalFrameQuality } from "@/types/camera";
-import type { MonitorDisplayMetrics } from "@/types/telemetry";
+import type { CalibrationFit, MonitorDisplayMetrics } from "@/types/telemetry";
 import { AlertStateManager, type AlertTransition, ManagedAlertState } from "./alert-state-manager";
 import {
   browserProfileStore,
   type BrowserProfileStore,
   type ProfileSyncOutcome,
 } from "./browser-profile-store";
+import { CalibrationFitChecker, FIT_MAX_MAR } from "./calibration-fit";
 import { SignalConfidenceEvaluator } from "./confidence";
 import { DecisionEngine, type SensitivityLevel } from "./decision-engine";
 import { DriverFeatureExtractor } from "./feature-extractor";
@@ -42,7 +43,7 @@ import {
   DrowsinessState,
   type NormalizedLandmark,
   OperationalState,
-  type PoseZone,
+  PoseZone,
   type RuntimePerformanceMetrics,
   type TemporalMetrics,
 } from "./types";
@@ -163,6 +164,10 @@ export interface BrowserTelemetryRecordingRow {
   calibrated_profile_id: string | null;
   operational_state: string;
   engine_type: "BROWSER";
+  /** Advisory calibration fit check; null while there is nothing to check. */
+  calibration_fit_status: string | null;
+  calibration_fit_reason: string | null;
+  calibration_fit_open_ear: number | null;
 }
 
 const MAX_RECORDED_FRAMES = 18000;
@@ -180,6 +185,7 @@ export class BrowserDetectionEngine {
   private _decisionEngine: DecisionEngine;
   private _alertStateManager: AlertStateManager;
   private _calibrationEngine: GuidedCalibrationEngine | null = null;
+  private _calibrationFit = new CalibrationFitChecker();
   private _offlineQueue: OfflineEventQueue;
   private _profileStore: BrowserProfileStore;
   private _latestOpticalQuality: OpticalFrameQuality | null = null;
@@ -420,6 +426,7 @@ export class BrowserDetectionEngine {
     this._fpsCounter = 0;
     this.clearRecordedFrames();
     this._resetSessionStats();
+    this._calibrationFit.reset();
     this._resetProcessingHealth();
     this._scheduleNextLoop();
   }
@@ -435,6 +442,7 @@ export class BrowserDetectionEngine {
   public resume(): void {
     if (this._status !== "paused" || !this._videoElement) return;
     this._status = "running";
+    this._calibrationFit.reset();
     this._resetProcessingHealth();
     this._scheduleNextLoop();
   }
@@ -456,6 +464,7 @@ export class BrowserDetectionEngine {
     this._temporalAnalyzer.reset();
     this._decisionEngine.reset();
     this._alertStateManager.reset();
+    this._calibrationFit.reset();
     this._frameId = 0;
     this._fpsCounter = 0;
     this._lastFpsCalcWallMs = 0;
@@ -731,6 +740,13 @@ export class BrowserDetectionEngine {
     // 5. Alert State Manager Pass (eliminates per-frame alert storms)
     const transition = this._alertStateManager.update(decision, temporal);
 
+    const calibrationFit = this._checkCalibrationFit(
+      timestampMs,
+      features,
+      isOpticalViable,
+      isCalibrating
+    );
+
     const telemetry: DetectionTelemetry = {
       frameId: this._frameId,
       timestampMs,
@@ -777,6 +793,7 @@ export class BrowserDetectionEngine {
       runtimeMode: "browser",
       persistenceSyncStatus: this._syncStatus,
       display: this._buildDisplayMetrics(temporal, features.headPose, confidence.overallConfidence),
+      calibrationFit,
     };
 
     this._latestTelemetry = telemetry;
@@ -843,6 +860,12 @@ export class BrowserDetectionEngine {
       calibrated_profile_id: isCalibrated ? (this._config.driverId ?? "driver_default") : null,
       operational_state: String(operationalState),
       engine_type: "BROWSER",
+      calibration_fit_status: calibrationFit?.status ?? null,
+      calibration_fit_reason: calibrationFit?.reason ?? null,
+      calibration_fit_open_ear:
+        typeof calibrationFit?.open_ear === "number"
+          ? Number(calibrationFit.open_ear.toFixed(5))
+          : null,
     };
     if (this._recordedCount < MAX_RECORDED_FRAMES) {
       this._recordedFrames.push(recordedRow);
@@ -923,6 +946,29 @@ export class BrowserDetectionEngine {
     }
 
     return { features, decision, transition, telemetry };
+  }
+
+  /** Advisory check that the saved calibration still fits; never reaches the alert logic. */
+  private _checkCalibrationFit(
+    timestampMs: number,
+    features: DriverFeatures,
+    isFrameViable: boolean,
+    isCalibrating: boolean
+  ): CalibrationFit | null {
+    const { ear, headPose, mar } = features;
+    const isUsable =
+      isFrameViable &&
+      Boolean(ear.isGeometricValid ?? ear.isValid) &&
+      headPose.isValid &&
+      headPose.zone === PoseZone.CENTER &&
+      !mar.isYawnInProgress &&
+      mar.mar < FIT_MAX_MAR;
+    return this._calibrationFit.update(
+      timestampMs,
+      ear.weightedEar,
+      isUsable,
+      isCalibrating ? null : this._featureExtractor.centerOpenEyeReference
+    );
   }
 
   /** Mirrors `_build_display_metrics` in backend/app/services/local_camera_controller.py. */

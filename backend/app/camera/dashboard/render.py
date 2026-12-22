@@ -63,6 +63,7 @@ def panel_redraw_key(card: StatusCard, frame_res: Any, options: Any) -> tuple:
         bool(features is not None and features.has_face),
         calibration[0] if calibration is not None else None,
         frame_res.calibrated_profile_id,
+        getattr(frame_res.telemetry, "calibration_fit_status", None),
         options.hud_mode,
         options.show_position_guide,
         bool(options.recording_info and options.recording_info[0]),
