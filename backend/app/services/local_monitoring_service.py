@@ -70,6 +70,7 @@ from backend.app.camera.positioning_guide import (
     resolve_mount_driver_id,
 )
 from backend.app.features import DriverFeatureExtractor, DriverFeatures
+from backend.app.features.calibration_fit import FIT_MAX_MAR, CalibrationFitChecker, CalibrationFitResult
 from backend.app.intelligence import DrowsinessAssessment, DrowsinessEngine
 from backend.app.intelligence.reason_codes import DrowsinessState, OperationalState
 from backend.app.schemas.profile import DriverProfileDTO
@@ -288,6 +289,10 @@ class ProcessedTelemetrySnapshot:
     perclos_threshold: Optional[float] = None
     # Normalized frame quality/confidence score in [0.0, 1.0] for session summaries.
     quality_score: float = 0.0
+    # Advisory calibration fit check (None while there is nothing to check); never affects alerts.
+    calibration_fit_status: Optional[str] = None
+    calibration_fit_reason: Optional[str] = None
+    calibration_fit_open_ear: Optional[float] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -507,6 +512,7 @@ class LocalMonitoringService:
             mirror_suppression_enabled=self.config.mirror_suppression_enabled,
         )
         self.alert_manager = AlertStateManager()
+        self._calibration_fit = CalibrationFitChecker()
 
         if enable_audio or enable_event_logging or audio_engine is not None or event_logger is not None:
             self._audio_engine: Optional[AudioWarningEngine] = (
@@ -641,6 +647,7 @@ class LocalMonitoringService:
 
         new_mount = normalize_camera_mount(camera_mount)
         self._camera_mount = new_mount
+        self._calibration_fit.reset()
 
         if self.config.separate_mount_profiles:
             target_driver_id = resolve_mount_driver_id(self._base_driver_id, new_mount)
@@ -854,6 +861,7 @@ class LocalMonitoringService:
         """
         self.drowsiness_engine.reset()
         self.alert_manager.reset()
+        self._calibration_fit.reset()
         self._session_aggregates.reset_clock()
 
     def preview_audio(self, timestamp_ms: float = 0.0) -> bool:
@@ -891,6 +899,24 @@ class LocalMonitoringService:
     def reset_session_aggregates(self) -> None:
         """Reset per-session aggregate counters."""
         self._session_aggregates.reset()
+
+    def _check_calibration_fit(
+        self,
+        timestamp_ms: float,
+        features: DriverFeatures,
+        is_frame_viable: bool,
+    ) -> Optional[CalibrationFitResult]:
+        """Advisory check that the saved calibration still fits; its result never reaches the alert logic."""
+        is_usable = (
+            is_frame_viable
+            and features.ear.is_geometric_valid
+            and features.head_pose.is_valid
+            and features.head_pose.zone == PoseZone.CENTER
+            and not features.mar.is_yawn_in_progress
+            and features.mar.mar < FIT_MAX_MAR
+        )
+        reference = None if self.is_calibrating else self.feature_extractor.center_open_eye_reference
+        return self._calibration_fit.update(timestamp_ms, features.ear.weighted_ear, is_usable, reference)
 
     def process_adapted_frame(
         self,
@@ -1081,6 +1107,13 @@ class LocalMonitoringService:
             quality_score=quality_score,
         )
 
+        # 7c. Advisory calibration fit check
+        fit = self._check_calibration_fit(
+            timestamp_ms,
+            features,
+            is_frame_viable=bool(landmark.has_face and quality.is_viable_for_inference),
+        )
+
         # 8. Build processed telemetry snapshot (no raw video)
         telemetry = ProcessedTelemetrySnapshot(
             timestamp_ms=timestamp_ms,
@@ -1133,6 +1166,9 @@ class LocalMonitoringService:
             shadow_binoc_agreement=shadow_obs.binocular_agreement if shadow_obs else None,
             shadow_latency_ms=shadow_obs.inference_latency_ms if shadow_obs else 0.0,
             quality_score=round(quality_score, 3),
+            calibration_fit_status=fit.status.value if fit is not None else None,
+            calibration_fit_reason=fit.reason.value if fit is not None and fit.reason is not None else None,
+            calibration_fit_open_ear=fit.open_ear if fit is not None else None,
         )
         self._latest_telemetry = telemetry
 

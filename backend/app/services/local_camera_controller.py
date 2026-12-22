@@ -692,6 +692,15 @@ class LocalCameraController:
                 "onnx_inference_executed": False,
             },
             "calibration": cal_payload,
+            "calibration_fit": (
+                {
+                    "status": snap.calibration_fit_status,
+                    "reason": snap.calibration_fit_reason,
+                    "open_ear": snap.calibration_fit_open_ear,
+                }
+                if snap.calibration_fit_status is not None
+                else None
+            ),
             "display": self._build_display_metrics(result),
         }
         self._latest_telemetry_payload = telemetry_payload

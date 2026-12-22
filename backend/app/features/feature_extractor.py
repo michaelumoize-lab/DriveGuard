@@ -208,6 +208,15 @@ class DriverFeatureExtractor:
         return self._is_profile_feasible
 
     @property
+    def center_open_eye_reference(self) -> Optional[Tuple[float, float]]:
+        """CENTER (closure limit, calibrated open-eye EAR) of the active profile, else None."""
+        center = self._zone_thresholds.get(PoseZone.CENTER)
+        profile = self._active_snapshot or self._profile
+        if not self._is_profile_feasible or center is None or profile is None:
+            return None
+        return center[0], float(profile.center_ear_median)
+
+    @property
     def is_ocular_active(self) -> bool:
         """True if ocular classification is currently operational and active."""
         return self._is_profile_feasible

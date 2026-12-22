@@ -449,6 +449,7 @@ export function normalizeLocalTelemetryPayload(raw: Record<string, unknown>): Fr
       status: String(opt.status ?? "OPTIMAL"),
     },
     runtime_mode: "remote",
+    calibration_fit: raw.calibration_fit ?? null,
     ...(raw.display && typeof raw.display === "object"
       ? {
           display: raw.display,

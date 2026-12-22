@@ -186,7 +186,7 @@ Browser and Python calibration profiles are stored separately, because the two e
 
 ### Correctness checks
 
-- **Cross-language parity harness.** Feeds the same inputs to the Python and TypeScript engines and checks that every measurement, zone and alert decision matches: **10,364 checks** across static head poses, multi-frame fatigue sequences and all three sensitivity settings.
+- **Cross-language parity harness.** Feeds the same inputs to the Python and TypeScript engines and checks that every measurement, zone and alert decision matches: **14,453 checks** across static head poses, multi-frame fatigue sequences and all three sensitivity settings.
 - **Automated tests.** Python and TypeScript test suites cover eye and mouth geometry, calibration limits, head-pose conversion, mirror-zone time limits, alert storm protection, the offline sync queue, camera hand-over and the session recorder.
 - **Checks before every push.** Both test suites, the parity harness, the linters and a production build are run on the development computer.
 

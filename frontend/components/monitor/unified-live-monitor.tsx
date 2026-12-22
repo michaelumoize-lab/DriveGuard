@@ -9,6 +9,7 @@ import { CameraStatus } from "@/components/camera/camera-status";
 import { CameraView } from "@/components/camera/camera-view";
 import { Badge } from "@/components/ui/badge";
 import { useBrowserDetection } from "@/hooks/use-browser-detection";
+import { useCalibrationFitNotice } from "@/hooks/use-calibration-fit-notice";
 import { useCamera } from "@/hooks/use-camera";
 import { useCameraSnapshot } from "@/hooks/use-camera-snapshot";
 import { useDriveGuardAudio } from "@/hooks/use-driveguard-audio";
@@ -34,6 +35,7 @@ import {
 } from "@/lib/monitor/monitor-view-model";
 import { cn } from "@/lib/utils";
 import type { FrameTelemetry } from "@/types/telemetry";
+import { CalibrationFitNotice } from "./calibration-fit-notice";
 import {
   DetailedSessionPanels,
   DetailedSignalPanels,
@@ -449,6 +451,12 @@ export function UnifiedLiveMonitor({
         : resolveCalibrationStep(null, pythonLocal.calibration);
   const status = resolveMonitorStatus(phase, effectiveTelemetry, calibrationStep);
   const liveTelemetry = phase === "live" ? effectiveTelemetry : null;
+  const fitNotice = useCalibrationFitNotice({
+    fit: liveTelemetry?.calibration_fit,
+    phase,
+    status,
+    profileKey: runtimeMode,
+  });
   // Calibration steps need a clear picture, and there is nothing to gauge yet.
   const showGauges = phase === "live" && status.tone !== "info";
   const showOverview = !isDriverView && inspectorTab === "overview" && !isFullscreen;
@@ -461,6 +469,11 @@ export function UnifiedLiveMonitor({
       : runtimeMode === "browser"
         ? browserFrameQuality(opticalQuality)
         : pythonFrameQuality(liveTelemetry);
+
+  const handleRecalibrate = () => {
+    setShowInlineCalibration(true);
+    calibration.startAllZones();
+  };
 
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
@@ -479,10 +492,7 @@ export function UnifiedLiveMonitor({
     },
     c: () => {
       if (calibrationStep) calibration.cancel();
-      else if (phase === "live" || phase === "ready") {
-        setShowInlineCalibration(true);
-        calibration.startAllZones();
-      }
+      else if (phase === "live" || phase === "ready") handleRecalibrate();
     },
     t: () =>
       void audio.testAllAlerts().then((played) => {
@@ -595,6 +605,14 @@ export function UnifiedLiveMonitor({
           />
         ))}
 
+      {!isFullscreen && (
+        <CalibrationFitNotice
+          kind={fitNotice.kind}
+          onRecalibrate={handleRecalibrate}
+          onDismiss={fitNotice.dismiss}
+        />
+      )}
+
       {/* The camera stays mounted in one place while the panels around it change with the view */}
       <div
         id={MONITOR_PANEL_ID}
@@ -675,6 +693,14 @@ export function UnifiedLiveMonitor({
                     telemetry={effectiveTelemetry}
                     status={status}
                     showGauges={showGauges}
+                    notice={
+                      <CalibrationFitNotice
+                        overCamera
+                        kind={fitNotice.kind}
+                        onRecalibrate={handleRecalibrate}
+                        onDismiss={fitNotice.dismiss}
+                      />
+                    }
                   >
                     <FullscreenControls
                       isRunning={isRunning}

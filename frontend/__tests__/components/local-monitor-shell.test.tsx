@@ -3,6 +3,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalMonitorShell } from "@/components/pwa/local-monitor-shell";
+import { DrowsinessState } from "@/lib/ai";
+import type { CalibrationFit } from "@/types/telemetry";
 import { makeAudio, makeBrowserEngine, makeCamera, makeDetection } from "./monitor-fixtures";
 
 const fakes = vi.hoisted(() => ({
@@ -59,6 +61,49 @@ describe("LocalMonitorShell", () => {
     fireEvent.click(screen.getByRole("button", { name: /create local slot/i }));
     expect(fakes.browser.stopMonitoring).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("option", { name: "Commuter" })).toBeTruthy();
+  });
+
+  it("advises recalibrating when the calibration does not fit, with a small note if unchecked", async () => {
+    const view = await startMonitoring();
+    const showFit = (calibrationFit: CalibrationFit) => {
+      fakes.browser = { ...fakes.browser, telemetry: makeDetection({ calibrationFit }) };
+      view.rerender(<LocalMonitorShell />);
+    };
+    showFit({ status: "UNVERIFIED", reason: null, open_ear: null });
+    expect(screen.getByText(/calibration fit not checked/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Recalibrate" })).toBeNull();
+
+    showFit({ status: "MISMATCH", reason: "TOO_FAR", open_ear: 0.4 });
+    fireEvent.click(screen.getByRole("button", { name: "Recalibrate" }));
+    expect(fakes.browser.startCalibration).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the advice for after the drive when an alert never cleared, for that driver only", async () => {
+    const view = await startMonitoring();
+    fakes.browser = {
+      ...fakes.browser,
+      telemetry: makeDetection({
+        calibrationFit: { status: "MISMATCH", reason: "TOO_CLOSE", open_ear: 0.22 },
+        alertState: DrowsinessState.CRITICAL_WARNING,
+        reasons: ["SUSTAINED_EYE_CLOSURE"],
+      }),
+    };
+    view.rerender(<LocalMonitorShell />);
+    const advice = () => screen.queryByText(/calibration may not fit today/i);
+    expect(advice()).toBeNull();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /stop/i })[0]);
+    fakes.camera = { ...fakes.camera, cameraState: "stopped" };
+    fakes.browser = { ...fakes.browser, engineStatus: "stopped", telemetry: null };
+    view.rerender(<LocalMonitorShell />);
+    expect(advice()).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /new slot/i }));
+    fireEvent.change(screen.getByLabelText(/new local driver slot name/i), {
+      target: { value: "Second driver" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /create local slot/i }));
+    expect(advice()).toBeNull();
   });
 
   it("silences the alarm when the screen is closed", async () => {

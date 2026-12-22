@@ -126,6 +126,16 @@ export interface TimingBreakdown {
   frame_age_ms?: number | null;
 }
 
+/**
+ * Whether the saved calibration still fits the driver today. Advisory only: it never changes a
+ * limit or an alert. `open_ear` is today's open-eye level once it has been measured.
+ */
+export interface CalibrationFit {
+  status: "CHECKING" | "OK" | "MISMATCH" | "UNVERIFIED";
+  reason: "TOO_CLOSE" | "TOO_FAR" | null;
+  open_ear: number | null;
+}
+
 /** Limits of the active sensitivity preset, read from the running decision engine. */
 export interface MonitorDisplayLimits {
   eyes_closed_ms: number;
@@ -205,6 +215,8 @@ export interface FrameTelemetry {
   /** Sent by the Python engine; the browser engine measures this in the camera hook. */
   optical_quality?: { mean_luminance: number; blur_variance: number; status: string };
   display?: MonitorDisplayMetrics;
+  /** Null or absent while there is nothing to check (not calibrated, or calibrating). */
+  calibration_fit?: CalibrationFit | null;
 }
 
 export interface SafetyEvent {
