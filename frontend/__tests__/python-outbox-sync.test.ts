@@ -337,6 +337,10 @@ function createUnifiedNeonMockDb() {
   };
 
   const reportsDb: ReportsDbClient = {
+    // Single-threaded test: no lock is needed (the race is covered by report-seal-race.test.ts).
+    async withSessionLock(_sessionId, fn) {
+      return fn(reportsDb);
+    },
     async findSessionForReportCreate(sessionId) {
       const s = sessionsById.get(sessionId);
       if (!s) return null;

@@ -10,6 +10,7 @@
  * it does not certify forensic ground truth of original camera measurements.
  */
 
+import type { Prisma } from "@prisma/client";
 import { assertServerOnly } from "./server-guard";
 import {
   buildReportSummarySnapshot,
@@ -118,6 +119,13 @@ interface SessionWithAlertsAndReport extends SummarySourceSession {
 }
 
 export interface ReportsDbClient {
+  /**
+   * Runs `fn` while holding the session's row lock, and with `fn`'s client inside the same
+   * transaction. Alert inserts take the same lock (`alert-log-service.ts`), so no alert can be
+   * added between reading a session's alerts and storing the report that seals them.
+   * The client passed to `fn` must not call `withSessionLock` again.
+   */
+  withSessionLock<T>(sessionId: string, fn: (db: ReportsDbClient) => Promise<T>): Promise<T>;
   findSessionForReportCreate(sessionId: string): Promise<SessionWithAlertsAndReport | null>;
   findSensitivityLevel(userId: string, engineType: string | null | undefined): Promise<string>;
   createSessionReport(data: {
@@ -155,186 +163,207 @@ export interface ReportsDbClient {
   }): Promise<void>;
 }
 
-const defaultPrismaReportsDb: ReportsDbClient = {
-  async findSessionForReportCreate(sessionId) {
-    const prisma = await loadPrismaClient();
-    const row = await prisma.drivingSession.findUnique({
-      where: { id: sessionId },
-      include: {
-        alerts: {
-          orderBy: [{ timestampMs: "asc" }, { id: "asc" }],
-        },
-        report: true,
-      },
-    });
-    if (!row) return null;
-    return row as unknown as SessionWithAlertsAndReport;
-  },
+/** Sealing reads every alert and signs, so allow more than Prisma's 5 s default on a slow link. */
+const SEAL_TRANSACTION_TIMEOUT_MS = 15_000;
 
-  async findSensitivityLevel(userId, engineType) {
-    const prisma = await loadPrismaClient();
-    if (engineType === "BROWSER" || engineType === "PYTHON") {
-      const dp = await prisma.driverProfile.findUnique({
-        where: { userId_engineType: { userId, engineType } },
+function createPrismaReportsDb(
+  getClient: () => Promise<Prisma.TransactionClient>
+): ReportsDbClient {
+  const db: ReportsDbClient = {
+    async withSessionLock(sessionId, fn) {
+      const prisma = await loadPrismaClient();
+      return prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM public.driving_sessions WHERE id = ${sessionId} FOR UPDATE`;
+          return fn(createPrismaReportsDb(async () => tx));
+        },
+        { timeout: SEAL_TRANSACTION_TIMEOUT_MS }
+      );
+    },
+
+    async findSessionForReportCreate(sessionId) {
+      const prisma = await getClient();
+      const row = await prisma.drivingSession.findUnique({
+        where: { id: sessionId },
+        include: {
+          alerts: {
+            orderBy: [{ timestampMs: "asc" }, { id: "asc" }],
+          },
+          report: true,
+        },
+      });
+      if (!row) return null;
+      return row as unknown as SessionWithAlertsAndReport;
+    },
+
+    async findSensitivityLevel(userId, engineType) {
+      const prisma = await getClient();
+      if (engineType === "BROWSER" || engineType === "PYTHON") {
+        const dp = await prisma.driverProfile.findUnique({
+          where: { userId_engineType: { userId, engineType } },
+          select: { sensitivityLevel: true },
+        });
+        if (dp?.sensitivityLevel) return dp.sensitivityLevel;
+      }
+      const up = await prisma.userProfile.findUnique({
+        where: { userId },
         select: { sensitivityLevel: true },
       });
-      if (dp?.sensitivityLevel) return dp.sensitivityLevel;
-    }
-    const up = await prisma.userProfile.findUnique({
-      where: { userId },
-      select: { sensitivityLevel: true },
-    });
-    return up?.sensitivityLevel ?? "STANDARD";
-  },
+      return up?.sensitivityLevel ?? "STANDARD";
+    },
 
-  async createSessionReport(data) {
-    const prisma = await loadPrismaClient();
-    const created = await prisma.sessionReport.create({
-      data: {
-        sessionId: data.sessionId,
-        userId: data.userId,
-        verifyToken: data.verifyToken,
-        shortCode: data.shortCode,
-        finalHash: data.finalHash,
-        signature: data.signature,
-        keyId: data.keyId,
-        schemaVersion: data.schemaVersion,
-        summary: data.summary as unknown as object,
-      },
-    });
-    return created as unknown as StoredReportRecord;
-  },
-
-  async findReportBySessionId(sessionId) {
-    const prisma = await loadPrismaClient();
-    const row = await prisma.sessionReport.findUnique({
-      where: { sessionId },
-    });
-    return (row as unknown as StoredReportRecord) ?? null;
-  },
-
-  async findReportById(reportId) {
-    const prisma = await loadPrismaClient();
-    const row = await prisma.sessionReport.findUnique({
-      where: { id: reportId },
-    });
-    return (row as unknown as StoredReportRecord) ?? null;
-  },
-
-  async setReportRevokedAt(reportId, revokedAt) {
-    const prisma = await loadPrismaClient();
-    const updated = await prisma.sessionReport.update({
-      where: { id: reportId },
-      data: { revokedAt },
-    });
-    return updated as unknown as StoredReportRecord;
-  },
-
-  async listVerificationsForReport(reportId, limit) {
-    const prisma = await loadPrismaClient();
-    const rows = await prisma.reportVerification.findMany({
-      where: { reportId },
-      orderBy: { createdAt: "desc" },
-      take: limit,
-      select: {
-        id: true,
-        createdAt: true,
-        result: true,
-      },
-    });
-    return rows.map((r) => ({
-      id: r.id,
-      createdAt: r.createdAt,
-      result: r.result as VerificationStatus,
-    }));
-  },
-
-  async findReportForPdf(reportId) {
-    const prisma = await loadPrismaClient();
-    const row = await prisma.sessionReport.findUnique({
-      where: { id: reportId },
-      include: {
-        user: { select: { name: true } },
-        session: {
-          include: {
-            alerts: {
-              orderBy: [{ timestampMs: "asc" }, { id: "asc" }],
-            },
-          },
+    async createSessionReport(data) {
+      const prisma = await getClient();
+      const created = await prisma.sessionReport.create({
+        data: {
+          sessionId: data.sessionId,
+          userId: data.userId,
+          verifyToken: data.verifyToken,
+          shortCode: data.shortCode,
+          finalHash: data.finalHash,
+          signature: data.signature,
+          keyId: data.keyId,
+          schemaVersion: data.schemaVersion,
+          summary: data.summary as unknown as object,
         },
-      },
-    });
-    if (!row) return null;
-    return {
-      report: row as unknown as StoredReportRecord,
-      driverName: row.user?.name ?? null,
-      alerts: row.session.alerts.map((a) => ({
-        id: a.id,
-        timestampMs: a.timestampMs,
-        createdAt: a.createdAt,
-        severity: a.severity,
-        earValue: a.earValue,
-        perclosPct: a.perclosPct,
-        poseZone: a.poseZone,
-        reasons: a.reasons,
-        eventId: a.eventId,
-      })),
-    };
-  },
+      });
+      return created as unknown as StoredReportRecord;
+    },
 
-  async countRecentVerificationsByIp(ipHash, since) {
-    const prisma = await loadPrismaClient();
-    return prisma.reportVerification.count({
-      where: {
-        ipHash,
-        createdAt: { gte: since },
-      },
-    });
-  },
+    async findReportBySessionId(sessionId) {
+      const prisma = await getClient();
+      const row = await prisma.sessionReport.findUnique({
+        where: { sessionId },
+      });
+      return (row as unknown as StoredReportRecord) ?? null;
+    },
 
-  async findReportForPublicVerify(verifyToken) {
-    const prisma = await loadPrismaClient();
-    // Data minimisation: strictly omit user relation (name, email, etc.).
-    const row = await prisma.sessionReport.findUnique({
-      where: { verifyToken },
-      include: {
-        session: {
-          select: {
-            alerts: {
-              orderBy: [{ timestampMs: "asc" }, { id: "asc" }],
-              select: {
-                id: true,
-                timestampMs: true,
-                severity: true,
-                perclosPct: true,
-                earValue: true,
-                poseZone: true,
-                reasons: true,
-                eventId: true,
+    async findReportById(reportId) {
+      const prisma = await getClient();
+      const row = await prisma.sessionReport.findUnique({
+        where: { id: reportId },
+      });
+      return (row as unknown as StoredReportRecord) ?? null;
+    },
+
+    async setReportRevokedAt(reportId, revokedAt) {
+      const prisma = await getClient();
+      const updated = await prisma.sessionReport.update({
+        where: { id: reportId },
+        data: { revokedAt },
+      });
+      return updated as unknown as StoredReportRecord;
+    },
+
+    async listVerificationsForReport(reportId, limit) {
+      const prisma = await getClient();
+      const rows = await prisma.reportVerification.findMany({
+        where: { reportId },
+        orderBy: { createdAt: "desc" },
+        take: limit,
+        select: {
+          id: true,
+          createdAt: true,
+          result: true,
+        },
+      });
+      return rows.map((r) => ({
+        id: r.id,
+        createdAt: r.createdAt,
+        result: r.result as VerificationStatus,
+      }));
+    },
+
+    async findReportForPdf(reportId) {
+      const prisma = await getClient();
+      const row = await prisma.sessionReport.findUnique({
+        where: { id: reportId },
+        include: {
+          user: { select: { name: true } },
+          session: {
+            include: {
+              alerts: {
+                orderBy: [{ timestampMs: "asc" }, { id: "asc" }],
               },
             },
           },
         },
-      },
-    });
-    if (!row) return null;
-    return {
-      report: row as unknown as StoredReportRecord,
-      alerts: row.session.alerts,
-    };
-  },
+      });
+      if (!row) return null;
+      return {
+        report: row as unknown as StoredReportRecord,
+        driverName: row.user?.name ?? null,
+        alerts: row.session.alerts.map((a) => ({
+          id: a.id,
+          timestampMs: a.timestampMs,
+          createdAt: a.createdAt,
+          severity: a.severity,
+          earValue: a.earValue,
+          perclosPct: a.perclosPct,
+          poseZone: a.poseZone,
+          reasons: a.reasons,
+          eventId: a.eventId,
+        })),
+      };
+    },
 
-  async logVerificationAttempt(data) {
-    const prisma = await loadPrismaClient();
-    await prisma.reportVerification.create({
-      data: {
-        reportId: data.reportId,
-        ipHash: data.ipHash,
-        result: data.result,
-      },
-    });
-  },
-};
+    async countRecentVerificationsByIp(ipHash, since) {
+      const prisma = await getClient();
+      return prisma.reportVerification.count({
+        where: {
+          ipHash,
+          createdAt: { gte: since },
+        },
+      });
+    },
+
+    async findReportForPublicVerify(verifyToken) {
+      const prisma = await getClient();
+      // Data minimisation: strictly omit user relation (name, email, etc.).
+      const row = await prisma.sessionReport.findUnique({
+        where: { verifyToken },
+        include: {
+          session: {
+            select: {
+              alerts: {
+                orderBy: [{ timestampMs: "asc" }, { id: "asc" }],
+                select: {
+                  id: true,
+                  timestampMs: true,
+                  severity: true,
+                  perclosPct: true,
+                  earValue: true,
+                  poseZone: true,
+                  reasons: true,
+                  eventId: true,
+                },
+              },
+            },
+          },
+        },
+      });
+      if (!row) return null;
+      return {
+        report: row as unknown as StoredReportRecord,
+        alerts: row.session.alerts,
+      };
+    },
+
+    async logVerificationAttempt(data) {
+      const prisma = await getClient();
+      await prisma.reportVerification.create({
+        data: {
+          reportId: data.reportId,
+          ipHash: data.ipHash,
+          result: data.result,
+        },
+      });
+    },
+  };
+  return db;
+}
+
+const defaultPrismaReportsDb = createPrismaReportsDb(loadPrismaClient);
 
 let reportsDbMock: ReportsDbClient | null = null;
 
@@ -418,14 +447,38 @@ function toPublicRecord(
   };
 }
 
+type CreateReportOutcome =
+  | { ok: true; created: boolean; report: SerializedOwnerReport }
+  | { ok: false; status: 400 | 404; error: string };
+
 export async function createOrGetSessionReport(
   userId: string,
   sessionId: string
-): Promise<
-  | { ok: true; created: boolean; report: SerializedOwnerReport }
-  | { ok: false; status: 400 | 404; error: string }
-> {
+): Promise<CreateReportOutcome> {
   const db = getDb();
+  try {
+    // The alerts are read and sealed under the session's row lock, so a late alert either lands
+    // before the read (and is sealed) or waits and is refused with SESSION_SEALED.
+    return await db.withSessionLock(sessionId, (lockedDb) =>
+      sealSessionReport(lockedDb, userId, sessionId)
+    );
+  } catch (err: unknown) {
+    // Two report requests for one session: the second sees the first one's report.
+    if ((err as { code?: string })?.code === "P2002") {
+      const existing = await db.findReportBySessionId(sessionId);
+      if (existing && existing.userId === userId) {
+        return { ok: true, created: false, report: serializeOwnerReport(existing) };
+      }
+    }
+    throw err;
+  }
+}
+
+async function sealSessionReport(
+  db: ReportsDbClient,
+  userId: string,
+  sessionId: string
+): Promise<CreateReportOutcome> {
   const drivingSession = await db.findSessionForReportCreate(sessionId);
 
   if (!drivingSession || drivingSession.userId !== userId) {
@@ -458,38 +511,22 @@ export async function createOrGetSessionReport(
   const signed = signHash(chain.finalHash);
   const verifyToken = generateVerifyToken();
 
-  try {
-    const created = await db.createSessionReport({
-      sessionId: drivingSession.id,
-      userId,
-      verifyToken,
-      shortCode: chain.shortCode,
-      finalHash: chain.finalHash,
-      signature: signed.signature,
-      keyId: signed.keyId,
-      schemaVersion: summary.schemaVersion,
-      summary,
-    });
-    return {
-      ok: true,
-      created: true,
-      report: serializeOwnerReport(created),
-    };
-  } catch (err: unknown) {
-    // Handle idempotent concurrent POST /api/reports race on unique sessionId
-    const code = (err as { code?: string })?.code;
-    if (code === "P2002") {
-      const existing = await db.findReportBySessionId(drivingSession.id);
-      if (existing && existing.userId === userId) {
-        return {
-          ok: true,
-          created: false,
-          report: serializeOwnerReport(existing),
-        };
-      }
-    }
-    throw err;
-  }
+  const created = await db.createSessionReport({
+    sessionId: drivingSession.id,
+    userId,
+    verifyToken,
+    shortCode: chain.shortCode,
+    finalHash: chain.finalHash,
+    signature: signed.signature,
+    keyId: signed.keyId,
+    schemaVersion: summary.schemaVersion,
+    summary,
+  });
+  return {
+    ok: true,
+    created: true,
+    report: serializeOwnerReport(created),
+  };
 }
 
 export async function revokeSessionReport(
