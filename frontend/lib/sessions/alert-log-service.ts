@@ -86,6 +86,11 @@ const defaultPrismaAlertLogDb: AlertLogDbClient = {
   async insertAlertIfUnsealed(userId, payload) {
     const prisma = await loadPrismaClient();
     return prisma.$transaction(async (tx) => {
+      // Same row lock as report sealing (reports/service.ts `withSessionLock`): if a report is
+      // being sealed right now, wait for it, so the check below sees it. Without the lock an
+      // alert could slip in between the seal's read and its insert and break the hash chain.
+      await tx.$queryRaw`SELECT id FROM public.driving_sessions WHERE id = ${payload.sessionId} FOR UPDATE`;
+
       // Guard inside the transaction: sealed sessions are immutable and must
       // never accept late alerts that would invalidate the report's hash chain.
       const existingReport = await tx.sessionReport.findUnique({

@@ -18,6 +18,8 @@
  * 6. 409 SESSION_SEALED is reported back to local Python and dropped while chain stays VERIFIED.
  * 7. A synced Python session can create a verifiable report that verifies as VERIFIED.
  * 8. Multi-tab lock contention prevents concurrent draining.
+ * 9. Uploads name their owner, so after an account switch the server refuses them
+ *    (401 ACCOUNT_MISMATCH) and the rows stay queued instead of landing in the other account.
  */
 
 import "dotenv/config";
@@ -337,6 +339,10 @@ function createUnifiedNeonMockDb() {
   };
 
   const reportsDb: ReportsDbClient = {
+    // Single-threaded test: no lock is needed (the race is covered by report-seal-race.test.ts).
+    async withSessionLock(_sessionId, fn) {
+      return fn(reportsDb);
+    },
     async findSessionForReportCreate(sessionId) {
       const s = sessionsById.get(sessionId);
       if (!s) return null;
@@ -537,6 +543,7 @@ function createFakeLocalServer(
       return startSessionPost(
         new NextRequest("http://localhost:3000/api/sessions/start", {
           method: "POST",
+          headers: init?.headers,
           body: JSON.stringify(body),
         })
       );
@@ -546,6 +553,7 @@ function createFakeLocalServer(
       return logAlertPost(
         new NextRequest("http://localhost:3000/api/alerts/log", {
           method: "POST",
+          headers: init?.headers,
           body: JSON.stringify(body),
         })
       );
@@ -555,6 +563,7 @@ function createFakeLocalServer(
       return endSessionPost(
         new NextRequest("http://localhost:3000/api/sessions/end", {
           method: "POST",
+          headers: init?.headers,
           body: JSON.stringify(body),
         })
       );
@@ -1055,6 +1064,54 @@ async function main() {
         // Sealed report chain MUST remain VERIFIED
         const verifyAfter = await verifyPublicReportToken(createdVerifyToken, "203.0.113.41");
         assert.equal(verifyAfter.status, "VERIFIED");
+      }
+    );
+
+    // 8. Account switched in another tab: the cookie is Bob's while this page still syncs Alice
+    await runTest(
+      "8. After an account switch, Alice's rows are refused (ACCOUNT_MISMATCH) and stay queued",
+      async () => {
+        const local = createFakeLocalServer(
+          [
+            {
+              id: 70,
+              entityType: "SESSION_START",
+              entityId: "py_sess_switch",
+              sessionId: "py_sess_switch",
+              driverId: "user_alice",
+              status: "PENDING",
+              attempts: 0,
+              payload: { clientSessionId: "py_sess_switch", sessionCode: "DRV-LOC-SWITCH" },
+            },
+          ],
+          []
+        );
+
+        __setGetServerSessionMock(async () =>
+          makeMockSession("user_bob", "Bob Other Driver", "bob@example.com")
+        );
+        try {
+          const res = await syncPythonOutboxOnce({
+            driverId: "user_alice",
+            fetchFn: local.fetchImpl,
+          });
+
+          assert.equal(res.state, "auth_expired");
+          assert.equal(res.uploadedCount, 0);
+          assert.equal(local.rows[0].status, "PENDING", "the row must stay queued for Alice");
+          assert.deepEqual(
+            local.reportedResults.map((r) => [r.httpStatus, r.error]),
+            [[401, "UNAUTHORIZED"]]
+          );
+          const filedUnderBob = Array.from(neon.sessionsById.values()).some(
+            (s) => s.clientSessionId === "py_sess_switch"
+          );
+          assert.equal(filedUnderBob, false, "nothing may be filed under Bob's account");
+        } finally {
+          __setGetServerSessionMock(async () =>
+            makeMockSession("user_alice", "Alice Python Driver", "alice@example.com")
+          );
+        }
       }
     );
 

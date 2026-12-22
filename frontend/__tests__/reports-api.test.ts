@@ -233,6 +233,10 @@ function createInMemoryReportsDb() {
   });
 
   const db: ReportsDbClient = {
+    // Single-threaded test: no lock is needed (the race is covered by report-seal-race.test.ts).
+    async withSessionLock(_sessionId, fn) {
+      return fn(db);
+    },
     async findSessionForReportCreate(sessionId) {
       const s = sessions.get(sessionId);
       if (!s) return null;

@@ -17,6 +17,7 @@
  */
 
 import { LOCAL_FASTAPI_URL } from "@/lib/fastapi-url";
+import { EXPECTED_USER_HEADER } from "@/lib/sessions/expected-user";
 
 export const PYTHON_OUTBOX_LOCK_NAME = "driveguard-python-outbox-sync";
 export const PYTHON_SESSION_STOPPED_EVENT = "driveguard:python-session-stopped";
@@ -434,7 +435,10 @@ export async function syncPythonOutboxOnce(
           reqSpec.url,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            // The sign-in cookie may belong to another account by now (account switch in another
+            // tab). Naming the owner makes the server refuse with 401 ACCOUNT_MISMATCH, which keeps
+            // the row queued, instead of filing this driver's drive under that account.
+            headers: { "Content-Type": "application/json", [EXPECTED_USER_HEADER]: cleanedDriver },
             body: JSON.stringify(reqSpec.body),
           },
           10_000

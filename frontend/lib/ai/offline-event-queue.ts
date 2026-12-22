@@ -5,7 +5,10 @@
  * - Strict causal flush ordering: SESSION_START -> ALERTS -> SESSION_END
  * - Supports provisional offline session creation (`DRV-...` + `clientSessionId`)
  * - Idempotent deduplication via unique `eventId`, `clientSessionId`, and `finalizeToken`
- * - Bounded exponential backoff retry (never permanently freezes on transient 502 / fetch error)
+ * - Exponential backoff retry. Transient failures (network, 408, 429, 5xx) never discard an item;
+ *   one is given up only after it has kept failing for `maxRetryAgeMs` (7 days by default), so
+ *   an outage loses nothing and a single bad item cannot block the queue forever
+ * - Every queued item is saved; if browser storage refuses the write, the queue says so
  * - Clean removal of bound `window` online/offline listeners in `dispose()` (zero leaks)
  * - Keeps each account's items apart (per-owner storage keys + expected-user header), so a drive
  *   recorded by one user is never uploaded under another user's sign-in on a shared browser
@@ -20,6 +23,8 @@ export interface BufferedSessionStart {
   engineType: "BROWSER" | "PYTHON";
   startedAt: string;
   attempts: number;
+  /** When the first transient HTTP failure of this item happened (epoch ms). */
+  firstFailedAtMs?: number;
 }
 
 export interface BufferedAlertEvent {
@@ -40,6 +45,8 @@ export interface BufferedAlertEvent {
   cascadeDecision: string;
   timestampMs: number;
   attempts: number;
+  /** When the first transient HTTP failure of this item happened (epoch ms). */
+  firstFailedAtMs?: number;
 }
 
 export interface BufferedSessionSummary {
@@ -65,6 +72,8 @@ export interface BufferedSessionSummary {
   offRoadSeconds?: number;
   avgQualityScore?: number;
   attempts?: number;
+  /** When the first transient HTTP failure of this item happened (epoch ms). */
+  firstFailedAtMs?: number;
 }
 
 export type PersistenceSyncStatus = "synced" | "pending" | "offline";
@@ -170,10 +179,18 @@ export function createProvisionalOfflineSession(): {
   };
 }
 
+/** HTTP statuses worth retrying. Other 4xx (401 aside, which pauses the queue) are final. */
+export function isRetryableHttpStatus(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
+}
+
+export const DEFAULT_MAX_RETRY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
 export interface OfflineEventQueueOptions {
   baseRetryDelayMs?: number;
   maxRetryDelayMs?: number;
-  maxAttempts?: number;
+  /** How long an item may keep failing with a retryable HTTP status before it is given up. */
+  maxRetryAgeMs?: number;
   autoFlushIntervalMs?: number;
   /** User who recorded these items. Only this owner's items are loaded, stored and sent. */
   ownerId?: string | null;
@@ -202,7 +219,9 @@ export class OfflineEventQueue {
 
   private readonly _baseRetryDelayMs: number;
   private readonly _maxRetryDelayMs: number;
-  private readonly _maxAttempts: number;
+  private readonly _maxRetryAgeMs: number;
+  private _abandonedCount: number = 0;
+  private _storageFull: boolean = false;
 
   private _listeners: Set<(status: PersistenceSyncStatus, pendingCount: number) => void> =
     new Set();
@@ -215,7 +234,7 @@ export class OfflineEventQueue {
   constructor(options: OfflineEventQueueOptions = {}) {
     this._baseRetryDelayMs = options.baseRetryDelayMs ?? 2000;
     this._maxRetryDelayMs = options.maxRetryDelayMs ?? 30000;
-    this._maxAttempts = options.maxAttempts ?? 10;
+    this._maxRetryAgeMs = options.maxRetryAgeMs ?? DEFAULT_MAX_RETRY_AGE_MS;
 
     const ownerId = options.ownerId?.trim() || null;
     this._startsKey = offlineStorageKey(OFFLINE_STARTS_STORAGE_KEY, ownerId);
@@ -281,6 +300,42 @@ export class OfflineEventQueue {
 
   public get consecutiveFailures(): number {
     return this._consecutiveFailures;
+  }
+
+  /** Items given up after failing for longer than `maxRetryAgeMs` (since this queue was created). */
+  public get abandonedCount(): number {
+    return this._abandonedCount;
+  }
+
+  /** True while browser storage refuses writes: queued items then survive only in this tab. */
+  public get isStorageFull(): boolean {
+    return this._storageFull;
+  }
+
+  /**
+   * Records a retryable HTTP failure of the item at the head of a queue.
+   * @returns true when the item has been failing for longer than `maxRetryAgeMs` and must go.
+   */
+  private _recordRetryableFailure(
+    item: { attempts?: number; firstFailedAtMs?: number },
+    label: string,
+    status: number
+  ): boolean {
+    const now = Date.now();
+    item.attempts = (item.attempts ?? 0) + 1;
+    item.firstFailedAtMs ??= now;
+    this._consecutiveFailures++;
+    if (now - item.firstFailedAtMs > this._maxRetryAgeMs) {
+      this._abandonedCount++;
+      console.error(
+        `[OfflineQueue] Giving up on ${label}: HTTP ${status} on every attempt since ${new Date(
+          item.firstFailedAtMs
+        ).toISOString()} (${item.attempts} attempts).`
+      );
+      return true;
+    }
+    this._saveToStorage();
+    return false;
   }
 
   public subscribe(
@@ -439,16 +494,15 @@ export class OfflineEventQueue {
             break;
           }
 
-          if (res.ok || (res.status >= 400 && res.status < 500)) {
+          if (res.ok || !isRetryableHttpStatus(res.status)) {
             this._sessionStartQueue.shift();
             this._consecutiveFailures = 0;
             this._saveToStorage();
             this._notifyListeners();
           } else {
-            item.attempts++;
-            this._consecutiveFailures++;
             transientFailure = true;
-            if (item.attempts > this._maxAttempts) {
+            const label = `session start ${item.sessionCode}`;
+            if (this._recordRetryableFailure(item, label, res.status)) {
               this._sessionStartQueue.shift();
               this._saveToStorage();
             }
@@ -519,7 +573,14 @@ export class OfflineEventQueue {
             this._consecutiveFailures = 0;
             this._saveToStorage();
             this._notifyListeners();
-          } else if (res.status >= 400 && res.status < 500) {
+          } else if (isRetryableHttpStatus(res.status)) {
+            transientFailure = true;
+            if (this._recordRetryableFailure(item, `alert ${item.eventId}`, res.status)) {
+              this._alertQueue.shift();
+              this._saveToStorage();
+            }
+            break;
+          } else {
             console.warn(
               `[OfflineQueue] Alert rejected by server (${res.status}), dropping:`,
               item.eventId
@@ -528,15 +589,6 @@ export class OfflineEventQueue {
             this._consecutiveFailures = 0;
             this._saveToStorage();
             this._notifyListeners();
-          } else {
-            item.attempts++;
-            this._consecutiveFailures++;
-            transientFailure = true;
-            if (item.attempts > this._maxAttempts) {
-              this._alertQueue.shift();
-              this._saveToStorage();
-            }
-            break;
           }
         } catch {
           this._consecutiveFailures++;
@@ -553,7 +605,7 @@ export class OfflineEventQueue {
       while (this._sessionEndQueue.length > 0) {
         const item = this._sessionEndQueue[0];
         try {
-          const { attempts: _attempts, ...payload } = item;
+          const { attempts: _attempts, firstFailedAtMs: _firstFailedAtMs, ...payload } = item;
           const res = await fetch("/api/sessions/end", {
             method: "POST",
             headers: this._requestHeaders,
@@ -565,16 +617,15 @@ export class OfflineEventQueue {
             break;
           }
 
-          if (res.ok || (res.status >= 400 && res.status < 500)) {
+          if (res.ok || !isRetryableHttpStatus(res.status)) {
             this._sessionEndQueue.shift();
             this._consecutiveFailures = 0;
             this._saveToStorage();
             this._notifyListeners();
           } else {
-            item.attempts = (item.attempts ?? 0) + 1;
-            this._consecutiveFailures++;
             transientFailure = true;
-            if (item.attempts > this._maxAttempts) {
+            const label = `session end ${item.sessionCode}`;
+            if (this._recordRetryableFailure(item, label, res.status)) {
               this._sessionEndQueue.shift();
               this._saveToStorage();
             }
@@ -597,12 +648,20 @@ export class OfflineEventQueue {
 
   private _saveToStorage(): void {
     if (typeof localStorage === "undefined") return;
+    // Everything is saved (no trimming). Smallest lists first, so they survive a full storage.
     try {
-      localStorage.setItem(this._startsKey, JSON.stringify(this._sessionStartQueue.slice(-50)));
-      localStorage.setItem(this._alertsKey, JSON.stringify(this._alertQueue.slice(-200)));
-      localStorage.setItem(this._endsKey, JSON.stringify(this._sessionEndQueue.slice(-50)));
-    } catch {
-      // Storage quota or private mode fallback
+      localStorage.setItem(this._startsKey, JSON.stringify(this._sessionStartQueue));
+      localStorage.setItem(this._endsKey, JSON.stringify(this._sessionEndQueue));
+      localStorage.setItem(this._alertsKey, JSON.stringify(this._alertQueue));
+      this._storageFull = false;
+    } catch (err) {
+      if (!this._storageFull) {
+        console.error(
+          "[OfflineQueue] Browser storage refused the queued items (full or blocked). They are kept in this tab and still sent, but are lost if it closes before they sync.",
+          err
+        );
+      }
+      this._storageFull = true;
     }
   }
 

@@ -1,4 +1,4 @@
-import { getServerSession } from "@/lib/get-session";
+import { getOptionalServerSession } from "@/lib/get-session";
 import { LandingMotionProvider } from "@/components/landing/landing-motion-provider";
 import { LandingNavbar } from "@/components/landing/landing-navbar";
 import { HeroSection } from "@/components/landing/hero-section";
@@ -10,7 +10,7 @@ import { DashboardPreviewSection } from "@/components/landing/dashboard-preview-
 import { FinalCtaFooter } from "@/components/landing/final-cta-footer";
 
 export default async function Home() {
-  const session = await getServerSession();
+  const session = await getOptionalServerSession();
   const user = session?.user
     ? {
         id: session.user.id,
