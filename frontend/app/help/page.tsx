@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
-import { getServerSession } from "@/lib/get-session";
+import { getOptionalServerSession } from "@/lib/get-session";
 import { LandingHeaderAuth } from "@/components/landing/landing-header-auth";
 import { Logo } from "@/components/logo";
 import HelpPage from "@/app/dashboard/help/page";
 
 export default async function PublicHelpPage() {
-  const session = await getServerSession();
+  const session = await getOptionalServerSession();
   const user = session?.user
     ? {
         id: session.user.id,
