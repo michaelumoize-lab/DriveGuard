@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DriveGuard study: recording-day kit</title>
+<style>
+  @page { size: A4; margin: 13mm 16mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.2pt; line-height: 1.42; color: #1b2233;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  section { break-after: page; }
+  section:last-child { break-after: auto; }
+  header { border-bottom: 2px solid #1f5fd6; padding-bottom: 2mm; margin-bottom: 4mm; display: flex; justify-content: space-between; align-items: flex-end; }
+  h1 { font-size: 17pt; color: #0b1a3a; line-height: 1.2; }
+  header p { font-size: 9pt; color: #5a6680; text-align: right; }
+  h2 { font-size: 11.5pt; color: #1f5fd6; margin: 4mm 0 1.4mm; break-after: avoid; }
+  p { margin-bottom: 1.8mm; }
+  ul, ol { margin: 0 0 1.5mm 6mm; }
+  li { margin-bottom: .9mm; }
+  ul.check { list-style: none; margin-left: 0; }
+  ul.check li { padding-left: 6.5mm; position: relative; margin-bottom: 1.3mm; }
+  ul.check li::before { content: ""; position: absolute; left: 0; top: .9mm; width: 3.4mm; height: 3.4mm; border: .35mm solid #0b1a3a; }
+  code { font-family: Consolas, monospace; font-size: 9.2pt; background: #f2f5fb; padding: .2mm 1mm; }
+  pre { font-family: Consolas, monospace; font-size: 9.2pt; background: #f2f5fb; padding: 1.6mm 2.5mm; margin: 1mm 0 1.6mm; white-space: pre-wrap; }
+  table { width: 100%; border-collapse: collapse; margin: 1mm 0 2mm; font-size: 9.6pt; }
+  th, td { text-align: left; vertical-align: top; padding: 1.3mm 2mm; border: .25mm solid #c3ccdd; }
+  th { background: #f2f5fb; color: #0b1a3a; }
+  td.time { white-space: nowrap; width: 19mm; }
+  .blank td { height: 9mm; }
+  .stop { border: .5mm solid #b3261e; padding: 2mm 3mm; margin: 2mm 0; }
+  .line { display: inline-block; border-bottom: .3mm solid #1b2233; min-width: 45mm; height: 5mm; }
+  .fields p { margin-bottom: 2.8mm; }
+  .box { display: inline-block; width: 3.4mm; height: 3.4mm; border: .35mm solid #0b1a3a; vertical-align: -.4mm; margin: 0 1mm 0 3mm; }
+</style>
+</head>
+<body>
+
+<section>
+  <header><h1>1. Before recording day</h1><p>Operator · do once</p></header>
+
+  <h2>A week before</h2>
+  <ul class="check">
+    <li>Ask your supervisor whether the university needs ethics approval, and to check the consent form (sheet 3). Do not record anyone until that is settled.</li>
+    <li>Fill in the blank lines on sheet 3 once, then print the copies.</li>
+    <li>Book 10 people, one hour each. Five in a day is a full day.</li>
+    <li>Aim for a mix: at least 3 with clear glasses, and both men and women. Use sheet 5 to keep track.</li>
+    <li>Decide the final alert settings now. Changing the code between participants makes their results impossible to combine.</li>
+  </ul>
+
+  <h2>Print</h2>
+  <table>
+    <tr><th>Sheet</th><th>Copies</th></tr>
+    <tr><td>2. Running one participant</td><td>1</td></tr>
+    <tr><td>3. Information and consent</td><td>2 per person (they keep one)</td></tr>
+    <tr><td>4. Session record</td><td>1 per person</td></tr>
+    <tr><td>5. Study log</td><td>1</td></tr>
+    <tr><td><code>docs/evaluation/SESSION_SCRIPT.md</code></td><td>1, as a backup for the cue track</td></tr>
+  </table>
+
+  <h2>Rehearse once, on yourself or a friend</h2>
+  <ul class="check">
+    <li>Copy <code>data\evaluation\cue_track.wav</code> to your phone and play it through the speaker. If the file is missing, make it again:
+<pre>.\.venv311\Scripts\python.exe scripts/make_cue_track.py</pre></li>
+    <li>Run one full session as participant <b>P99</b>, following sheet 2. Check it without filing it:
+<pre>.\.venv311\Scripts\python.exe scripts/study_session.py P99 A --check-only</pre></li>
+    <li>The check should say USABLE and show 10 or more frames per second. One pilot session ran at only 6.8.</li>
+  </ul>
+
+  <h2>Set up the room</h2>
+  <ul class="check">
+    <li>A desk or a <b>parked car with the engine off</b>. Never record while driving.</li>
+    <li>Laptop plugged in, other apps closed, at least 10 GB free.</li>
+    <li>Camera centred at eye height, 50 to 80 cm from the face. Light on the face, no bright window behind.</li>
+    <li>Four marks to look at: road (straight ahead), left mirror, right mirror, speedometer.</li>
+    <li>Laptop sound <b>muted in Windows</b>, so DriveGuard's alarms don't tell people when to open their eyes. The cue track plays from the phone.</li>
+    <li>Two PowerShell windows open in the DriveGuard folder: one for the launcher, one for the check.</li>
+  </ul>
+</section>
+
+<section>
+  <header><h1>2. Running one participant</h1><p>Operator · about 60 minutes<br>Replace P01 with this person's number</p></header>
+
+  <table>
+    <tr><th>Time</th><th>What to do</th></tr>
+    <tr><td class="time">0 to 10 min</td><td><b>Consent.</b> Go through sheet 3, answer questions, both sign. Start sheet 4, using the participant number only.</td></tr>
+    <tr><td class="time">10 to 17 min</td><td><b>Practise</b> each action once: mirror glance, speedometer glance, short and long eye closure, slow nod with eyes closed, looking down at a phone, yawn. Say: "Start at the high tone, stop at the low tone. In between, look at the road and blink normally."</td></tr>
+    <tr><td class="time">17 to 20 min</td><td><b>Start DriveGuard with their number:</b>
+<pre>launchers\02_run_laptop_webcam.bat --driver-id P01</pre>
+      Press <b>SPACE</b> to start, then <b>C</b> to calibrate. All four zones must finish. If one is skipped, press <b>C</b> and do it again.</td></tr>
+    <tr><td class="time">20 to 35 min</td><td><b>Session A.</b> Start the cue track on the phone. When it says so, click the DriveGuard window and press <b>R</b>. Check that it shows it is recording. At the end the track says to press <b>R</b> again.</td></tr>
+    <tr><td class="time">35 to 40 min</td><td><b>Break, and check Session A</b> in the second window:
+<pre>.\.venv311\Scripts\python.exe scripts/study_session.py P01 A</pre>
+      <b>FILED</b>: carry on. <b>NOT USABLE</b>: read the reason and record it again.</td></tr>
+    <tr><td class="time">40 to 55 min</td><td><b>Session B.</b> Same track, same steps. DriveGuard can stay open. If the person moved the seat or the camera, press <b>C</b> to calibrate again first.</td></tr>
+    <tr><td class="time">55 to 60 min</td><td><b>Check Session B</b> before they leave, then press <b>Q</b> to close DriveGuard:
+<pre>.\.venv311\Scripts\python.exe scripts/study_session.py P01 B</pre></td></tr>
+  </table>
+
+  <h2>During a session</h2>
+  <ul>
+    <li>Watch the person, not the screen. Write anything off-script on sheet 4 with the phone track's time: a sneeze, a missed cue, a wrong action, eyes closed by accident.</li>
+    <li>Don't talk to them, and don't tell them what DriveGuard is showing.</li>
+    <li>Don't press <b>SPACE</b> (pauses monitoring) or <b>S</b> (saves a photo of the person in the project folder).</li>
+    <li>If they want to stop, stop at once. They don't need to give a reason.</li>
+  </ul>
+
+  <h2>If something goes wrong</h2>
+  <table>
+    <tr><th>Problem</th><th>Do this</th></tr>
+    <tr><td>Sync cue not found</td><td>They didn't hold the first right-mirror look for 3 seconds. Practise it, then record again.</td></tr>
+    <tr><td>Recorded as <code>driver_default</code></td><td>The <code>--driver-id</code> part was missing. Close DriveGuard, start it again with the number, calibrate and record again.</td></tr>
+    <tr><td>Slow recording (warning)</td><td>Plug in the laptop, close other apps, and restart DriveGuard before the next session. Note it on sheet 4.</td></tr>
+    <tr><td>Calibration keeps failing</td><td>Improve the light on the face, re-centre the camera, and look at each mark by turning the head, not only the eyes.</td></tr>
+    <tr><td>Phone track stops</td><td>Press <b>R</b> to stop, then restart the session from the beginning.</td></tr>
+  </table>
+</section>
+
+<section>
+  <header><h1>3. Information and consent</h1><p>DriveGuard driver drowsiness study<br>Participant number: P______</p></header>
+
+  <div class="fields">
+    <p>Researcher: <span class="line" style="min-width:58mm"></span> Contact: <span class="line" style="min-width:62mm"></span></p>
+    <p>Supervisor: <span class="line" style="min-width:58mm"></span> Contact: <span class="line" style="min-width:62mm"></span></p>
+  </div>
+
+  <h2>What this is</h2>
+  <p>DriveGuard is a student project that uses a camera to notice signs of drowsiness, such as closed eyes, nodding and yawning. This study measures how often it is right and how often it raises a false alarm. It tests the system, not you.</p>
+
+  <h2>What you will do</h2>
+  <p>You sit at a desk or in a parked car. <b>You will not drive.</b> After a short setup you do two sessions of about 15 minutes, with a break. A recorded voice asks you to look at mirrors, talk, close your eyes for up to 3 seconds, nod, look down and yawn. The whole visit takes about an hour.</p>
+  <p>Please don't take part if you are under 18, feel unwell, or have neck pain that makes nodding uncomfortable.</p>
+
+  <h2>What is recorded</h2>
+  <ul>
+    <li>Video of your face, without sound, and measurements from it, such as how open your eyes are and where your head points.</li>
+    <li>Whether you wear glasses, the lighting, and notes about the session.</li>
+  </ul>
+
+  <h2>What happens to it</h2>
+  <ul>
+    <li>The recordings are stored on the project laptop and one encrypted backup drive, under a number, not your name. They are not put online.</li>
+    <li>Only the researcher and supervisor can see the video. It is used only to check the results.</li>
+    <li>The report shows results by number or as totals. Your name and face will not appear in it.</li>
+    <li>The video will be deleted by: <span class="line" style="min-width:40mm"></span></li>
+  </ul>
+
+  <h2>Your choice</h2>
+  <p>Taking part is voluntary. You can stop at any time without giving a reason. You can also ask for your recordings to be deleted, until: <span class="line" style="min-width:40mm"></span></p>
+
+  <h2>Consent</h2>
+  <ul class="check">
+    <li>I have read this sheet and my questions have been answered.</li>
+    <li>I am 18 or older.</li>
+    <li>I agree to be recorded on video as described above.</li>
+    <li>I understand that I can stop at any time.</li>
+  </ul>
+  <div class="fields" style="margin-top:5mm">
+    <p>Participant name: <span class="line" style="min-width:48mm"></span> Signature: <span class="line" style="min-width:36mm"></span> Date: <span class="line" style="min-width:22mm"></span></p>
+    <p>Researcher name: <span class="line" style="min-width:48mm"></span> Signature: <span class="line" style="min-width:36mm"></span> Date: <span class="line" style="min-width:22mm"></span></p>
+  </div>
+</section>
+
+<section>
+  <header><h1>4. Session record</h1><p>One per person · no names on this sheet</p></header>
+  <div class="fields">
+    <p>Participant: P______ &nbsp; Date: <span class="line" style="min-width:32mm"></span> Consent signed <span class="box"></span></p>
+    <p>Eyewear: <span class="box"></span>none <span class="box"></span>glasses <span class="box"></span>sunglasses</p>
+    <p>Lighting: <span class="box"></span>daylight <span class="box"></span>indoor <span class="box"></span>low light &nbsp;&nbsp; Place: <span class="box"></span>desk <span class="box"></span>parked car</p>
+    <p>All four calibration zones finished <span class="box"></span> &nbsp; Laptop muted <span class="box"></span> &nbsp; Laptop plugged in <span class="box"></span></p>
+  </div>
+
+  <h2>Check result</h2>
+  <table>
+    <tr><th>Session</th><th>Filed?</th><th>Frames per second</th><th>Mirror glances seen (of 6)</th><th>Warnings</th></tr>
+    <tr class="blank"><td>A</td><td></td><td></td><td></td><td></td></tr>
+    <tr class="blank"><td>B</td><td></td><td></td><td></td><td></td></tr>
+  </table>
+
+  <h2>Anything off-script</h2>
+  <p>Use the time shown by the phone's audio player. Record what the person did, not what DriveGuard did.</p>
+  <table>
+    <tr><th style="width:18mm">Session</th><th style="width:26mm">Phone time</th><th>What happened</th></tr>
+    <tr class="blank"><td></td><td></td><td></td></tr><tr class="blank"><td></td><td></td><td></td></tr>
+    <tr class="blank"><td></td><td></td><td></td></tr><tr class="blank"><td></td><td></td><td></td></tr>
+    <tr class="blank"><td></td><td></td><td></td></tr><tr class="blank"><td></td><td></td><td></td></tr>
+    <tr class="blank"><td></td><td></td><td></td></tr><tr class="blank"><td></td><td></td><td></td></tr>
+  </table>
+
+  <h2>Turning a note into a label, the same day</h2>
+  <ol>
+    <li>Script time = phone time minus <b>37 seconds</b>, the length of the track's introduction.</li>
+    <li>Open <code>labels.csv</code> in <code>data\evaluation\main_study\P01\session_A</code>.</li>
+    <li>Split the row that covers that time, and give the off-script part the label <code>EXCLUDE</code>. Rows must not overlap. If a scripted action was missed, change its label to <code>EXCLUDE</code>.</li>
+    <li>If unsure, watch <code>stream.mp4</code>. Never change a label to match what DriveGuard did.</li>
+  </ol>
+</section>
+
+<section>
+  <header><h1>5. Study log</h1><p>One for the whole study · no names on this sheet</p></header>
+  <table>
+    <tr><th>Number</th><th>Date</th><th>Eyewear</th><th>Lighting</th><th>A filed</th><th>B filed</th><th>Labels checked</th><th>Backed up</th></tr>
+    <tr class="blank"><td>P01</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr class="blank"><td>P02</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr class="blank"><td>P03</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr class="blank"><td>P04</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr class="blank"><td>P05</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr class="blank"><td>P06</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr class="blank"><td>P07</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr class="blank"><td>P08</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr class="blank"><td>P09</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr class="blank"><td>P10</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  </table>
+  <p>Signed consent forms link names to numbers. Keep them locked away, apart from this log and the laptop.</p>
+
+  <h2>At the end of each day</h2>
+  <ul class="check">
+    <li>Correct <code>labels.csv</code> for every session while you still remember it.</li>
+    <li>Copy <code>data\evaluation\main_study</code> to an encrypted USB drive. Don't use cloud storage: the consent form says recordings are not put online.</li>
+  </ul>
+
+  <h2>If someone withdraws</h2>
+  <p>Delete their folder in <code>data\evaluation\main_study</code>, their failed takes in <code>data\recordings</code>, their files in <code>backend\data\profiles</code> (including <code>history</code>), and the backup copy. Then run the analysis again.</p>
+
+  <h2>When everyone is recorded</h2>
+<pre>cd frontend</pre>
+<pre>npm run evaluate -- --study ../data/evaluation/main_study --out ../data/evaluation/results_main_study --sweep</pre>
+  <p>The tables for your report are in <code>data\evaluation\results_main_study\report.md</code>. State how many people took part, that events were acted, and that nobody was driving. If you record fewer than 10 people, say so.</p>
+</section>
+</body>
+</html>
