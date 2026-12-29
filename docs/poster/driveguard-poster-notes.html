@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>DriveGuard poster — presenter notes</title>
 <style>
-  @page { size: A4; margin: 15mm 16mm 15mm 16mm; }
+  @page { size: A4; margin: 11mm 16mm 11mm 16mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.45; color: #1b2233;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -70,6 +70,17 @@ grows, each with a plain reason. All video stays on your device."</div>
 </table>
 <p><b>"Too dark, blurry or face hidden?"</b> The system reports DEGRADED ("I can't see") instead of pretending everything is fine. It also never says NORMAL before calibration is finished.</p>
 
+<h3>Tech stack</h3>
+<div class="pitch">"The web app is built with Next.js, React and TypeScript. Google's MediaPipe finds the face, and it runs inside the
+browser, so the video never has to leave the device. The desktop version uses Python with OpenCV for the camera. The database
+stores only accounts, calibration numbers and drive results, never video."</div>
+<ul>
+  <li><b>My own work vs. the libraries:</b> MediaPipe only gives face points and head rotation. The calibration, the eye, blink, yawn and nod measurements and the alert rules are DriveGuard's own code, written in both TypeScript and Python.</li>
+  <li><b>Data:</b> PostgreSQL (hosted by Neon) through Prisma when online; IndexedDB in the browser and SQLite in the desktop version keep it working offline. Better Auth handles sign-in.</li>
+  <li><b>FastAPI</b> is a small server on the driver's own computer that links the Python engine to the dashboard page. It isn't a cloud server.</li>
+  <li><b>Hardware (planned):</b> an ESP32 board with an OLED screen, buzzer and RGB light, linked to the laptop by USB. It's designed but <b>not built yet</b>, so say "planned" if you point at it.</li>
+</ul>
+
 <h2>3. FIG.01: "Everyone's eyes are different"</h2>
 <p><b>Reading the picture:</b> the bar is an eye-openness scale (left = closed, right = wide open).
 <span style="color:#d6334f;font-weight:600">Red dashed line, "same for all"</span> = the one limit most detectors use for everybody.
@@ -115,7 +126,7 @@ line for a short time, but a squint against the sun can last that long.</p>
 <ul>
   <li><b>Camera + face tracker</b>: webcam or phone over Wi-Fi; MediaPipe finds 478 face points on the device.</li>
   <li><b>Decision engine</b>: turns the measurements into graded alerts with reasons (fixed rules, checked in order of importance).</li>
-  <li><b>Two versions, same brain</b>: a browser version (TypeScript) and a desktop version (Python). An automatic test harness runs the same scenarios through both and checks that <b>6,070</b> results match exactly.</li>
+  <li><b>Two versions, same brain</b>: a browser version (TypeScript) and a desktop version (Python). An automatic test harness runs the same scenarios through both and checks that <b>14,453</b> results match exactly.</li>
   <li><b>Drive report</b>: after each drive: time at each level, PERCLOS, yawns, look-away time, timeline and every warning with its reason. Numbers only, no video. <b>Tamper-evident</b>: each event is linked to the previous one with a SHA-256 hash chain and the report is signed by the server, so any change shows up.</li>
   <li><b>Dashboard alert unit (planned)</b>: ESP32 board with buzzer, RGB light, small OLED screen and an alarm-stop button, with a 500 ms watchdog that falls back to laptop sound. Built in Graduation Project II.</li>
 </ul>
@@ -123,7 +134,7 @@ line for a short time, but a squint against the sun can last that long.</p>
 <h2>7. Questions you may be asked</h2>
 
 <div class="qa"><div class="q">How accurate is it?</div>
-<div class="a">Accuracy has not been measured with participants yet. That evaluation is part of Graduation Project II, using public drowsiness datasets (YawDD and UTA-RLDD) and volunteers, with eye-closure tests only in a parked car. <span class="warn">Don't quote a percentage.</span> What you can say is that the two engines give identical results (6,070 checks) and every alert is explained.</div></div>
+<div class="a">Accuracy has not been measured with participants yet. That evaluation is part of Graduation Project II, using public drowsiness datasets (YawDD and UTA-RLDD) and volunteers, with eye-closure tests only in a parked car. <span class="warn">Don't quote a percentage.</span> What you can say is that the two engines give identical results (14,453 checks) and every alert is explained.</div></div>
 
 <div class="qa"><div class="q">Why not use deep learning to decide if the driver is drowsy?</div>
 <div class="a">Deep learning is used only to find the face (MediaPipe). The safety decision uses clear rules, because they can be explained ("eyes closed 1.6 s, limit 1.5 s"), tested and trusted, and they don't need a huge drowsy-driver dataset or break on a new camera.</div></div>
@@ -144,7 +155,7 @@ line for a short time, but a squint against the sun can last that long.</p>
 <div class="a">No graphics card needed. About 12 frames per second in the browser and up to 30 in the Python version. That's why it relies on signals that stay stable at webcam speed: closure time and PERCLOS.</div></div>
 
 <div class="qa"><div class="q">Why two versions (browser and Python)?</div>
-<div class="a">The browser version needs no installation (just the link). The desktop Python version can use a phone camera over Wi-Fi and has richer sounds. Both use the same rules, proven by the 6,070-check test harness, so the driver gets the same decision either way. When switching, one version fully releases the camera before the other starts.</div></div>
+<div class="a">The browser version needs no installation (just the link). The desktop Python version can use a phone camera over Wi-Fi and has richer sounds. Both use the same rules, proven by the 14,453-check test harness, so the driver gets the same decision either way. When switching, one version fully releases the camera before the other starts.</div></div>
 
 <div class="qa"><div class="q">What happens if calibration goes wrong?</div>
 <div class="a">Blinks, fast movement and poor-quality frames are thrown away during calibration. A profile that doesn't make sense is rejected, and until a valid calibration exists the system shows "calibration required", never NORMAL.</div></div>

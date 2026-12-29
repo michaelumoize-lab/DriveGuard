@@ -56,13 +56,23 @@
   .stat small { color: #8ea6e0; font-size: 10.4pt; }
   .sec-why .rest { font-size: 12pt; line-height: 1.43; }
 
-  .sec-how { left: 14mm; top: 141mm; width: 269mm; }
+  .sec-how { left: 14mm; top: 139mm; width: 269mm; }
 
-  .fig-personal { left: 14mm; top: 229mm; width: 128mm; }
-  .sec-inside { left: 156mm; top: 229mm; width: 127mm; }
+  .sec-stack { left: 14mm; top: 206mm; width: 269mm; }
+  .sec-stack h2 { margin-bottom: 2.6mm; }
+  .stack { display: grid; grid-template-columns: 56.5mm 43mm 47.5mm 57mm 45mm; column-gap: 5mm; }
+  .stack > div { border-top: .5mm solid #4fc3ff; padding-top: 1.8mm; }
+  .stack h3 { font-size: 11.6pt; font-weight: 700; letter-spacing: .1em; color: #4fc3ff; margin-bottom: 1mm; }
+  .stack p { font-size: 11.6pt; line-height: 1.38; color: #fff; white-space: nowrap; }
+  .stack p.tech { color: #8ea6e0; font-size: 10.6pt; }
+  .stack > .planned { border-top: .5mm dashed #ffcf5a; }
+  .stack .planned h3, .stack .planned p.tech { color: #ffcf5a; }
 
-  .fig-zones { left: 12mm; top: 319.5mm; width: 132mm; }
-  .sec-alerts { left: 156mm; top: 319.5mm; width: 127mm; }
+  .fig-personal { left: 14mm; top: 246mm; width: 128mm; }
+  .sec-inside { left: 156mm; top: 246mm; width: 127mm; }
+
+  .fig-zones { left: 12mm; top: 333.5mm; width: 132mm; }
+  .sec-alerts { left: 156mm; top: 332mm; width: 127mm; }
   .sec-alerts h2 { margin-bottom: 3mm; }
 
   .lvl { display: grid; grid-template-columns: 32mm 1fr; gap: 3mm; align-items: start; margin-bottom: 2.2mm; }
@@ -116,7 +126,7 @@
     <g stroke="#3d8bff" stroke-opacity=".4" stroke-width=".35">
       <line x1="14" y1="72.5" x2="283" y2="72.5"/>
       <line x1="149" y1="79" x2="149" y2="134"/>
-      <line x1="149" y1="230" x2="149" y2="310"/>
+      <line x1="149" y1="247" x2="149" y2="326"/>
     </g>
   </svg>
 
@@ -169,7 +179,7 @@
   <!-- ===== How it works: four steps ===== -->
   <section class="abs sec-how">
     <h2>HOW IT WORKS?</h2>
-    <svg viewBox="0 0 269 70" width="269mm" height="70mm" xmlns="http://www.w3.org/2000/svg"
+    <svg viewBox="0 0 269 53" width="269mm" height="53mm" style="display:block" xmlns="http://www.w3.org/2000/svg"
          font-family="Consolas, monospace">
       <defs>
         <marker id="ah" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto">
@@ -249,15 +259,19 @@
         <text x="141.5" y="48">EAR · PERCLOS · head pose</text>
         <text x="210.5" y="48">rules + reason code</text>
       </g>
-      <g font-size="4">
-        <text x="0" y="59.5" fill="#d3dfff">Every alert explains itself, e.g.</text>
-        <text x="0" y="65.5" fill="#ffffff">"Eyes closed for 1.6 s, the limit is 1.5 s"</text>
-      </g>
-      <g font-size="4">
-        <text x="138" y="59.5" fill="#d3dfff">Too dark, blurry or face hidden?</text>
-        <text x="138" y="65.5" fill="#ffffff">It says "I can't see", never a fake "all OK".</text>
-      </g>
     </svg>
+  </section>
+
+  <!-- ===== Tech stack ===== -->
+  <section class="abs sec-stack">
+    <h2>TECH STACK</h2>
+    <div class="stack">
+      <div><h3>WEB APP</h3><p>Next.js · React</p><p>TypeScript · Tailwind CSS</p><p class="tech">alert sounds: Web Audio API</p></div>
+      <div><h3>FACE AI</h3><p>MediaPipe</p><p>Face Landmarker</p><p class="tech">browser: WebAssembly</p></div>
+      <div><h3>DESKTOP APP</h3><p>Python 3.11 · FastAPI</p><p>OpenCV · NumPy</p><p class="tech">webcam or phone camera</p></div>
+      <div><h3>DATA + LOGIN</h3><p>Neon PostgreSQL · Prisma</p><p>Better Auth</p><p class="tech">offline: IndexedDB · SQLite</p></div>
+      <div class="planned"><h3>HARDWARE</h3><p>ESP32 · OLED screen</p><p>Buzzer · RGB light</p><p class="tech">planned, not built</p></div>
+    </div>
   </section>
 
   <!-- ===== FIG.01 One fixed limit vs. your own limit ===== -->
@@ -330,9 +344,9 @@
   <section class="abs sec-inside">
     <h2>WHAT'S INSIDE?</h2>
     <ul>
-      <li><b>Camera + face tracker</b> → a webcam or phone sees your face; 478 face points are found on the device. <span class="tech">MediaPipe</span></li>
-      <li><b>Decision engine</b> → turns eye closure, blinks, yawns and nods into graded alerts, each with a reason.</li>
-      <li><b>Two versions, same brain</b> → web app and desktop app. <span class="tech">TypeScript + Python, 6,070 checks agree.</span></li>
+      <li><b>Camera + face tracker</b> → a webcam or phone sees your face; 478 face points are found on the device.</li>
+      <li><b>Decision engine</b> → gives every alert a reason, e.g. <b style="font-weight:400">"Eyes closed for 1.6 s, the limit is 1.5 s"</b>.</li>
+      <li><b>Two versions, same brain</b> → web app and desktop app. <span class="tech">14,453 checks agree.</span></li>
       <li><b>Drive report</b> → a summary after every drive. Numbers only, never video. <span class="tech">Tamper-evident.</span></li>
       <li><b>Dashboard alert unit</b> → buzzer, light and mini-screen. <span class="soon">(planned)</span></li>
     </ul>
@@ -340,10 +354,10 @@
 
   <!-- ===== FIG.02 Four calibration zones (top view cockpit) ===== -->
   <section class="abs fig-zones">
-    <svg viewBox="0 0 140 86" width="132mm" height="81mm" xmlns="http://www.w3.org/2000/svg" font-family="Consolas, monospace">
+    <svg viewBox="0 0 140 80.5" width="132mm" height="75.9mm" style="display:block" xmlns="http://www.w3.org/2000/svg" font-family="Consolas, monospace">
       <!-- car outline (top view, front up) -->
       <g fill="none" stroke="#e8f0ff" stroke-width=".45">
-        <path d="M 40 80 L 40 30 Q 40 12 70 10 Q 100 12 100 30 L 100 80"/>
+        <path d="M 40 74 L 40 30 Q 40 12 70 10 Q 100 12 100 30 L 100 74"/>
         <path d="M 44 34 Q 70 24 96 34" stroke="#7f95c8"/>
         <path d="M 47 28 Q 70 18 93 28" stroke="#7f95c8" stroke-dasharray="1 .8"/>
         <path d="M 40 40 L 30 37 L 30 44 L 40 44" />
@@ -381,18 +395,18 @@
         <text x="102" y="61">check is NOT</text>
         <text x="102" y="66">drowsiness.</text>
       </g>
-      <text x="2" y="85" font-size="3.95" fill="#ffffff" letter-spacing=".3">FIG.02 - THE 4 ZONES IT LEARNS (TOP VIEW)</text>
+      <text x="2" y="79.5" font-size="3.95" fill="#ffffff" letter-spacing=".3">FIG.02 - THE 4 ZONES IT LEARNS (TOP VIEW)</text>
     </svg>
   </section>
 
   <!-- ===== Alert levels ===== -->
   <section class="abs sec-alerts">
     <h2>ALERT LEVELS</h2>
-    <div class="lvl"><div class="tag" style="background:#5dff9a">NORMAL</div><p>Eyes open and on the road, or a quick mirror check.</p></div>
+    <div class="lvl"><div class="tag" style="background:#5dff9a">NORMAL</div><p>Eyes on the road, or a quick mirror check.</p></div>
     <div class="lvl"><div class="tag" style="background:#ffe066">ATTENTION</div><p>Eyes shut for half a second, a yawn, or eyes often half-closed. <span class="tech">PERCLOS ≥ 8 %</span></p></div>
     <div class="lvl"><div class="tag" style="background:#ff9f43">WARNING</div><p>Slow, heavy blinks, or looking away for 3.5 s (5 s at a mirror). <span class="tech">PERCLOS ≥ 15 %</span></p></div>
     <div class="lvl"><div class="tag" style="background:#ff4d6d">CRITICAL</div><p>Eyes shut for 1.5 s, or the head nods with eyes closed. Loud siren. <span class="tech">PERCLOS ≥ 30 %</span></p></div>
-    <div class="lvl"><div class="tag" style="background:#9aa7c2">DEGRADED</div><p>Too dark or face hidden: it can't see.</p></div>
+    <div class="lvl"><div class="tag" style="background:#9aa7c2">DEGRADED</div><p>Too dark, blurry or face hidden: it says "I can't see", never a fake "all OK".</p></div>
     <p style="font-size:10.4pt;line-height:1.38;color:#8ea6e0;margin-top:1mm">STANDARD sensitivity shown (RELAXED / HIGH available). PERCLOS = share of the last minute the eyes were mostly closed.</p>
   </section>
 
