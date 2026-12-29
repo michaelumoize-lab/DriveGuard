@@ -71,6 +71,9 @@ class Settings(BaseSettings):
         "http://127.0.0.1:3000",
     ]
 
+    # ESP32 alert unit: "" = off, "auto" = find it by its USB chip, or a port name such as "COM5".
+    ALERT_UNIT_PORT: str = ""
+
     @field_validator("CORS_ORIGINS", "LOCAL_DASHBOARD_ORIGINS", mode="before")
     @classmethod
     def _validate_origins(cls, value: Any) -> Any:

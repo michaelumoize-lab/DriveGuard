@@ -54,6 +54,7 @@ from backend.app.alerts import (
     AudioWarningEngine,
     audio_settings_store,
 )
+from backend.app.alerts.esp32_controller import Esp32Controller, UnitState, choose_unit_state
 from backend.app.alerts.event_logger import AlertEventLogger
 from backend.app.camera.base import FramePacket
 from backend.app.camera.frame_quality import (
@@ -463,6 +464,7 @@ class LocalMonitoringService:
         initial_profile: Optional[DriverBehaviourProfile] = None,
         face_loss_grace_ms: float = 1000.0,
         landmarker_grace_timeout_sec: Optional[float] = None,
+        alert_unit: Optional[Esp32Controller] = None,
     ) -> None:
         self.config = config or LocalMonitoringConfig()
         self.store = store or profile_store
@@ -557,6 +559,11 @@ class LocalMonitoringService:
         self._latest_telemetry: Optional[ProcessedTelemetrySnapshot] = None
         self._frames_processed: int = 0
         self._session_aggregates = SessionAggregateAccumulator()
+
+        # Optional ESP32 alert unit. Started last, so a failed start-up leaves no thread behind.
+        self._alert_unit = alert_unit
+        if self._alert_unit is not None:
+            self._alert_unit.start()
 
     def _load_initial_profile(
         self,
@@ -836,6 +843,8 @@ class LocalMonitoringService:
         Silence alert audio when the live view is paused (frames then stop reaching the engine).
         The continuous CRITICAL siren would otherwise keep looping with nothing to stop it.
         """
+        if self._alert_unit is not None:
+            self._alert_unit.standby()
         engine = getattr(self, "_audio_engine", None)
         if engine is None:
             return
@@ -899,6 +908,81 @@ class LocalMonitoringService:
     def reset_session_aggregates(self) -> None:
         """Reset per-session aggregate counters."""
         self._session_aggregates.reset()
+
+    def _update_alert_unit(
+        self, timestamp_ms: float, assessment: DrowsinessAssessment, features: DriverFeatures, is_mirrored: bool
+    ) -> None:
+        """Send the newest result to the ESP32 and apply any button presses it reported."""
+        if self._alert_unit is None:
+            return
+        alert_state = self.alert_manager.current_state
+        unit_state = choose_unit_state(assessment.operational_state, assessment.state, alert_state)
+        zone = features.head_pose.zone
+        if self.is_calibrating:
+            unit_state, zone = UnitState.STANDBY, self.calibration_session.current_step.zone  # where to look
+        elif unit_state == UnitState.STANDBY:
+            zone = PoseZone.UNKNOWN
+        self._alert_unit.publish(
+            unit_state,
+            perclos_pct=features.perclos.effective_perclos_pct,
+            pose_zone=zone.value,
+        )
+        for reaction_ms in self._alert_unit.take_reaction_times():
+            # Quiets the sound only. The detected danger is never reset by a button press.
+            logger.info("Driver pressed the alarm button after %d ms.", reaction_ms)
+            if self.alert_dispatcher is not None:
+                self.alert_dispatcher.acknowledge(timestamp_ms)
+                self.alert_dispatcher.event_logger.log_event(
+                    timestamp_ms=timestamp_ms,
+                    previous_state=alert_state.value,
+                    new_state=alert_state.value,
+                    severity=alert_state.severity,
+                    reason_code="DRIVER_ACKNOWLEDGED",
+                    reason_message=f"Driver pressed the alarm button after {reaction_ms} ms.",
+                    audio_enabled=self.alert_dispatcher.is_audio_enabled,
+                    details={"reaction_ms": reaction_ms},
+                )
+
+        for _ in range(self._alert_unit.take_false_alarm_presses()):
+            self._log_false_alarm(timestamp_ms)
+        if self._alert_unit.take_calibration_request():
+            self._toggle_calibration(timestamp_ms, unit_state, is_mirrored)
+
+    def _toggle_calibration(self, timestamp_ms: float, unit_state: UnitState, is_mirrored: bool) -> None:
+        """Start or cancel calibration from the ESP32 button. Refused during an alarm."""
+        if self.is_calibrating:
+            self.cancel_calibration()
+            reason = "Cancelled by driver"
+            self._pending_calibration_outcome = (None, f"CALIBRATION FAILED: {reason}", reason)
+            logger.info("Calibration cancelled from the alert unit.")
+        elif unit_state in (UnitState.WARNING, UnitState.CRITICAL):
+            logger.warning("Calibration button ignored: an alarm is active.")
+        else:
+            self.start_calibration(timestamp_ms=timestamp_ms, is_mirrored=is_mirrored)
+
+    def _log_false_alarm(self, timestamp_ms: float) -> None:
+        """Record that the driver marked the newest alert as wrong. Detection is not changed."""
+        alerts = (t for t in reversed(self.alert_manager.history) if t.new_state != AlertState.NORMAL)
+        alert = next((t for t in alerts if not t.is_recovery), None)  # skip steps down from an alert
+        if alert is None:
+            return
+        logger.info("Driver marked %s (%s) as a false alarm.", alert.new_state.value, alert.reason_code)
+        if self.alert_dispatcher is not None:
+            current = self.alert_manager.current_state
+            self.alert_dispatcher.event_logger.log_event(
+                timestamp_ms=timestamp_ms,
+                previous_state=current.value,
+                new_state=current.value,
+                severity=current.severity,
+                reason_code="DRIVER_MARKED_FALSE_ALARM",
+                reason_message="Driver marked the alert as a false alarm.",
+                audio_enabled=self.alert_dispatcher.is_audio_enabled,
+                details={
+                    "alert_state": alert.new_state.value,
+                    "alert_reason_code": alert.reason_code,
+                    "alert_timestamp_ms": alert.timestamp_ms,
+                },
+            )
 
     def _check_calibration_fit(
         self,
@@ -1078,6 +1162,7 @@ class LocalMonitoringService:
 
         # 7. Alert state manager & optional local dispatcher
         transition = self.alert_manager.update(assessment)
+        self._update_alert_unit(timestamp_ms, assessment, features, is_mirrored=mir)
         if self.alert_dispatcher is not None:
             self.alert_dispatcher.dispatch(
                 transition=transition,
@@ -1193,6 +1278,8 @@ class LocalMonitoringService:
 
     def close(self) -> None:
         """Cleanly stop background workers and release native resources."""
+        if self._alert_unit is not None:
+            self._alert_unit.stop()
         if self.shadow_worker is not None:
             self.shadow_worker.stop()
         if self.alert_dispatcher is not None:

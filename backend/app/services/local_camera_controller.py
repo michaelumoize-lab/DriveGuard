@@ -25,8 +25,10 @@ import numpy as np
 from backend.app.ai.profile_adapter import dto_to_profile, profile_to_dto
 from backend.app.ai.severity import severity_score_for_state
 from backend.app.alerts.alert_state import AlertState, resolve_monitoring_state
+from backend.app.alerts.esp32_controller import Esp32Controller
 from backend.app.camera.base import BaseCamera
 from backend.app.camera.camera_manager import create_camera, discover_local_devices
+from backend.app.core.config import settings
 from backend.app.intelligence.reason_codes import OperationalState
 from backend.app.schemas.profile import DriverProfileDTO
 from backend.app.services.local_db import LocalDB, local_db
@@ -248,6 +250,7 @@ class LocalCameraController:
                         enable_event_logging=False,
                         auto_load_profile=True,
                         persist_calibration_to_store=True,
+                        alert_unit=Esp32Controller(settings.ALERT_UNIT_PORT) if settings.ALERT_UNIT_PORT else None,
                     )
             except Exception as exc:
                 try:

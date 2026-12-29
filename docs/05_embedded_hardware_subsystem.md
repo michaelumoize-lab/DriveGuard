@@ -3,10 +3,10 @@
 **Project:** DriveGuard  
 **Author:** Michael Umoize (Computer Engineering)  
 **Component:** Embedded Microcontroller, Closed-Loop Human-in-the-Loop (HITL) Actuators, and In-Cabin Telemetry  
-**Implementation Status:** **PLANNED (Design Specification — Not Yet Built)**
+**Implementation Status:** **IN PROGRESS (firmware and laptop link written, not yet run on hardware)**
 
 > [!IMPORTANT]
-> **Truthfulness & Scope Notice:** No physical ESP32 firmware, serial controller (`pyserial`), or breadboard hardware exists in the repository yet. `/dashboard/hardware` in the Next.js dashboard is a **browser-only simulation** of this protocol for academic visualization. All electrical current/power figures in Section 3.7 are **datasheet design estimates**, not measured bench results.
+> **Truthfulness & Scope Notice:** The ESP32 firmware is in `firmware/driveguard_alert_unit/`. Its logic is tested on a computer (`firmware/tests/`), but it has not yet been run on the board. The laptop side is `backend/app/alerts/esp32_controller.py`, tested against a simulated board. It is off by default (`ALERT_UNIT_PORT`, or `--alert-unit` on the desktop launchers). The buzzer and the optional extensions are still planned. `/dashboard/hardware` in the Next.js dashboard is a **browser-only simulation** of this protocol for academic visualization. All electrical current/power figures in Section 3.7 are **datasheet design estimates**, not measured bench results.
 
 ---
 
@@ -16,7 +16,7 @@ In commercial automotive engineering (e.g., Euro NCAP DMS compliance, ISO 26262 
 
 To satisfy the rigorous requirements of an accredited **Computer Engineering (CpE)** curriculum, **DriveGuard** is designed to extend its on-device computer vision pipeline into a **cyber-physical safety system**.
 
-A dedicated secondary microcontroller unit (**ESP32-WROOM-32**) acts as a **real-time safety co-processor**, communicating with the host Python engine over a full-duplex USB-UART serial link. The **core build** drives a multi-modal Human-Machine Interface (HMI)—combining visual (**0.96" SSD1306 OLED** + **4-pin Common-Cathode RGB Status LED**) and acoustic (**Passive Piezo Buzzer** via hardware LEDC PWM) warnings—while closing the control loop through a physical **Driver Acknowledge / Alarm-Stop Button** with reaction-time measurement and unacknowledged escalation. **Haptic vibration (DRV2605L + LRA/ERM)** and **electrical power profiling (INA219)** are specified as modular **optional I²C extensions** on the same bus.
+A dedicated secondary microcontroller unit (**ESP32-WROOM-32**) acts as a **real-time safety co-processor**, communicating with the host Python engine over a full-duplex USB-UART serial link. The **core build** drives a multi-modal Human-Machine Interface (HMI)—combining visual (**0.96" SSD1306 OLED** + **WS2812 RGB Status LED**) and acoustic (**Passive Piezo Buzzer** via hardware LEDC PWM) warnings—while closing the control loop through a physical **Driver Acknowledge / Alarm-Stop Button** with reaction-time measurement and unacknowledged escalation. **Haptic vibration (DRV2605L + LRA/ERM)** and **electrical power profiling (INA219)** are specified as modular **optional I²C extensions** on the same bus.
 
 ```mermaid
 flowchart TD
@@ -53,9 +53,9 @@ flowchart TD
     end
 
     subgraph CoreGPIO ["Core Direct Microcontroller I/O"]
-        BUZZ["Passive Piezo Buzzer\n(GPIO 25 — LEDC Hardware PWM)"]
-        RGB["4-Pin Common-Cathode RGB LED\n(GPIO 26/27/33 + 3x 220 Ohm)"]
-        BTN["Driver Acknowledge / Alarm-Stop Button\n(GPIO 14 — INPUT_PULLUP ISR)"]
+        BUZZ["Passive Piezo Buzzer\n(GPIO 33 — LEDC Hardware PWM)"]
+        RGB["WS2812 RGB LED Module\n(GPIO 13, one data wire)"]
+        BTN["Driver Acknowledge / Alarm-Stop Button\n(GPIO 25 — INPUT_PULLUP)"]
     end
 
     subgraph OptionalI2C ["Optional Plug-In I2C Extensions (Shared GPIO 21 / 22)"]
@@ -72,7 +72,7 @@ flowchart TD
     FSM --> RGB
     FSM -.-> DRV
     FSM -.-> INA
-    BTN -->|"Falling-Edge ISR (40 ms Debounce)"| TIMER
+    BTN -->|"Press (40 ms Debounce)"| TIMER
     BUZZ -.->|"Graded Acoustic Tones / Siren"| DRIVER
     RGB -.->|"Peripheral Color Status"| DRIVER
     OLED -.->|"Line-of-Sight Mini-HUD"| DRIVER
@@ -90,18 +90,22 @@ All components operate on standard 3.3 V logic (with optional 5 V transistor sta
 
 | # | Component | Model / Part | Bus / Interface | Hardware Address / Pin | Primary Functional Role in DriveGuard |
 | :-: | :--- | :--- | :--- | :--- | :--- |
-| **1** | **Safety Co-Processor** | ESP32-WROOM-32 DevKit | USB-UART (`UART0`) | USB Serial (115200 baud, 8-N-1) | Binary packet parsing, real-time alert FSM, 500 ms hardware watchdog supervision, LEDC PWM generation, and bidirectional heartbeat/ACK. |
+| **1** | **Safety Co-Processor** | ESP32-WROOM-32 DevKit | USB-UART (`UART0`) | USB Serial (115200 baud, 8-N-1) | Binary packet parsing, real-time alert FSM, 500 ms hardware watchdog supervision, buzzer PWM, WS2812 control, and bidirectional heartbeat/ACK. |
 | **2** | **In-Cabin Mini-HUD** | 0.96" Monochrome SSD1306 OLED (128×64) | I²C Bus | `0x3C` (`SDA=GPIO 21`, `SCL=GPIO 22`) | Line-of-sight peripheral dashboard displaying live alert state, PERCLOS bar gauge, gaze zone badge, link FPS, and fault/ACK messages. |
-| **3** | **Graded Acoustic Alarm** | Passive Piezo Buzzer *(3.3 V module or 5 V piezo + 2N2222/BC547 NPN driver)* | Hardware Timer PWM | `GPIO 25` (`LEDC Ch 0`) | Generates distinct frequencies and sweeping sirens per alert severity (`ATTENTION`, `WARNING`, `CRITICAL`, `FAULT`, `ACK`) with zero OS audio latency. |
-| **4** | **Peripheral Status Light** | 4-Pin Common-Cathode RGB LED + 3× 220 Ω resistors | Hardware Timer PWM | `R=GPIO 26`, `G=GPIO 27`, `B=GPIO 33` (`LEDC Ch 1–3`) | Glance-free peripheral visual indicator mapping every vigilance, calibration, acknowledgement, and watchdog fault state to a distinct color and blink cadence. |
-| **5** | **Driver Acknowledge / Alarm-Stop Button** | Momentary Tactile Push Button | Digital GPIO (Interrupt) | `GPIO 14` (`INPUT_PULLUP` to `GND`) | Closes the control loop: silences the **current** alarm episode on press, measures driver reaction time ($t_{\text{reaction}}$ in ms), and sends an ACK frame back to the host. |
+| **3** | **Graded Acoustic Alarm** | Passive Piezo Buzzer *(3.3 V module or 5 V piezo + 2N2222/BC547 NPN driver)* | Hardware Timer PWM | `GPIO 33` (`LEDC Ch 0`) | Generates distinct frequencies and sweeping sirens per alert severity (`ATTENTION`, `WARNING`, `CRITICAL`, `FAULT`, `ACK`) with zero OS audio latency. |
+| **4** | **Peripheral Status Light** | WS2812 RGB LED module (5V, DI, GND) | One-wire data (800 kHz) | `DI=GPIO 13` | Glance-free peripheral visual indicator mapping every vigilance, calibration, acknowledgement, and watchdog fault state to a distinct color and blink cadence. |
+| **5** | **Driver Acknowledge / Alarm-Stop Button** | Momentary Tactile Push Button | Digital GPIO (polled every ~1 ms) | `GPIO 25` (`INPUT_PULLUP` to `GND`) | Closes the control loop: silences the **current** alarm episode on press, measures driver reaction time ($t_{\text{reaction}}$ in ms), and sends an ACK frame back to the host. |
+| **6** | **False Alarm Button** | Momentary Tactile Push Button | Digital GPIO (polled every ~1 ms) | `GPIO 26` (`INPUT_PULLUP` to `GND`) | Lets the driver mark an alert as wrong, for the evaluation data. It never silences an alarm or changes detection. |
+| **7** | **Calibrate Button** | Momentary Tactile Push Button | Digital GPIO (polled every ~1 ms) | `GPIO 27` (`INPUT_PULLUP` to `GND`) | Held for 3 s to start calibration, or to cancel it. Refused during an alarm, because calibration pauses drowsiness alerts. The OLED shows where to look. |
+| **8** | **Connection Light** | Blue LED + series resistor | Digital GPIO | `GPIO 18` | Steady while the laptop is connected, blinking while it is not. |
+| **9** | **"Press Now" Light** | White LED + series resistor | Digital GPIO | `GPIO 19` | On while an alarm is waiting for the acknowledge button. |
 
 ### 2.2 Optional Hardware Extensions (Plug-In I²C Modules)
 
 | # | Component | Model / IC | Bus / Interface | Hardware Address / Pin | Optional Role in DriveGuard |
 | :-: | :--- | :--- | :--- | :--- | :--- |
-| **6** | **Haptic Controller & Motor** *(Optional)* | Texas Instruments DRV2605L + LRA Coin (or 10 mm ERM Disc) | I²C Bus | `0x5A` (shared `GPIO 21/22`) | Somatosensory steering-wheel/seat-pad vibration pulses for noisy cabin environments; auto-detected at boot via I²C probe. |
-| **7** | **Energy Profiler** *(Optional)* | Texas Instruments INA219 | I²C Bus | `0x40` (shared `GPIO 21/22`) | High-side current and voltage sensing ($0.1\ \Omega$ shunt) for empirical thesis power-draw curves across vigilance states; auto-detected at boot. |
+| **10** | **Haptic Controller & Motor** *(Optional)* | Texas Instruments DRV2605L + LRA Coin (or 10 mm ERM Disc) | I²C Bus | `0x5A` (shared `GPIO 21/22`) | Somatosensory steering-wheel/seat-pad vibration pulses for noisy cabin environments; auto-detected at boot via I²C probe. |
+| **11** | **Energy Profiler** *(Optional)* | Texas Instruments INA219 | I²C Bus | `0x40` (shared `GPIO 21/22`) | High-side current and voltage sensing ($0.1\ \Omega$ shunt) for empirical thesis power-draw curves across vigilance states; auto-detected at boot. |
 
 ---
 
@@ -112,11 +116,9 @@ All components operate on standard 3.3 V logic (with optional 5 V transistor sta
 * **Non-Blocking Interrupt Architecture:**
   * **UART Reception:** Ring-buffered byte ingestion over USB-UART (`115200 baud, 8-N-1`) to prevent frame drops during telemetry streaming.
   * **Hardware Watchdog Supervisor (WDT):** A 500 ms timer resets on every valid Host → MCU telemetry packet. If the host freezes, crashes, or stops transmitting for > 500 ms, the MCU transitions to `SYSTEM_FAULT` (distinct fault tone, magenta/red RGB alert, and OLED `"HOST LINK LOST"` banner).
-* **Firmware Task Breakdown:**
-  * `Task_TelemetryIO` (High Priority): Validates incoming XOR checksums, unpacks Host → MCU frames, and transmits periodic (250 ms) + event-driven MCU → Host heartbeat/ACK frames.
-  * `Task_SafetyFSM` (High Priority): Manages alert state transitions, acknowledge-button silencing, and 3.0 s unacknowledged escalation.
-  * `Task_Actuation` (Medium Priority): Drives `LEDC` PWM channels for the passive buzzer and RGB LED (plus optional I²C DRV2605L waveforms if detected).
-  * `Task_OLED_Refresh` (Low Priority, ~15–20 Hz): Renders the SSD1306 display buffer (plus optional INA219 readout if detected) without blocking actuator response time.
+* **Firmware Structure:**
+  * `loop()` (core 1, about every 1 ms): reads laptop messages, checks the link timeout, reads the button, updates the light and buzzer, and sends replies (every 250 ms and on every change).
+  * `screenTask` (core 0, low priority, up to about 15 Hz): redraws the OLED from a copy of the state, so a slow redraw cannot delay an alarm. If the OLED stops answering, for example after the ESP32 restarts in the middle of a screen update, the task frees the I²C bus and reconnects every second.
 
 ### 3.2 Passive Piezo Buzzer & Hardware LEDC PWM
 * **Why Passive Instead of Active?** DriveGuard uses a 4-tier severity model (`NORMAL`, `ATTENTION`, `WARNING`, `CRITICAL`) plus `SYSTEM_FAULT` and `ACK`. An active buzzer has a single fixed pitch and can only vary cadence. A **passive piezo buzzer** driven by ESP32 hardware `LEDC` PWM produces unmistakable frequency-graded warnings with zero CPU blocking and the same single-pin cost.
@@ -129,9 +131,10 @@ All components operate on standard 3.3 V logic (with optional 5 V transistor sta
   * `CRITICAL_ESCALATED` *(unacknowledged > 3.0 s)*: Maximum-duty rapid high-pitch siren ($3.5\text{ kHz} \leftrightarrow 4.2\text{ kHz}$).
   * `SYSTEM_FAULT` *(500 ms watchdog timeout)*: Distinct slow low-tone diagnostic beep ($1.0\text{ kHz}$, 200 ms every 1.5 s).
 
-### 3.3 4-Pin Common-Cathode RGB Status LED
+### 3.3 WS2812 RGB Status LED
 * **Ergonomic Purpose:** Provides zero-cognitive-load peripheral visual status without requiring the driver to read small OLED text.
-* **Wiring:** Common cathode (`-`) connected directly to `GND`; Red (`GPIO 26`), Green (`GPIO 27`), and Blue (`GPIO 33`) anodes each connected through an individual **220 Ω current-limiting resistor** (~5–7 mA per channel at 3.3 V, well within ESP32 GPIO limits).
+* **Wiring:** `5V` to `VIN`, `GND` to `GND`, and `DI` to `GPIO 13`. The module has its own driver chip and needs no external resistors. If the 3.3 V data signal is unreliable with 5 V power, power the module from `3V3`.
+* **Flash Limit:** All flashing stays below 3 times a second, the usual photosensitivity limit.
 * **State-to-Color Mapping:**
 
 | System State | RGB Color & Pattern | Operational Meaning |
@@ -141,7 +144,7 @@ All components operate on standard 3.3 V logic (with optional 5 V transistor sta
 | `DEGRADED` *(poor light / face lost)* | **Slow-Blink Cyan** | Vision sensor degraded (`INSUFFICIENT_DATA`) |
 | `ATTENTION` | **Slow-Blink Amber (R+G)** | Early fatigue cue (closure ≥ 0.5 s, single yawn) |
 | `WARNING` | **Fast-Blink Red** | Elevated fatigue (PERCLOS, prolonged blinks, persistent distraction) |
-| `CRITICAL` | **Rapid Red Strobe** | Urgent hazard (microsleep ≥ 1.5 s, nodding microsleep) |
+| `CRITICAL` | **Faster-Blink Red** (solid red once escalated) | Urgent hazard (microsleep ≥ 1.5 s, nodding microsleep) |
 | `SYSTEM_FAULT` | **Alternating Magenta / Red** | 500 ms UART watchdog expired (host stopped / link broken) |
 | `DRIVER_ACK` | **Brief White Flash (150 ms)** | Visual confirmation that alarm-stop button press was registered |
 
@@ -159,12 +162,12 @@ All components operate on standard 3.3 V logic (with optional 5 V transistor sta
   *(When the optional INA219 module is present at `0x40`, the footer can cycle or display live power draw in mW.)*
 
 ### 3.5 Human-in-the-Loop (HITL) Driver Acknowledge / Alarm-Stop Button
-* **Hardware:** Momentary tactile switch wired between `GPIO 14` (`INPUT_PULLUP`) and `GND`, triggering a falling-edge interrupt with 40 ms debounce.
+* **Hardware:** Momentary tactile switch wired between `GPIO 25` (`INPUT_PULLUP`) and `GND`, read about every 1 ms with a 40 ms debounce. Buttons must not use GPIO 34, 35, 36 or 39: those pins have no internal pull-up. The reaction time uses the start of the press, not the end of the debounce.
 * **Closed-Loop Control & Safety Rules:**
-  1. **Reaction-Time Chronometry ($t_{\text{reaction}}$):** The millisecond `WARNING` or `CRITICAL` begins, the MCU latches a microsecond timer (`esp_timer_get_time()`).
-  2. **Immediate Alarm Stoppage (Episode-Scoped):** Pressing the button immediately silences the passive buzzer (and optional haptics), flashes the RGB LED white for 150 ms, computes $t_{\text{reaction}}$ (ms), and transmits an immediate **MCU → Host ACK frame** (`0xBB ... 0x55`) so the Python backend logs the acknowledgement, triggers `AlertStateManager.force_recovery()` where safe, and silences laptop audio.
+  1. **Reaction-Time Chronometry ($t_{\text{reaction}}$):** The millisecond `WARNING` or `CRITICAL` begins, the MCU records the start time (`millis()`).
+  2. **Immediate Alarm Stoppage (Episode-Scoped):** Pressing the button immediately silences the passive buzzer (and optional haptics), flashes the RGB LED white for 150 ms, computes $t_{\text{reaction}}$ (ms), and transmits an immediate **MCU → Host ACK frame** (`0xBB ... 0x55`) so the Python backend logs the acknowledgement and silences its own laptop audio for the same 2.0 s. The detected danger is never reset by a button press.
   3. **No Permanent Mute (Safety Floor):** The button silences **only the active alarm episode** (with a brief 2.0 s re-arm grace window). It **never** disables monitoring or permanently mutes future alarms. If the host still reports an active hazard (e.g., eyes still closed or driver nods off again), the alarm automatically re-triggers.
-  4. **Unacknowledged Escalation (> 3.0 s):** If a `WARNING` or `CRITICAL` alert is **not** acknowledged within **3.0 seconds**, the MCU sets the `ESCALATED_UNACK` flag, switches the buzzer to maximum-urgency siren cadence with continuous red strobe, and reports the escalation back to the host.
+  4. **Unacknowledged Escalation (> 3.0 s):** If a `WARNING` or `CRITICAL` alert is **not** acknowledged within **3.0 seconds**, the MCU sets the `ESCALATED_UNACK` flag, switches the buzzer to maximum-urgency siren cadence with a solid red light, and reports the escalation back to the host.
 
 ### 3.6 Optional Extension: DRV2605L & LRA/ERM Haptic Actuator
 * Connected on the shared I²C bus (`0x5A`). Probed once at boot; if absent, firmware runs cleanly in core audio+visual mode with zero errors.
@@ -195,6 +198,10 @@ Rather than verbose JSON strings, host and MCU exchange packed, fixed-size **8-B
 +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 ```
 
+The laptop sends every 100 ms, and at once when the state changes. This is separate from the camera rate, because the engine accepts frames up to 1500 ms apart. If detection produces no result for longer than 1500 ms, sending stops and the ESP32 reports a lost link.
+
+The state follows the **live** danger. `AlertStateManager` keeps an alert on for a while after the driver recovers; during that time the ESP32 shows `ATTENTION`, not an alarm. If the face is lost during an alarm, the alarm continues.
+
 1. **Magic (`0xAA`, 1 byte):** Host-to-MCU frame start delimiter.
 2. **Alert State (`uint8`, 1 byte)** — aligned with DriveGuard's `AlertStateManager` & operational states:
    * `0x00`: `NORMAL` (monitoring active, attentive)
@@ -204,7 +211,7 @@ Rather than verbose JSON strings, host and MCU exchange packed, fixed-size **8-B
    * `0x04`: `CALIBRATING` / `STANDBY` (uncalibrated or calibration in progress)
    * `0x05`: `DEGRADED` (`INSUFFICIENT_DATA`: poor lighting, blur, or face lost)
 3. **PERCLOS (`uint8`, 1 byte):** Rolling 60 s P80 PERCLOS percentage (`0..100`; `255` = unobserved/unreliable).
-4. **Gaze Zone (`uint8`, 1 byte):** `0x00` `CENTER` | `0x01` `LEFT_MIRROR` | `0x02` `RIGHT_MIRROR` | `0x03` `DASHBOARD` | `0x04` `OUT_OF_BOUNDS` / `UNKNOWN`.
+4. **Gaze Zone (`uint8`, 1 byte):** `0x00` `CENTER` | `0x01` `LEFT_MIRROR` | `0x02` `RIGHT_MIRROR` | `0x03` `DASHBOARD` | `0x04` `OUT_OF_BOUNDS` / `UNKNOWN`. In state `0x04` this is the zone the driver should look at during calibration; `0x04` means not calibrating.
 5. **Host Frame Rate (`uint8`, 1 byte):** Current vision loop FPS (`0..60`).
 6. **Heartbeat Sequence (`uint8`, 1 byte):** Rolling counter (`0..255`) incremented on every transmitted packet.
 7. **Checksum (`uint8`, 1 byte):** XOR of bytes 1 through 5 (`b[1] ^ b[2] ^ b[3] ^ b[4] ^ b[5]`).
@@ -230,6 +237,8 @@ Rather than verbose JSON strings, host and MCU exchange packed, fixed-size **8-B
    * Bit 3 (`0x08`): `EPISODE_SILENCED` — Current alarm episode is silenced by driver ACK.
    * Bit 4 (`0x10`): `HAPTICS_PRESENT` — Optional DRV2605L detected on I²C.
    * Bit 5 (`0x20`): `INA219_PRESENT` — Optional INA219 detected on I²C.
+   * Bit 6 (`0x40`): `FALSE_ALARM` — Driver marked the current or most recent alert as wrong (once per alert, up to 10 s after it ends). The host logs `DRIVER_MARKED_FALSE_ALARM` with the alert's level, reason and time.
+   * Bit 7 (`0x80`): `CALIBRATE` — Calibrate button held for 3 s. The host starts or cancels calibration, and ignores requests older than 1 s so one made while paused has no later effect.
 3. **ReactionTime_ms (`uint16` big-endian, 2 bytes):** Measured driver reaction time in milliseconds (`0..65535`; `0` when no new ACK).
 4. **MCU Alert State (`uint8`, 1 byte):** Current state active on the MCU FSM (`0x00`..`0x05`, `0xFF` = `SYSTEM_FAULT`).
 5. **Heartbeat Sequence (`uint8`, 1 byte):** Rolling MCU counter (`0..255`).
@@ -240,10 +249,10 @@ Rather than verbose JSON strings, host and MCU exchange packed, fixed-size **8-B
 
 | Failure Scenario | Required System Behaviour |
 | :--- | :--- |
-| **Host laptop freezes / AI loop stalls > 500 ms** | ESP32 watchdog expires → enters `SYSTEM_FAULT` → alternating magenta/red RGB LED, slow 1.0 kHz diagnostic beep, OLED displays `"HOST LINK LOST"`. Automatically recovers once valid host heartbeats resume. |
-| **USB cable unplugged / ESP32 loses power** | Python `esp32_controller.py` catches `SerialException` inside its dedicated background thread without blocking or crashing the vision loop. **Laptop audio warnings remain active**, HUD & dashboard show `"HARDWARE OFFLINE"`, and a background reconnect watchdog retries every 2.0 s. |
+| **Laptop freezes or link silent > 500 ms; or no detection result for > 1500 ms** | ESP32 watchdog expires → enters `SYSTEM_FAULT` → alternating magenta/red RGB LED, slow 1.0 kHz diagnostic beep, OLED displays `"HOST LINK LOST"`. Automatically recovers once valid host heartbeats resume. |
+| **USB cable unplugged / ESP32 loses power** | Python `esp32_controller.py` catches `SerialException` inside its dedicated background thread without blocking or crashing the vision loop. **Laptop audio warnings remain active**, the console logs that the unit is offline, and the thread retries every 2.0 s. *(A `"HARDWARE OFFLINE"` label on the HUD and dashboard is planned.)* |
 | **Corrupted UART bytes / framing glitch** | Frames failing `Magic`, `Footer`, or `XOR Checksum` are silently discarded and counted; state holds safely until next valid frame or watchdog timeout. |
-| **Driver does not acknowledge alarm (> 3.0 s)** | ESP32 escalates to maximum siren + rapid red strobe and sets `ESCALATED_UNACK` in the MCU → Host packet so the host logs an unacknowledged emergency event. |
+| **Driver does not acknowledge alarm (> 3.0 s)** | ESP32 escalates to maximum siren + solid red light and sets `ESCALATED_UNACK` in the MCU → Host packet so the host logs an unacknowledged emergency event. |
 
 ---
 
@@ -261,15 +270,17 @@ Rather than verbose JSON strings, host and MCU exchange packed, fixed-size **8-B
                     | [GPIO 21 / SDA] -|---|---+                |
                     | [GPIO 22 / SCL] -|---|---|---+            |
                     |                  |   |   |   |            |
-                    | [GPIO 25] -------|---|---|---|---|---> Passive Piezo Buzzer [+] (via 3-pin module
+                    | [GPIO 33] -------|---|---|---|---|---> Passive Piezo Buzzer [+] (via 3-pin module
                     |                  |   |   |   |         or NPN 2N2222 driver on 5V rail) -> GND
                     |                  |   |   |   |            |
-                    | [GPIO 26] ---[220R]--|---|---|-------> [R] |
-                    | [GPIO 27] ---[220R]--|---|---|-------> [G] | 4-Pin Common-Cathode RGB LED
-                    | [GPIO 33] ---[220R]--|---|---|-------> [B] | [Cathode -] -> GND
+                    | [GPIO 13] -------|---|---|---|---|---> [DI]  WS2812 RGB LED module
+                    | [VIN / 5V] ------|---|---|---|---|---> [5V]  ([GND] -> GND)
                     |                  |   |   |   |            |
-                    | [GPIO 14] -------|---|---|---|---|---> Tactile Ack/Stop Button -> GND
-                    |  (INPUT_PULLUP)  |   |   |   |         (Falling-Edge ISR, 40 ms debounce)
+                    | [GPIO 25] -------|---|---|---|---|---> Ack/Stop Button -> GND (INPUT_PULLUP)
+                    | [GPIO 26] -------|---|---|---|---|---> False Alarm Button -> GND (INPUT_PULLUP)
+                    | [GPIO 27] -------|---|---|---|---|---> Calibrate Button -> GND (INPUT_PULLUP)
+                    | [GPIO 18] --[R]--|---|---|---|---|---> Blue LED (connection) -> GND
+                    | [GPIO 19] --[R]--|---|---|---|---|---> White LED (press now) -> GND
                     +------------------|---|---|---|------------+
                                        |   |   |   |
         +=== CORE I2C =================+===+===+===+===+
