@@ -24,7 +24,7 @@ FIT_TIMEOUT_MS = 60_000.0
 FIT_MAX_FRAME_CREDIT_MS = 250.0
 # Below the yawn hold level (0.45): a widely open mouth already narrows the eyes.
 FIT_MAX_MAR = 0.35
-# Open eyes less than 15 % above the closure limit: ordinary narrowing reads as closed. On 35 replayed
+# Open eyes less than 15 % above the original closure line (before CLOSURE_LINE_SCALE). On 35 replayed
 # YawDD clips (11 people) this marked 3 badly fitting clips; normal driving stayed at 1.26 or higher.
 FIT_TOO_CLOSE_RATIO = 1.15
 # Open eyes over 30 % above the calibrated level: a real closure may stay above the limit.
@@ -103,7 +103,7 @@ class CalibrationFitChecker:
         """
         Add one frame. ``ear`` is the uncompensated weighted EAR, as used during calibration.
 
-        ``reference`` is the profile's CENTER (closure limit, open-eye EAR), or None while there is
+        ``reference`` is the profile's CENTER (original closure line, open-eye EAR), or None while there is
         no usable profile or a calibration is running. A changed reference restarts the check.
         Returns None when there is nothing to check.
         """

@@ -79,7 +79,8 @@ MediaPipe supplies face landmarks and a head transformation matrix. It does not 
   $$\text{MAD}_z = \text{median}\left(\left|\text{EAR}_i - \text{median}(\text{EAR}_z)\right|\right)$$
   $$\sigma_z = \max(1.4826 \cdot \text{MAD}_z,\ 0.015)$$
   The eye-closure threshold is:
-  $$T_z = \text{clip}\left(\min\left(0.76 \cdot \text{median}(\text{EAR}_z),\ \text{median}(\text{EAR}_z) - 2.3\,\sigma_z\right),\ 0.12,\ 0.22\right)$$
+  $$T_z = \max\left(0.12,\ 0.85 \cdot \text{clip}\left(\min\left(0.76 \cdot \text{median}(\text{EAR}_z),\ \text{median}(\text{EAR}_z) - 2.3\,\sigma_z\right),\ 0.12,\ 0.22\right)\right)$$
+  The factor 0.85 was added on 30 December 2026 to reduce false alarms from narrowed eyes ([change record](evaluation/CLOSURE_LINE_CHANGE.md)).
 * **Safety checks:** An infeasible baseline is rejected, and the active threshold cannot change in the middle of a blink. Until calibration is complete, the system reports `CALIBRATION_REQUIRED`, not `NORMAL`.
 * **Where it is in the code:** `backend/app/features/profile_validation.py` and `frontend/lib/ai/pdbp-calibration.ts`.
 * **Evidence so far:** The formula is checked by automated tests and the parity harness. Its effect on real false alarms is **not yet established** (Section 3.2).

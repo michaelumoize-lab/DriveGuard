@@ -33,6 +33,7 @@ from backend.app.ai.pdbp_calibration import (
     ZoneBaseline,
 )
 from backend.app.ai.profile_adapter import dto_to_profile, profile_to_dto
+from backend.app.features import profile_validation
 from backend.app.features.blink_detector import (
     BlinkState,
 )
@@ -49,6 +50,7 @@ from backend.app.features.head_pose import (
 from backend.app.features.mar import (
     MOUTH_VERTICAL_PAIRS,
 )
+from backend.app.features.profile_validation import CLOSURE_LINE_SCALE
 from backend.app.intelligence.temporal_analyzer import TemporalAnalyzer
 from backend.app.services.profile_store import profile_store
 from backend.app.vision.face_landmarker import (
@@ -293,17 +295,19 @@ def test_calibrated_feasible_profile_activates_personalized_thresholds() -> None
     assert extractor.is_profile_feasible is True
 
     # PDBP formulas for m=0.280, mad=0.018:
-    # c = clip(min(0.28*0.76, 0.28 - 2.3*0.018), 0.12, 0.22) = clip(min(0.2128, 0.2386), 0.12, 0.22) = 0.2128
-    # r = min(0.30, max(0.2128 + 0.025, min(0.28*0.82, 0.28 - 0.015))) = 0.2378
-    assert math.isclose(extractor.active_closure_threshold, 0.2128, abs_tol=1e-4)
-    assert math.isclose(extractor.active_reopening_threshold, 0.2378, abs_tol=1e-4)
+    # c0 = clip(min(0.28*0.76, 0.28 - 2.3*0.018), 0.12, 0.22) = clip(min(0.2128, 0.2386), 0.12, 0.22) = 0.2128
+    # r0 = min(0.30, max(0.2128 + 0.025, min(0.28*0.82, 0.28 - 0.015))) = 0.2378, so the gap is 0.025
+    # c = c0 * CLOSURE_LINE_SCALE, r = c + 0.025
+    expected_c = 0.2128 * CLOSURE_LINE_SCALE
+    assert math.isclose(extractor.active_closure_threshold, expected_c, abs_tol=1e-4)
+    assert math.isclose(extractor.active_reopening_threshold, expected_c + 0.025, abs_tol=1e-4)
 
     # Open-eye frame (EAR ~ 0.35 > closure)
     lms_open = build_synthetic_landmarks(ear_val=0.35)
     features_open = extractor.extract(make_landmark_result(lms_open, timestamp_ms=1000.0))
     assert features_open.ear.is_valid is True
     assert features_open.ear.is_closed is False
-    assert math.isclose(features_open.ear.closure_threshold, 0.2128, abs_tol=1e-4)
+    assert math.isclose(features_open.ear.closure_threshold, expected_c, abs_tol=1e-4)
 
     # Closed-eye frame (EAR ~ 0.05 < closure)
     lms_closed = build_synthetic_landmarks(ear_val=0.05)
@@ -389,7 +393,7 @@ def test_backfilled_peripheral_zone_fallback_to_center() -> None:
     assert features.head_pose.zone == PoseZone.LEFT_MIRROR
     assert features.ear.is_valid is True
     # Fell back to feasible CENTER thresholds
-    assert math.isclose(features.ear.closure_threshold, 0.2128, abs_tol=1e-4)
+    assert math.isclose(features.ear.closure_threshold, 0.2128 * CLOSURE_LINE_SCALE, abs_tol=1e-4)
 
 
 def test_peripheral_infeasible_falls_back_to_center() -> None:
@@ -414,7 +418,7 @@ def test_peripheral_infeasible_falls_back_to_center() -> None:
     assert features.head_pose.zone == PoseZone.LEFT_MIRROR
     assert features.ear.is_valid is True
     # Ocular stays active via CENTER fallback
-    assert math.isclose(features.ear.closure_threshold, 0.2128, abs_tol=1e-4)
+    assert math.isclose(features.ear.closure_threshold, 0.2128 * CLOSURE_LINE_SCALE, abs_tol=1e-4)
 
 
 def test_all_zones_feasible_per_zone_thresholds_applied() -> None:
@@ -458,25 +462,25 @@ def test_all_zones_feasible_per_zone_thresholds_applied() -> None:
 def test_closure_threshold_exact_pdbp_formula() -> None:
     """
     Verifies exact PDBP closure formula:
-    c = clip(min(m * 0.76, m - 2.3 * mad), 0.12, 0.22)
+    c = max(0.12, clip(min(m * 0.76, m - 2.3 * mad), 0.12, 0.22) * CLOSURE_LINE_SCALE)
     """
     # 1. Floor clipping: very low m produces c clamped to 0.12
     c_floor, _, _, _ = compute_zone_thresholds(0.130, 0.020)
     assert math.isclose(c_floor, 0.120, abs_tol=1e-5)
 
-    # 2. Ceiling clipping: high m produces c clamped to 0.22
+    # 2. Ceiling clipping: high m is clamped to 0.22 before scaling
     c_ceil, _, _, _ = compute_zone_thresholds(0.380, 0.010)
-    assert math.isclose(c_ceil, 0.220, abs_tol=1e-5)
+    assert math.isclose(c_ceil, 0.220 * CLOSURE_LINE_SCALE, abs_tol=1e-5)
 
     # 3. m * 0.76 wins when MAD is small
     # m = 0.250, mad = 0.010: m*0.76 = 0.190, m - 2.3*mad = 0.227 -> min = 0.190
     c_factor, _, _, _ = compute_zone_thresholds(0.250, 0.010)
-    assert math.isclose(c_factor, 0.190, abs_tol=1e-5)
+    assert math.isclose(c_factor, 0.190 * CLOSURE_LINE_SCALE, abs_tol=1e-5)
 
     # 4. m - 2.3 * mad wins when MAD is large
     # m = 0.250, mad = 0.030: m*0.76 = 0.190, m - 2.3*mad = 0.181 -> min = 0.181
     c_mad, _, _, _ = compute_zone_thresholds(0.250, 0.030)
-    assert math.isclose(c_mad, 0.181, abs_tol=1e-5)
+    assert math.isclose(c_mad, 0.181 * CLOSURE_LINE_SCALE, abs_tol=1e-5)
 
 
 def test_reopening_threshold_bounded_formula() -> None:
@@ -498,18 +502,44 @@ def test_reopening_threshold_bounded_formula() -> None:
 def test_feasibility_boundary_cases() -> None:
     """
     Verifies mathematical feasibility boundary:
-    m = 0.160 -> c = 0.1216 -> span = 0.0384 < 0.0400 (INFEASIBLE)
-    m = 0.170 -> c = 0.1292 -> span = 0.0408 >= 0.0400 (FEASIBLE)
+    m = 0.155 -> c = 0.12 (lower clamp) -> span = 0.035 < 0.040 (INFEASIBLE)
+    m = 0.170 -> c <= 0.1292 -> span >= 0.0408 (FEASIBLE)
     """
-    p_160 = make_mock_profile(center_ear=0.160, center_mad=0.015)
-    ext_160 = DriverFeatureExtractor(profile=p_160)
-    assert ext_160.is_profile_feasible is False
-    assert ext_160.is_ocular_active is False
+    p_155 = make_mock_profile(center_ear=0.155, center_mad=0.015)
+    ext_155 = DriverFeatureExtractor(profile=p_155)
+    assert ext_155.is_profile_feasible is False
+    assert ext_155.is_ocular_active is False
 
     p_170 = make_mock_profile(center_ear=0.170, center_mad=0.015)
     ext_170 = DriverFeatureExtractor(profile=p_170)
     assert ext_170.is_profile_feasible is True
     assert ext_170.is_ocular_active is True
+
+
+def test_closure_line_scale_moves_both_lines_down_together(monkeypatch) -> None:
+    """Scale 1.0 is the original formula, so it undoes the change; 0.85 keeps the gap between the lines."""
+    monkeypatch.setattr(profile_validation, "CLOSURE_LINE_SCALE", 1.0)
+    original_c, original_r, _, _ = compute_zone_thresholds(0.250, 0.010)
+    assert math.isclose(original_c, 0.190, abs_tol=1e-9)
+    assert math.isclose(original_r, 0.215, abs_tol=1e-9)
+    assert compute_zone_thresholds(0.160, 0.015)[3] is False
+
+    monkeypatch.setattr(profile_validation, "CLOSURE_LINE_SCALE", 0.85)
+    c, r, _, is_feasible = compute_zone_thresholds(0.250, 0.010)
+    assert is_feasible
+    assert math.isclose(c, 0.1615, abs_tol=1e-9)
+    assert math.isclose(r - c, original_r - original_c, abs_tol=1e-9)
+
+
+def test_calibration_fit_limit_ignores_the_closure_line_scale(monkeypatch) -> None:
+    """The fit check asks whether the calibration still matches the driver, not where the alert line is."""
+    references = []
+    for scale in (1.0, 0.85):
+        monkeypatch.setattr(profile_validation, "CLOSURE_LINE_SCALE", scale)
+        extractor = DriverFeatureExtractor(profile=make_mock_profile(center_ear=0.280, center_mad=0.018))
+        references.append(extractor.center_open_eye_reference)
+    assert references[0] == references[1]
+    assert math.isclose(references[0][0], 0.2128, abs_tol=1e-9)
 
 
 def test_span_invariant_holds_for_all_valid_profiles() -> None:

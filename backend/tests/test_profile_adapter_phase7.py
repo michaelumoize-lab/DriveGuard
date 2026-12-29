@@ -32,7 +32,9 @@ from backend.app.ai.profile_adapter import (
     profile_to_dto,
 )
 from backend.app.core.time_utils import validate_iso_timestamp
+from backend.app.features import profile_validation
 from backend.app.features.head_pose import PoseZone as CanonicalPoseZone
+from backend.app.features.profile_validation import CLOSURE_LINE_SCALE
 from backend.app.schemas.profile import DriverProfileDTO, ZoneBaselineDTO
 from backend.app.services.profile_store import ProfileStore
 
@@ -307,7 +309,7 @@ def test_dynamic_closure_threshold_exact_agreement():
         zone="CENTER", ear_median=0.285, ear_mad_scaled=0.02, pitch_median_deg=0.0, yaw_median_deg=0.0, sample_count=50
     )
     # raw = min(0.285 * 0.76, 0.285 - 2.3 * 0.02) = min(0.2166, 0.239) = 0.2166
-    assert abs(zb.dynamic_closure_threshold - 0.2166) < 1e-9
+    assert abs(zb.dynamic_closure_threshold - 0.2166 * CLOSURE_LINE_SCALE) < 1e-9
 
 
 def test_dynamic_closure_threshold_maximum_legitimate_rounding():
@@ -368,7 +370,24 @@ def test_dynamic_closure_threshold_runtime_authority():
     dto = DriverProfileDTO(is_calibrated=True, calibration_mode="FOUR_ZONE", zone_baselines={"CENTER": zb_dto})
     prof = dto_to_profile(dto)
     # Ensure ZoneBaseline dynamically computes the exact formula
-    assert prof.zone_baselines["CENTER"].dynamic_closure_threshold == 0.2166
+    assert prof.zone_baselines["CENTER"].dynamic_closure_threshold == pytest.approx(0.2166 * CLOSURE_LINE_SCALE)
+
+
+@pytest.mark.parametrize("saved_scale", [1.0, 0.85])
+@pytest.mark.parametrize("active_scale", [1.0, 0.85])
+def test_saved_profiles_load_after_the_closure_line_scale_changes(monkeypatch, saved_scale, active_scale):
+    """Applying or undoing the scale must not lock out drivers calibrated before; the active scale wins."""
+    monkeypatch.setattr(profile_validation, "CLOSURE_LINE_SCALE", active_scale)
+    zb_dto = ZoneBaselineDTO(
+        zone="CENTER",
+        ear_median=0.285,
+        ear_mad_scaled=0.02,
+        dynamic_closure_threshold=round(0.2166 * saved_scale, 4),
+        sample_count=50,
+    )
+    dto = DriverProfileDTO(is_calibrated=True, calibration_mode="FOUR_ZONE", zone_baselines={"CENTER": zb_dto})
+    prof = dto_to_profile(dto)
+    assert prof.zone_baselines["CENTER"].dynamic_closure_threshold == pytest.approx(0.2166 * active_scale)
 
 
 def test_dynamic_closure_threshold_repository_fixtures_compatibility():

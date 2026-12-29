@@ -21,7 +21,7 @@ import numpy as np
 
 from backend.app.ai.pdbp_calibration import DriverBehaviourProfile, ZoneBaseline
 from backend.app.features.head_pose import PoseZone
-from backend.app.features.profile_validation import compute_closure_threshold
+from backend.app.features.profile_validation import compute_closure_threshold, stored_closure_threshold_discrepancy
 from backend.app.schemas.profile import DriverProfileDTO, ZoneBaselineDTO
 
 # Maximum allowable floating-point and 4-decimal serialization rounding discrepancy
@@ -101,9 +101,12 @@ def dto_to_profile(dto: DriverProfileDTO) -> DriverBehaviourProfile:
         if zk_str.startswith("_"):
             continue
 
-        # Validate stored dynamic_closure_threshold against authoritative formula
+        # Validate stored dynamic_closure_threshold against the authoritative formula at any known line
+        # scale. The stored value is only checked: the runtime line is always recomputed below.
         expected_threshold = compute_closure_threshold(zb_dto.ear_median, zb_dto.ear_mad_scaled)
-        discrepancy = abs(zb_dto.dynamic_closure_threshold - expected_threshold)
+        discrepancy = stored_closure_threshold_discrepancy(
+            zb_dto.dynamic_closure_threshold, zb_dto.ear_median, zb_dto.ear_mad_scaled
+        )
 
         if discrepancy > DYNAMIC_CLOSURE_THRESHOLD_TOLERANCE:
             raise ValueError(
