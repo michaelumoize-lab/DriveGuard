@@ -17,16 +17,42 @@ import numpy as np
 from backend.app.features.blink_detector import BlinkState
 from backend.app.features.head_pose import PoseZone, is_valid_rotation_matrix
 
+# How far the personal "eyes closed" line is lowered from the original PDBP formula.
+# 0.85 = 15 % lower, to stop slightly narrowed eyes counting as closed. 1.0 = the original line.
+# Keep equal to CLOSURE_LINE_SCALE in `frontend/lib/ai/pdbp-calibration.ts`.
+# Reason and undo steps: docs/evaluation/CLOSURE_LINE_CHANGE.md
+CLOSURE_LINE_SCALE: float = 0.85
 
-def compute_closure_threshold(ear_median: float, ear_mad_scaled: float) -> float:
+# Every scale a saved profile may have been written with. Profiles store the line next to the eye
+# measurements it came from, so these stay loadable after the scale is changed or undone.
+KNOWN_CLOSURE_LINE_SCALES: Tuple[float, ...] = (1.0, 0.85)
+
+MIN_CLOSURE_THRESHOLD: float = 0.12
+MAX_CLOSURE_THRESHOLD: float = 0.22
+
+
+def compute_original_closure_threshold(ear_median: float, ear_mad_scaled: float) -> float:
+    """The PDBP closure line before CLOSURE_LINE_SCALE is applied (also the calibration fit check's limit)."""
+    raw_c = min(ear_median * 0.76, ear_median - 2.3 * ear_mad_scaled)
+    return float(np.clip(raw_c, MIN_CLOSURE_THRESHOLD, MAX_CLOSURE_THRESHOLD))
+
+
+def compute_closure_threshold(ear_median: float, ear_mad_scaled: float, scale: Optional[float] = None) -> float:
     """
     The one PDBP closure-threshold formula (D3: every other module calls this):
-      c = clip(min(ear_median * 0.76, ear_median - 2.3 * ear_mad_scaled), 0.12, 0.22)
+      c0 = clip(min(ear_median * 0.76, ear_median - 2.3 * ear_mad_scaled), 0.12, 0.22)
+      c = max(0.12, c0 * CLOSURE_LINE_SCALE)
     Mirrored in TypeScript (`frontend/lib/ai/pdbp-calibration.ts`) and checked by the
-    golden parity harness.
+    golden parity harness. ``scale`` replaces CLOSURE_LINE_SCALE when given.
     """
-    raw_c = min(ear_median * 0.76, ear_median - 2.3 * ear_mad_scaled)
-    return float(np.clip(raw_c, 0.12, 0.22))
+    line_scale = CLOSURE_LINE_SCALE if scale is None else scale
+    return max(MIN_CLOSURE_THRESHOLD, compute_original_closure_threshold(ear_median, ear_mad_scaled) * line_scale)
+
+
+def stored_closure_threshold_discrepancy(stored: float, ear_median: float, ear_mad_scaled: float) -> float:
+    """Distance from a saved closure line to the nearest one a known scale gives for these measurements."""
+    scales = (CLOSURE_LINE_SCALE, *KNOWN_CLOSURE_LINE_SCALES)
+    return min(abs(stored - compute_closure_threshold(ear_median, ear_mad_scaled, scale)) for scale in scales)
 
 
 def compute_zone_thresholds(
@@ -36,12 +62,11 @@ def compute_zone_thresholds(
     """
     Compute dynamic closure threshold, reopening threshold, and feasibility for an EAR baseline.
 
-    Closure formula (authoritative PDBP):
-      raw = min(ear_median * 0.76, ear_median - 2.3 * ear_mad_scaled)
-      c = clip(raw, 0.12, 0.22)
+    Closure line: see `compute_closure_threshold` (c0 = before scaling, c = after).
 
-    Reopening formula (bounded):
-      r = min(0.30, max(c + 0.025, min(ear_median * 0.82, ear_median - 0.015)))
+    Reopening line (moves down with the closure line, so the gap between them is unchanged):
+      r0 = min(0.30, max(c0 + 0.025, min(ear_median * 0.82, ear_median - 0.015)))
+      r = c + (r0 - c0)
 
     Feasibility requirements:
       span = ear_median - c >= 0.040
@@ -49,9 +74,11 @@ def compute_zone_thresholds(
       r - c >= 0.025
       ear_median - r >= 0.015
     """
+    c0 = compute_original_closure_threshold(ear_median, ear_mad_scaled)
+    r0 = min(0.30, max(c0 + 0.025, min(ear_median * 0.82, ear_median - 0.015)))
     c = compute_closure_threshold(ear_median, ear_mad_scaled)
+    r = c + (r0 - c0)
     span = ear_median - c
-    r = min(0.30, max(c + 0.025, min(ear_median * 0.82, ear_median - 0.015)))
 
     is_feasible = bool(
         (span >= 0.040 - 1e-9) and (c < r) and (r - c >= 0.025 - 1e-9) and (ear_median - r >= 0.015 - 1e-9)

@@ -66,6 +66,7 @@ from backend.app.features.perclos import (
 from backend.app.features.profile_validation import (
     ActivationStatus,
     RuntimeSnapshot,
+    compute_original_closure_threshold,
     compute_perclos_p80_threshold,
     estimate_closed_fraction,
     evaluate_profile_feasibility,
@@ -209,12 +210,20 @@ class DriverFeatureExtractor:
 
     @property
     def center_open_eye_reference(self) -> Optional[Tuple[float, float]]:
-        """CENTER (closure limit, calibrated open-eye EAR) of the active profile, else None."""
-        center = self._zone_thresholds.get(PoseZone.CENTER)
+        """
+        CENTER (closure limit, calibrated open-eye EAR) of the active profile, else None.
+
+        The limit is the original closure line, before CLOSURE_LINE_SCALE: whether a calibration
+        still fits the driver does not depend on where the alert line is set.
+        """
         profile = self._active_snapshot or self._profile
-        if not self._is_profile_feasible or center is None or profile is None:
+        if not self._is_profile_feasible or profile is None:
             return None
-        return center[0], float(profile.center_ear_median)
+        for zone, baseline in profile.zone_baselines.items():
+            if (zone.value if isinstance(zone, PoseZone) else str(zone)) == PoseZone.CENTER.value:
+                limit = compute_original_closure_threshold(baseline.ear_median, baseline.ear_mad_scaled)
+                return limit, float(profile.center_ear_median)
+        return None
 
     @property
     def is_ocular_active(self) -> bool:

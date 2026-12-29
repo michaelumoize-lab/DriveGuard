@@ -12,7 +12,7 @@ This specification describes the full design. The running local system (`backend
 | Topic | Implemented behaviour | Code |
 | --- | --- | --- |
 | Decision logic | Deterministic, explainable rule tiers (ATTENTION / WARNING / CRITICAL) with hysteresis and recovery timers. The logistic composite risk score in §4.3 is **not** used. | `intelligence/decision_engine.py` |
-| Eye closure (blinks, microsleeps) | Per-zone personal threshold `min(0.76·median, median − 2.3·MAD)` with hysteresis; one eye shut + other eye below the reopen line counts as closed. After EAR rises above the closure line, the reopen hysteresis may hold "closed" for at most 300 ms (narrowed-but-open eyes do not count as closed). Closures are bridged across camera gaps ≤ 2 s and kept counting if the face disappears while the eyes are closed. | `features/profile_validation.py`, `features/ear.py`, `intelligence/temporal_analyzer.py` |
+| Eye closure (blinks, microsleeps) | Per-zone personal threshold: `min(0.76·median, median − 2.3·MAD)` kept within 0.12–0.22, then lowered by 15 % but not below 0.12 ([change record](evaluation/CLOSURE_LINE_CHANGE.md)), with hysteresis; one eye shut + other eye below the reopen line counts as closed. After EAR rises above the closure line, the reopen hysteresis may hold "closed" for at most 300 ms (narrowed-but-open eyes do not count as closed). Closures are bridged across camera gaps ≤ 2 s and kept counting if the face disappears while the eyes are closed. | `features/profile_validation.py`, `features/ear.py`, `intelligence/temporal_analyzer.py` |
 | PERCLOS | True P80: time with EAR below `open − 0.8·(open − closed)`, where the closed-eye depth comes from measured blink amplitude (≥ 3 blinks) or a population value (closed EAR ≈ 25 % of open). Thresholds 8 / 15 / 30 % (STANDARD). | `features/feature_extractor.py` (`_perclos_p80_threshold`) |
 | Calibration | Time-based: 20 s steady straight-ahead, 5 s per mirror/dashboard zone. Partial-blink frames (< 0.80 × median) excluded from the open-eye baseline. Blinks are measured from raw EAR during the straight-ahead step. | `ai/pdbp_calibration.py` |
 | Blink RCR and severe-blink count | Computed and logged in telemetry for analysis; **not** used in decisions (needs validation data). RCR stays at the population default unless a full blink-kinematics stream was recorded. | `intelligence/temporal_analyzer.py` |
@@ -64,7 +64,7 @@ $$
 s_i = \alpha \cdot \text{EAR}_{\text{norm}}(t_i) + (1 - \alpha) \cdot s_{i-1}
 $$
 
-For each detected blink event $k$ (where $s_i$ drops below the driver's dynamic closure threshold $\tau_{\text{close}} = \text{median}(B_{\text{EAR}}) - 2.5 \cdot \text{MAD}_{\text{scaled}}(B_{\text{EAR}})$):
+For each detected blink event $k$ (where $s_i$ drops below the driver's dynamic closure threshold $\tau_{\text{close}} = \max(0.12,\ 0.85 \cdot \text{clip}(\min(0.76 \cdot \text{median}(B_{\text{EAR}}),\ \text{median}(B_{\text{EAR}}) - 2.3 \cdot \text{MAD}_{\text{scaled}}(B_{\text{EAR}})),\ 0.12,\ 0.22))$):
 
 1. **Interpolated Blink Duration ($D_k$):**
    Use linear/quadratic interpolation between frames bracketing $\tau_{\text{close}}$ to find exact entry time $t_{\text{enter}}$ and exit time $t_{\text{exit}}$:

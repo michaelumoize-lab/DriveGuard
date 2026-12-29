@@ -8,6 +8,9 @@ to detect, and how sensitive those results are to the chosen thresholds.
 > set up like a driving position). Participants deliberately close their eyes and look away. **Never
 > perform this script while driving.**
 
+> **Recording day:** print [`kit/DriveGuard_Study_Kit.pdf`](kit/DriveGuard_Study_Kit.pdf) (setup checklist,
+> operator steps, consent form, session record, study log). It covers the laptop webcam route.
+
 ## 1. What this study can and cannot show
 
 | Can show | Cannot show |
@@ -49,8 +52,11 @@ Recording route — choose one per participant and note it:
 
 | Route | Start | Stop | Output |
 |---|---|---|---|
-| **Python launcher (recommended)** | Run the launcher, calibrate with `c`, then press **`r`** to start recording | Press `r` again | `data/recordings/session_<timestamp>/telemetry.csv` + `stream.mp4` (video helps fix labels) |
+| **Python launcher (recommended)** | Run the launcher with `--driver-id P01` (this participant's id), press SPACE, calibrate with `c`, then press **`r`** to start recording | Press `r` again | `data/recordings/session_<timestamp>/telemetry.csv` + `stream.mp4` (video helps fix labels) |
 | Browser AI | Calibrate in the dashboard, then start monitoring | Stop monitoring, click **Export .jsonl** | One `.jsonl` file (no video). The buffer holds about 25 min at 12 FPS, enough for one session |
+
+Give every participant their own `--driver-id`. Without it, all recordings share the `driver_default`
+calibration. Mute the laptop: the alarms would otherwise prompt participants to open their eyes.
 
 Recordings made with this branch include `ear_reopen_threshold` and `perclos_threshold`, so the
 replay matches the live engine exactly. Older recordings still work with an estimated P80 line.
@@ -81,8 +87,11 @@ normal driving, and a yawn by 40 s, so each event is measured independently.
 
 For each recorded session:
 
-1. Copy [`labels_template.csv`](labels_template.csv) next to the recording as `labels.csv`. The
-   template holds the script times; with the sync cue, these need no shifting.
+1. Before the participant leaves, run `.\.venv311\Scripts\python.exe scripts/study_session.py P01 A`. It
+   checks the newest launcher recording (participant id, calibration, sync cue, length, frame rate),
+   moves it to the folder below and adds [`labels_template.csv`](labels_template.csv) as `labels.csv`.
+   For a browser export, make the folder and copy the template by hand. The template holds the
+   script times; with the sync cue, these need no shifting.
 2. Correct any row that did not happen as scripted. If a cue was given late, move that row; if
    something unscripted happened, cover that time with an `EXCLUDE` row. For Python recordings,
    check doubtful moments against `stream.mp4`.
@@ -104,7 +113,7 @@ For each recorded session:
 Folder layout (the `data/` folder is git-ignored, so recordings never reach GitHub):
 
 ```
-data/evaluation/study/
+data/evaluation/main_study/
   P01/
     session_A/   telemetry.csv  stream.mp4  labels.csv
     session_B/   telemetry.csv  stream.mp4  labels.csv
@@ -112,6 +121,8 @@ data/evaluation/study/
     session_A/   browser_export.jsonl  labels.csv
     ...
 ```
+
+The one-person pilot (`P00`) stays in `data/evaluation/study/`, so it is not mixed into the results.
 
 The first folder level is the participant id. Extra conditions can be separate session folders
 (for example `P03/session_A_sunglasses`).
@@ -121,10 +132,10 @@ The first folder level is the participant id. Extra conditions can be separate s
 From `frontend/`:
 
 ```powershell
-npm run evaluate -- --study ../data/evaluation/study --out ../data/evaluation/results --sweep
+npm run evaluate -- --study ../data/evaluation/main_study --out ../data/evaluation/results_main_study --sweep
 ```
 
-Outputs in `data/evaluation/results/`:
+Outputs in `data/evaluation/results_main_study/`:
 
 | File | Content |
 |---|---|

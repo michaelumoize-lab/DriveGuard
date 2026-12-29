@@ -46,6 +46,7 @@ Never commit a real `.env`. Start from [`.env.example`](../.env.example).
 | Variable | Default | Notes |
 | :--- | :--- | :--- |
 | `LOCAL_CAMERA_API_ENABLED` | `false` | Must be `true` to serve `/api/v1/local/*` and `/ws/local/telemetry`. The launch scripts set it. |
+| `ALERT_UNIT_PORT` | empty (off) | ESP32 alert unit: `auto` finds it by its USB chip, or name a port such as `COM5`. |
 | `CORS_ORIGINS` | localhost:3000 and the Vercel site | Comma-separated list. |
 | `DEBUG` | `false` | |
 

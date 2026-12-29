@@ -72,8 +72,23 @@ export function computeRobustZ(
 }
 
 /**
+ * How far the personal "eyes closed" line is lowered from the original PDBP formula.
+ * 0.85 = 15 % lower, to stop slightly narrowed eyes counting as closed. 1.0 = the original line.
+ * Keep equal to CLOSURE_LINE_SCALE in backend/app/features/profile_validation.py.
+ * Reason and undo steps: docs/evaluation/CLOSURE_LINE_CHANGE.md
+ */
+export const CLOSURE_LINE_SCALE: number = 0.85;
+
+/** The PDBP closure line before CLOSURE_LINE_SCALE is applied (also the fit check's limit). */
+export function computeOriginalClosureThreshold(earMedian: number, earMadScaled: number): number {
+  const rawC = Math.min(earMedian * 0.76, earMedian - 2.3 * earMadScaled);
+  return Math.max(0.12, Math.min(0.22, rawC));
+}
+
+/**
  * Compute dynamic closure threshold, reopening threshold, and feasibility for an EAR baseline.
- * Mirrors backend/app/features/feature_extractor.py:compute_zone_thresholds() 1:1.
+ * The reopening line moves down with the closure line, so the gap between them is unchanged.
+ * Mirrors backend/app/features/profile_validation.py:compute_zone_thresholds() 1:1.
  */
 export function computeZoneThresholds(
   earMedian: number,
@@ -92,10 +107,11 @@ export function computeZoneThresholds(
       isFeasible: false,
     };
   }
-  const rawC = Math.min(earMedian * 0.76, earMedian - 2.3 * earMadScaled);
-  const c = Math.max(0.12, Math.min(0.22, rawC));
+  const c0 = computeOriginalClosureThreshold(earMedian, earMadScaled);
+  const r0 = Math.min(0.3, Math.max(c0 + 0.025, Math.min(earMedian * 0.82, earMedian - 0.015)));
+  const c = Math.max(0.12, c0 * CLOSURE_LINE_SCALE);
+  const r = c + (r0 - c0);
   const span = earMedian - c;
-  const r = Math.min(0.3, Math.max(c + 0.025, Math.min(earMedian * 0.82, earMedian - 0.015)));
 
   const isFeasible =
     span >= 0.04 - 1e-9 && c < r && r - c >= 0.025 - 1e-9 && earMedian - r >= 0.015 - 1e-9;

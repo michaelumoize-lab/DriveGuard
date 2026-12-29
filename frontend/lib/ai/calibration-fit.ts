@@ -22,7 +22,7 @@ export const FIT_MAX_FRAME_CREDIT_MS = 250;
 /** Below the yawn hold level (0.45): a widely open mouth already narrows the eyes. */
 export const FIT_MAX_MAR = 0.35;
 /**
- * Open eyes less than 15 % above the closure limit: ordinary narrowing reads as closed. On 35
+ * Open eyes less than 15 % above the original closure line (before CLOSURE_LINE_SCALE). On 35
  * replayed YawDD clips (11 people) this marked 3 badly fitting clips; normal driving stayed at 1.26
  * or higher.
  */

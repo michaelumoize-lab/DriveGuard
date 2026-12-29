@@ -23,4 +23,5 @@ def _isolate_global_profile_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     isolated_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(settings, "PROFILES_DIR", isolated_dir)
     monkeypatch.setattr(profile_store, "storage_dir", isolated_dir)
+    monkeypatch.setattr(settings, "ALERT_UNIT_PORT", "")  # never open a real ESP32 during tests
     yield

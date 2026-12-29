@@ -24,7 +24,7 @@
 
 | Document | Covers |
 | :--- | :--- |
-| [Evaluation Protocol](evaluation/EVALUATION_PROTOCOL.md) and [Session Script](evaluation/SESSION_SCRIPT.md) | How study sessions are recorded and scored |
+| [Evaluation Protocol](evaluation/EVALUATION_PROTOCOL.md) and [Session Script](evaluation/SESSION_SCRIPT.md), with a [printable recording-day kit](evaluation/kit/DriveGuard_Study_Kit.pdf) | How study sessions are recorded and scored |
 | [Real-World Validation](REAL_WORLD_VALIDATION.md) | Conditions and targets for field tests |
 | [Verification Record, 9 December 2026](verification/G15_VERIFICATION_RECORD.md) | Test results with their raw logs |
 

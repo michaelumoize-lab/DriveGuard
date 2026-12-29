@@ -42,6 +42,7 @@ import cv2
 import numpy as np
 
 from backend.app.alerts import AlertState
+from backend.app.alerts.esp32_controller import Esp32Controller
 from backend.app.camera.camera_config import make_filename_safe, sanitize_source_identifier
 from backend.app.camera.camera_manager import create_camera, discover_local_devices
 from backend.app.camera.dashboard.state import DashboardState
@@ -67,6 +68,7 @@ from backend.app.camera.positioning_guide import (
 )
 from backend.app.camera.session_recorder import SessionRecorder
 from backend.app.camera.standby_view import render_camera_lost_frame, render_standby_frame
+from backend.app.core.config import settings
 from backend.app.features import (
     DriverFeatureExtractor,  # noqa: F401 - checked by backend/tests
     DriverFeatures,
@@ -117,6 +119,7 @@ class _LiveViewState:
     calibration_banner_until: float = 0.0
     fit_notice_shown: bool = False
     standby: bool = False
+    was_calibrating: bool = False
     session_recorder: Optional[SessionRecorder] = None
 
 
@@ -383,6 +386,7 @@ def run_benchmark(
     camera_mount: str = "auto",
     layout: str = LAYOUT_DASHBOARD,
     autostart: bool = False,
+    alert_unit_port: str = "",
 ) -> int:
     """
     Executes the camera capture verification loop for webcams or phone streams.
@@ -448,6 +452,7 @@ def run_benchmark(
                 separate_mount_profiles=True,
             ),
             store=profile_store,
+            alert_unit=Esp32Controller(alert_unit_port) if alert_unit_port else None,
         )
         view = _LiveViewState(
             draw_mesh=False,
@@ -622,6 +627,9 @@ def run_benchmark(
             latest_assessment = frame_res.assessment
             latest_shadow_obs = frame_res.shadow_observation
             calib_info = frame_res.calibration_progress
+            if calib_info is not None and not view.was_calibrating:
+                view.show_position_guide = False  # calibration may also start from the ESP32 button
+            view.was_calibrating = calib_info is not None
             view.calibrated_label = frame_res.calibrated_profile_id
 
             stats.inference_latencies_ms.append(latest_landmark.inference_latency_ms)
@@ -865,6 +873,14 @@ def main() -> None:
         help="Start monitoring at once instead of opening on the READY screen (SPACE starts and pauses). "
         "Headless runs always start at once.",
     )
+    parser.add_argument(
+        "--alert-unit",
+        nargs="?",
+        const="auto",
+        default=settings.ALERT_UNIT_PORT,
+        metavar="PORT",
+        help="Use the ESP32 alert unit. Finds the board by itself, or name its port, e.g. --alert-unit COM5",
+    )
 
     args = parser.parse_args()
 
@@ -896,6 +912,7 @@ def main() -> None:
             camera_mount=args.mount,
             layout=args.layout,
             autostart=args.autostart,
+            alert_unit_port=args.alert_unit,
         )
     )
 

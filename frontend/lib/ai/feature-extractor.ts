@@ -22,6 +22,7 @@ import {
   personalDashboardPitchBoundary,
 } from "./head-pose";
 import { YawnDetector } from "./mar";
+import { computeOriginalClosureThreshold } from "./pdbp-calibration";
 import { computePerclosP80Threshold, estimateClosedFraction, PerclosCalculator } from "./perclos";
 import { normalizeDriverProfile, type ZoneThresholdPair } from "./profile-normalizer";
 import {
@@ -106,13 +107,20 @@ export class DriverFeatureExtractor {
     return this._profile;
   }
 
-  /** CENTER closure limit and calibrated open-eye EAR of the active profile, else null. */
+  /**
+   * CENTER closure limit and calibrated open-eye EAR of the active profile, else null.
+   * The limit is the original closure line, before CLOSURE_LINE_SCALE: whether a calibration still
+   * fits the driver does not depend on where the alert line is set.
+   */
   public get centerOpenEyeReference(): CalibrationFitReference | null {
     const center = this._zoneThresholds.get(PoseZone.CENTER);
     if (!this._isProfileCalibrated || !this._isProfileFeasible || !center || !this._profile) {
       return null;
     }
-    return { closureLimit: center.closureThreshold, openEar: this._profile.centerEarMedian };
+    return {
+      closureLimit: computeOriginalClosureThreshold(center.earMedian, center.earMadScaled),
+      openEar: this._profile.centerEarMedian,
+    };
   }
 
   public setProfile(rawProfile: DriverBehaviourProfileData | unknown | null): void {

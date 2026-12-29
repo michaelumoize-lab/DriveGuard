@@ -28,6 +28,10 @@ from backend.app.alerts.event_logger import AlertEventLogger
 logger = logging.getLogger("driveguard.alert_dispatcher")
 
 
+# How long a button press quiets the laptop. Same as REARM_AFTER_MS in firmware/driveguard_alert_unit.
+ACKNOWLEDGE_SILENCE_MS = 2000.0
+
+
 class _SilentAudioEngine:
     """Stands in for the audio engine when alerts are logged but not played."""
 
@@ -95,6 +99,7 @@ class AlertDispatcher:
         self._last_announced_reason_code: Optional[str] = None
         self._last_critical_reminder_log_ts_ms: Optional[float] = None
         self._listeners: List[Callable[[AlertTransition], None]] = []
+        self._acknowledged_until_ms: Optional[float] = None
 
         # Connect settings store listener
         self.settings_store.add_listener(self._on_audio_setting_changed)
@@ -175,6 +180,19 @@ class AlertDispatcher:
 
         return new_enabled
 
+    def acknowledge(self, timestamp_ms: float) -> None:
+        """
+        The driver pressed the alarm button: quiet the current alarm for a short time only.
+        It returns if the danger continues, and a more severe alert sounds at once.
+        """
+        self._acknowledged_until_ms = timestamp_ms + ACKNOWLEDGE_SILENCE_MS
+        stop = getattr(self.audio_engine, "stop_critical_siren", None)
+        if stop is not None:
+            stop()
+        silence = getattr(self.audio_engine, "silence_above", None)
+        if silence is not None:
+            silence(0)
+
     def dispatch(
         self,
         transition: Optional[AlertTransition],
@@ -195,10 +213,15 @@ class AlertDispatcher:
         """
         audio_enabled = self.is_audio_enabled
 
+        got_worse = transition is not None and transition.new_state.severity > transition.previous_state.severity
+        if got_worse or (self._acknowledged_until_ms is not None and timestamp_ms >= self._acknowledged_until_ms):
+            self._acknowledged_until_ms = None
+        is_acknowledged = self._acknowledged_until_ms is not None
+
         # Fix 7: keep the continuous siren in sync with the authoritative alert state.
         siren_state = transition.new_state if transition is not None else current_state
         siren_recovering = is_recovering if transition is None or not transition.is_recovery else True
-        self._update_siren(siren_state, siren_recovering, critical_condition_active)
+        self._update_siren(siren_state, siren_recovering, False if is_acknowledged else critical_condition_active)
 
         # Case 1: A formal state transition or recovery occurred
         if transition is not None:
@@ -267,7 +290,7 @@ class AlertDispatcher:
 
         # Case 2: Ongoing state without transition
         # Check if periodic reminder is warranted for sustained CRITICAL alarm
-        if current_state == AlertState.CRITICAL and not is_recovering:
+        if current_state == AlertState.CRITICAL and not is_recovering and not is_acknowledged:
             last_audio_ts = self._last_announced_ts_ms.get(AlertState.CRITICAL)
             ref_candidates = [t for t in (last_audio_ts, self._last_critical_reminder_log_ts_ms) if t is not None]
             last_ts = max(ref_candidates) if ref_candidates else None
